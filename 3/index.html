@@ -86,7 +86,7 @@
     <h1>슉쌩 레이싱</h1>
     <p>자동차 10대가 트랙 3바퀴를 달려요. 꼴찌만 하지 마!</p>
     <p>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
-    <p>🔥 드리프트: 120km/h로 달리다가 방향 + 브레이크를 같이!</p>
+    <p>🔥 드리프트: 100km/h 넘게 달리다가 방향 + 브레이크를 같이!</p>
     <p>💙 파란 불꽃이 될 때까지 버티다가 손을 떼면 🚀 부스터!</p>
     <button class="bigBtn trackBtn" id="startBtn" data-track="0">🌿 트랙 1<small>초원 트랙</small></button>
     <button class="bigBtn trackBtn" id="track2Btn" data-track="1">🌀 트랙 2<small id="track2Info">구불구불 트랙</small></button>
@@ -135,7 +135,7 @@ const CAR_LEN = SEG * 1.6;           // 자동차 길이
 const MY_FRONT = PLAYER_Z * 1.8;     // 내 차 앞범퍼 = 화면에서 보닛 끝이 닿는 곳
 const LANE_X = [-0.66, 0, 0.66];     // 상대 차가 달리는 차선 3개
 // 드리프트 숫자 메모지
-const DRIFT_START_KMH = 118;  // 최고 속도(120)에서 시작
+const DRIFT_START_KMH = 100;  // 100km/h 이상이면 드리프트 가능 (구불구불 트랙에서도 쓰도록)
 const DRIFT_END_KMH = 60;     // 이보다 느려지면 드리프트 끝
 const DRIFT_TURN = 0.9;       // 꺾이는 정도는 평소와 비슷하게
 const DRIFT_GRIP = 0.6;       // 굽은 길에서 밖으로 덜 밀려나요 (급커브에서 누르고 있으면 길을 따라 돎)
