@@ -91,6 +91,20 @@
   .carCard .stat { text-align: left; line-height: 1.35; margin: 2px 0; }
   .carCard .bigBtn { margin: 4px 0 0; padding: 5px 8px; font-size: 13px; width: 100%; }
   .menuBtn2 + .menuBtn2 + .menuBtn2 { background: #e76f51; }
+  #multiBtn { background: #7b2cbf; }
+  /* 별명 계정·같이 달리기 */
+  .whoBtn { border: 0; background: #edf2f4; color: #264653; font-weight: 800; font-size: clamp(13px, 2vw, 16px); padding: 6px 14px; border-radius: 20px; margin: 2px 0 4px; }
+  .card input { font-size: 18px; padding: 9px 12px; border: 2px solid #ccc; border-radius: 10px; width: min(260px, 70vw); margin: 4px; text-align: center; }
+  .card input:focus { border-color: #2a9d8f; outline: none; }
+  input { -webkit-user-select: text; user-select: text; touch-action: auto; }   /* 아이패드에서 글자를 쓸 수 있게 */
+  .small { font-size: 13px !important; color: #c0392b !important; font-weight: 700; }
+  .lPlayers { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
+  .lp { background: #f1f3f5; border-radius: 16px; padding: 5px 12px; font-weight: 800; font-size: 15px; }
+  .lp .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; border: 1px solid #0003; }
+  .trackBtn.pick { outline: 4px solid #ffd166; }
+  .roomCode { letter-spacing: 6px; color: #7b2cbf; }
+  #endMulti { margin: 6px auto; padding: 6px 10px; background: #f8f9fa; border-radius: 10px; font-size: 15px; max-width: 360px; text-align: left; line-height: 1.5; }
+  #endMulti .still { color: #888; }
   /* 휴대폰 가로처럼 낮은 화면: 창을 작게 */
   @media (max-height: 430px) {
     .card { padding: 10px 18px; }
@@ -138,6 +152,7 @@
 <div class="panel" id="startPanel">
   <div class="card">
     <h1>슉쌩 레이싱</h1>
+    <button class="whoBtn" id="whoBtn">👤 손님 · 별명으로 들어가기</button>
     <p class="help">자동차 10대가 트랙 3바퀴를 달려요. 꼴찌만 하지 마!</p>
     <p class="help">키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
     <p class="help">🔥 드리프트: 100km/h 넘게 달리다가 방향 + 브레이크를 같이!</p>
@@ -147,6 +162,7 @@
     <button class="bigBtn menuBtn2" id="garageBtn">🔧 차고</button>
     <button class="bigBtn menuBtn2" id="shopBtn">🛒 상점</button>
     <button class="bigBtn menuBtn2" id="dealerBtn">🚗 딜러샵</button>
+    <button class="bigBtn menuBtn2" id="multiBtn">👥 같이 달리기</button>
     <div id="trackList"></div>
     <p id="lockHint" class="hint"></p>
   </div>
@@ -213,8 +229,64 @@
     <p id="endTime"></p>
     <p id="endReward" class="reward"></p>
     <p id="endUnlock" class="unlock"></p>
+    <div id="endMulti" class="hidden"></div>
     <button class="bigBtn" id="againBtn">다시 달리기</button>
     <button class="bigBtn gray" id="menuBtn">트랙 고르기</button>
+  </div>
+</div>
+
+<!-- 별명 계정 -->
+<div class="panel hidden" id="accountPanel">
+  <div class="card">
+    <h1>👤 별명 계정</h1>
+    <div id="accOut">
+      <p>별명과 비밀 숫자 4개로 들어가면<br>어느 기기에서나 내 기록을 이어서 해요.</p>
+      <p class="small">⚠️ 진짜 이름 말고 별명을 적어 주세요</p>
+      <input id="accNick" maxlength="10" placeholder="별명 (2~10글자)" autocomplete="off"><br>
+      <input id="accPin" maxlength="4" inputmode="numeric" pattern="[0-9]*" type="password" placeholder="비밀 숫자 4개" autocomplete="off"><br>
+      <button class="bigBtn" id="accLoginBtn">들어가기</button>
+      <div id="accNew" class="hidden">
+        <p>처음 보는 별명이에요. 새로 만들까요?</p>
+        <button class="bigBtn" id="accCreateKeep">지금 기록 가지고 만들기</button>
+        <button class="bigBtn gray" id="accCreateFresh">처음부터 만들기</button>
+      </div>
+    </div>
+    <div id="accIn" class="hidden">
+      <p><b id="accName"></b> 들어와 있어요.</p>
+      <p id="accSync"></p>
+      <button class="bigBtn gray" id="accLogoutBtn">나가기 (손님으로)</button>
+    </div>
+    <p class="hint" id="accHint"></p>
+    <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button></div>
+  </div>
+</div>
+
+<!-- 같이 달리기: 방 만들기·들어가기 -->
+<div class="panel hidden" id="multiPanel">
+  <div class="card">
+    <h1>👥 같이 달리기</h1>
+    <p>방 번호를 친구와 나눠서 같은 트랙을 동시에 달려요.</p>
+    <div id="mNickRow"><input id="mNick" maxlength="10" placeholder="경주에서 쓸 별명" autocomplete="off"><p class="small">⚠️ 진짜 이름 말고 별명을 적어 주세요</p></div>
+    <p id="mNickAcc"></p>
+    <button class="bigBtn" id="mCreate">🏠 방 만들기</button>
+    <p>또는 친구 방에 들어가기</p>
+    <input id="mCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="방 번호 4자리" autocomplete="off">
+    <button class="bigBtn" id="mJoin">들어가기</button>
+    <p class="hint" id="mHint"></p>
+    <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button></div>
+  </div>
+</div>
+
+<!-- 같이 달리기: 방 안 (출발 기다리기) -->
+<div class="panel hidden" id="lobbyPanel">
+  <div class="card wide">
+    <h1>🏁 방 번호 <span id="lCode" class="roomCode"></span></h1>
+    <p id="lInfo"></p>
+    <div id="lPlayers" class="lPlayers"></div>
+    <div id="lTracks"></div>
+    <p id="lWait"></p>
+    <button class="bigBtn" id="lStart">출발!</button>
+    <div class="navRow"><button class="bigBtn gray" id="lLeave">← 방 나가기</button></div>
   </div>
 </div>
 
@@ -271,7 +343,7 @@ const boost = { t: 0 };
 const WINS_TO_UNLOCK = 3;             // 한 트랙에서 1등을 이만큼 하면 다음 트랙이 열림
 const TRACK_COUNT = 5;
 const SAVE_KEY = 'shukssaeng-racing-v1';
-let save = {
+const SAVE_DEFAULT = () => ({
   wins: [0, 0, 0, 0, 0], unlocked: 1,
   money: 0, fame: 0,                                  // 돈·명성
   parts: { engine: 0, tire: 0, nitro: 0 },            // 가진 재료 개수
@@ -280,9 +352,16 @@ let save = {
   paints: ['original', 'red'], paint: 'original',     // 산 색칠, 지금 색 ('original' = 차 원래 색)
   cars: ['starter'], car: 'starter',                  // 산 자동차, 지금 타는 차
   sound: true,                                        // 소리 켜짐/꺼짐
-};
-try {
-  const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  updatedAt: 0,                                       // 마지막으로 저장한 때 (기기·서버 중 새것 고르기)
+});
+let save = SAVE_DEFAULT();
+// 별명 계정으로 들어와 있으면 그 별명 기록, 아니면 이 기기의 손님 기록
+const ACCOUNT_KEY = 'shukssaeng-account';
+let account = null;
+try { account = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null'); } catch (_) {}
+const saveKey = () => account ? SAVE_KEY + ':' + account.nick.toLowerCase() : SAVE_KEY;
+function applySave(s) {
+  save = SAVE_DEFAULT();
   if (s) {
     if (Array.isArray(s.wins)) save.wins = s.wins.concat([0, 0, 0, 0, 0]).slice(0, TRACK_COUNT);
     else if (typeof s.wins1 === 'number') save.wins[0] = s.wins1;      // 예전 저장(트랙 2개 시절) 이어받기
@@ -297,9 +376,11 @@ try {
     if (Array.isArray(s.cars)) save.cars = s.cars;
     if (typeof s.car === 'string') save.car = s.car;
     if (typeof s.sound === 'boolean') save.sound = s.sound;
+    if (typeof s.updatedAt === 'number') save.updatedAt = s.updatedAt;
     if (!save.paints.includes('original')) save.paints.unshift('original');
   }
-} catch (_) {}
+}
+try { applySave(JSON.parse(localStorage.getItem(saveKey()) || 'null')); } catch (_) {}
 
 // ===== 상점·차고 숫자 메모지 =====
 const FAME_GOAL = 10000;
@@ -357,7 +438,11 @@ const TUNE_ZONE_DEG = n => 80 - n * 10;      // 1단계 70도 … 5단계 30도
 const TUNE_SPEED_DEG = n => 160 + n * 40;    // 1초에 도는 각도 (1단계 200도 … 5단계 360도)
 const RETUNE_COST = 1;                       // 다시 튜닝에 드는 재료
 const myAccel = () => ACCEL * myCar().accel;
-function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} }
+function saveGame() {
+  save.updatedAt = Date.now();
+  try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (_) {}
+  if (account) queuePush();   // 별명 계정이면 서버에도 올려요
+}
 const iGa = n => [2, 4, 5].includes(n) ? '가' : '이';   // 트랙 2가 / 트랙 3이
 
 // 트랙마다 바뀌는 도로·풀밭 색 (buildTrack에서 정함)
@@ -578,6 +663,7 @@ const wrap = (v, max) => { while (v >= max) v -= max; while (v < 0) v += max; re
 function resetRace() {
   position = 0; speed = 0; playerX = 0; traveled = 0; raceT = 0; finishRank = 0;
   drift.on = false; drift.tilt = 0; drift.charge = 0; drift.noDirT = 0; drift.brakeHeld = false; drift.brakeT = 9; boost.t = 0; smoke = [];
+  if (net.on && net.race) { setupMultiGrid(); return; }   // 같이 달리기: 친구 자리 + 남은 자리에 컴퓨터 차
   segments.forEach(s => s.cars = []);
   cars = [];
   for (let i = 0; i < OPPONENTS; i++) {
@@ -954,7 +1040,7 @@ function drawMiniMap(x, y, w, h, lineColor = '#9be7a0') {
   for (let i = 0; i < mapPts.length; i += 3) { const [px, py] = P(i); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
   ctx.closePath(); ctx.stroke();
   const dot = (z, c, r) => { const [px, py] = P(Math.floor(wrap(z, trackLength) / SEG) % mapPts.length); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); };
-  cars.forEach(c => dot(c.z, c.color, 2.5));
+  cars.forEach(c => dot(c.z, c.color, c.remote ? 4 : 2.5));
   dot(position + PLAYER_Z, '#ff1744', 4.5);
 }
 
@@ -1014,7 +1100,16 @@ function render() {
       const sx = s.p1.screen.x + (s.p2.screen.x - s.p1.screen.x) * pct + sc * car.offset * ROAD_W * W / 2;
       const sy = s.p1.screen.y + (s.p2.screen.y - s.p1.screen.y) * pct;
       const cw = sc * CAR_W * ROAD_W * W;
-      if (cw > 2) drawCar(sx, sy, cw, car.color);
+      if (cw > 2) {
+        if (car.finished) ctx.globalAlpha *= 0.45;
+        drawCar(sx, sy, cw, car.color);
+        if (car.remote && cw > 14) {   // 친구 차 위에 별명
+          ctx.font = `900 ${Math.round(Math.max(11, Math.min(24, cw * 0.2)))}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(car.nick, sx, sy - cw * 0.6);
+          ctx.fillStyle = '#fff'; ctx.fillText(car.nick, sx, sy - cw * 0.6);
+        }
+        if (car.finished) ctx.globalAlpha = 1 - fog(n);
+      }
     });
     ctx.restore();
   }
@@ -1033,13 +1128,13 @@ const myRear = () => position + MY_FRONT - CAR_LEN;
 function moveCar(car, dz) {
   const old = findSeg(car.z);
   car.z = wrap(car.z + dz, trackLength);
-  if (state === 'race' || dz < 0) car.dist += dz;
+  if (state === 'race' || state === 'end' || dz < 0) car.dist += dz;
   const now = findSeg(car.z);
   if (old !== now) { old.cars.splice(old.cars.indexOf(car), 1); now.cars.push(car); }
 }
 // 이 차 말고 도로 위 다른 차들(내 차 포함)
 function others(car) {
-  const list = cars.filter(c => c !== car).map(c => ({ z: c.z, x: c.offset, v: c.v }));
+  const list = cars.filter(c => c !== car && !c.finished).map(c => ({ z: c.z, x: c.offset, v: c.v }));
   if (state === 'race') list.push({ z: myRear(), x: playerX, v: speed });
   return list;
 }
@@ -1059,7 +1154,9 @@ function laneFree(car, laneX, list) {
 }
 
 function updateCars(dt) {
+  followNet(dt);   // 친구 차(같이 달리기)는 받은 위치로
   cars.forEach(car => {
+    if (car.remote || car.netAI) return;
     car.prevOffset = car.offset;
     car.v = Math.min(car.speed, car.v + ACCEL * 0.9 * dt);   // 상대 차도 천천히 빨라져요
     const list = others(car);
@@ -1085,6 +1182,7 @@ function separateCars() {
     const d = wrapS(b.z - a.z);
     if (Math.abs(d) >= CAR_LEN) continue;
     const [back, front] = d > 0 ? [a, b] : [b, a];
+    if (back.remote || back.netAI || a.finished || b.finished) continue;   // 친구 차는 그 친구 기기가 움직여요
     moveCar(back, -(CAR_LEN - Math.abs(d)));
     back.v = Math.min(back.v, front.v);
   }
@@ -1093,14 +1191,16 @@ function separateCars() {
 // 내 차와 상대 차가 겹치면 밀어내기 (관통 방지)
 function resolvePlayerHits(prevX) {
   for (const car of cars) {
+    if (car.finished) continue;                                 // 결승선을 지난 친구 차는 지나가요
     if (Math.abs(playerX - car.offset) >= HIT_GAP) continue;   // 1/3까지만 겹치면 스쳐 지나가요
+    const netCar = car.remote || car.netAI;                     // 다른 기기가 움직이는 차는 내 차만 비켜요
     const d = wrapS(car.z - myRear());          // 상대 차 뒤꽁무니가 내 차 뒤꽁무니보다 얼마나 앞인지
     if (d >= CAR_LEN || d <= -CAR_LEN) continue; // 앞뒤로 안 겹침
     if (Math.abs(prevX - car.prevOffset) >= HIT_GAP) {
       // 옆에서 부딪힘: 옆으로 튕겨 나기
       const side = prevX >= car.prevOffset ? 1 : -1;
       playerX = car.offset + side * HIT_GAP;
-      car.offset = Math.max(-0.95, Math.min(0.95, car.offset - side * 0.04));
+      if (!netCar) car.offset = Math.max(-0.95, Math.min(0.95, car.offset - side * 0.04));
       speed *= 0.97;
     } else if (d > 0) {
       // 앞차를 들이받음: 앞차 뒤에 멈추고 속도 줄이기
@@ -1108,7 +1208,7 @@ function resolvePlayerHits(prevX) {
       position = wrap(position - push, trackLength);
       traveled -= push;
       speed = Math.min(speed, car.v * 0.9);
-    } else {
+    } else if (!netCar) {
       // 뒤차가 나를 들이받음: 뒤차를 내 뒤로 밀기
       moveCar(car, -(CAR_LEN + d));
       car.v = Math.min(car.v, speed * 0.9);
@@ -1173,8 +1273,9 @@ function update(dt) {
     for (let k = 0; k < 3; k++) { resolvePlayerHits(prevX); separateCars(); }
     if (traveled >= LAPS * trackLength) finishRace();
   } else {
-    if (state === 'end') { speed = Math.max(0, speed + BRAKE * 0.5 * dt); position = wrap(position + dt * speed, trackLength); }
+    if (state === 'end') { speed = Math.max(0, speed + BRAKE * 0.5 * dt); position = wrap(position + dt * speed, trackLength); traveled += dt * speed; }
     if (state === 'end') updateCars(dt);   // 출발 전(카운트다운)에는 모두 멈춰 있기
+    else if (state === 'count') followNet(dt);
   }
   if (state !== 'race') drift.on = false;
   updateDriftFx(dt);
@@ -1248,13 +1349,14 @@ function updateHud() {
   if (txt === lastHud) return;
   lastHud = txt;
   document.getElementById('hudLap').textContent = `바퀴 ${lap}/${LAPS}`;
-  document.getElementById('hudRank').textContent = `순위 ${rank}/${OPPONENTS + 1}`;
+  document.getElementById('hudRank').textContent = `순위 ${rank}/${cars.length + 1}`;
 }
 
 function finishRace() {
   finishRank = currentRank();
   state = 'end';
-  const last = finishRank === OPPONENTS + 1;
+  if (net.on) netSend({ t: 'finish', time: +raceT.toFixed(2), place: finishRank });
+  const last = finishRank === cars.length + 1;
   document.getElementById('endTitle').textContent = last ? '아쉽다!' : '결승! 🏁';
   document.getElementById('endRank').textContent = `${finishRank}등`;
   document.getElementById('endMsg').textContent = last ? '꼴찌로 들어와서 졌어요. 다시 도전!' : (finishRank === 1 ? '1등! 최고의 레이서!' : '꼴찌가 아니니까 이겼어요!');
@@ -1285,9 +1387,10 @@ const bigMsg = document.getElementById('bigMsg');
 function startCountdown(no) {
   if (typeof no !== 'number') no = trackNo;
   if (no !== trackNo || segments.length === 0) { buildTrack(no); buildMap(); }
-  document.getElementById('startPanel').classList.add('hidden');
-  document.getElementById('endPanel').classList.add('hidden');
+  panels.concat(['endPanel']).forEach(p => document.getElementById(p).classList.add('hidden'));
+  if (!net.on) net.race = null;
   resetRace();
+  refreshEndButtons();
   state = 'count'; countT = 3;
   lastHud = '';
   bigMsg.textContent = '3';
@@ -1330,7 +1433,7 @@ function refreshWallet() {
   document.querySelectorAll('.fameTxt').forEach(e => e.textContent = won(save.fame));
   document.querySelectorAll('.fameFill').forEach(e => e.style.width = Math.min(100, save.fame / FAME_GOAL * 100) + '%');
 }
-const panels = ['startPanel', 'garagePanel', 'shopPanel', 'dealerPanel'];
+const panels = ['startPanel', 'garagePanel', 'shopPanel', 'dealerPanel', 'accountPanel', 'multiPanel', 'lobbyPanel'];
 function showPanel(id) {
   panels.forEach(p => document.getElementById(p).classList.toggle('hidden', p !== id));
   ['garageHint', 'shopHint', 'dealerHint'].forEach(h => document.getElementById(h).textContent = '');
@@ -1338,7 +1441,9 @@ function showPanel(id) {
   if (id === 'garagePanel') renderGarage();
   if (id === 'shopPanel') renderShop();
   if (id === 'dealerPanel') renderDealer();
-  if (id === 'startPanel') refreshTracks();
+  if (id === 'startPanel') { refreshTracks(); refreshWho(); }
+  if (id === 'accountPanel') { refreshWho(); document.getElementById('accHint').textContent = ''; }
+  if (id === 'lobbyPanel') renderLobby();
 }
 
 function renderGarage() {
@@ -1543,8 +1648,12 @@ function refreshTracks() {
   });
   document.getElementById('lockHint').textContent = '';
 }
-document.getElementById('againBtn').addEventListener('click', () => startCountdown(trackNo));
+document.getElementById('againBtn').addEventListener('click', () => {
+  if (net.on) { document.getElementById('endPanel').classList.add('hidden'); state = 'title'; showPanel('lobbyPanel'); return; }   // 같이 달리기: 방으로
+  startCountdown(trackNo);
+});
 document.getElementById('menuBtn').addEventListener('click', () => {
+  if (net.on) leaveRoom();
   document.getElementById('endPanel').classList.add('hidden');
   state = 'title';
   showPanel('startPanel');
@@ -1554,7 +1663,7 @@ refreshWallet();
 
 // ================= 조종 (키보드 + 화면 버튼) =================
 const keyMap = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'gas', ArrowDown: 'brake' };
-window.addEventListener('keydown', e => { if (keyMap[e.key]) { keys[keyMap[e.key]] = true; e.preventDefault(); } });
+window.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (keyMap[e.key]) { keys[keyMap[e.key]] = true; e.preventDefault(); } });
 window.addEventListener('keyup', e => { if (keyMap[e.key]) { keys[keyMap[e.key]] = false; e.preventDefault(); } });
 [['btnLeft', 'left'], ['btnRight', 'right'], ['btnGas', 'gas'], ['btnBrake', 'brake']].forEach(([id, k]) => {
   const el = document.getElementById(id);
@@ -1657,6 +1766,328 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) snd.ctx.suspend(); else snd.ctx.resume();
 });
 
+// ================= 별명 계정 + 같이 달리기 (서버와 이야기하기) =================
+const SERVER = 'https://shukssaeng-server.k2amj2ik.workers.dev';
+const $ = id => document.getElementById(id);
+async function api(path, opt = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (account && account.token) headers.Authorization = 'Bearer ' + account.token;
+  const r = await fetch(SERVER + path, { ...opt, headers });
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  j.status = r.status;
+  return j;
+}
+// ----- 기록을 서버에 올리기 (조금 모아서 한 번에) -----
+let pushTimer = 0, pushDirty = false;
+function queuePush() { pushDirty = true; clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1200); refreshSync(); }
+async function pushNow(keepalive) {
+  if (!account || !pushDirty) return;
+  pushDirty = false; clearTimeout(pushTimer);
+  try {
+    const j = await api('/save', { method: 'PUT', body: JSON.stringify({ save }), keepalive: !!keepalive });
+    if (j.status === 401) { sessionExpired(); return; }
+    if (!j.ok) pushDirty = true;
+  } catch (_) { pushDirty = true; }
+  refreshSync();
+}
+window.addEventListener('online', () => { if (pushDirty) pushNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && pushDirty) pushNow(true); });
+function refreshSync() {
+  const el = $('accSync'); if (!el) return;
+  el.textContent = !account ? '' : pushDirty ? '☁️ 저장하는 중… (인터넷이 없으면 나중에 올려요)' : '☁️ 서버에 저장됐어요';
+}
+function refreshAll() {
+  refreshWallet(); refreshTracks(); refreshSoundBtn(); refreshWho();
+  if (snd.master) snd.master.gain.value = save.sound ? SOUND_VOL : 0;
+}
+function refreshWho() {
+  $('whoBtn').textContent = account ? `👤 ${account.nick}` : '👤 손님 · 별명으로 들어가기';
+  $('accOut').classList.toggle('hidden', !!account);
+  $('accIn').classList.toggle('hidden', !account);
+  if (account) $('accName').textContent = euroRo(account.nick);
+  $('accNew').classList.add('hidden');
+  refreshSync();
+}
+function guestSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (_) { return null; } }
+function sessionExpired() {
+  account = null; try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+  applySave(guestSave()); refreshAll();
+  $('lockHint').textContent = '별명 계정에서 나왔어요. 다시 들어와 주세요.';
+}
+async function doLogin(create, keep) {
+  const nick = $('accNick').value.trim(), pin = $('accPin').value.trim();
+  const hint = $('accHint');
+  if (nick.length < 2) { hint.textContent = '별명을 2글자 넘게 적어 주세요'; return; }
+  if (!/^\d{4}$/.test(pin)) { hint.textContent = '비밀 숫자는 숫자 4개예요'; return; }
+  hint.textContent = '들어가는 중…';
+  const body = { nick, pin };
+  if (create) { body.create = true; if (keep) body.save = save; }
+  let j;
+  try { j = await api('/login', { method: 'POST', body: JSON.stringify(body) }); }
+  catch (_) { hint.textContent = '인터넷 연결을 확인해 주세요'; return; }
+  if (j.need === 'create') {
+    hint.textContent = '';
+    $('accCreateKeep').textContent = `지금 기록 가지고 만들기 (💰${won(save.money)}원)`;
+    $('accNew').classList.remove('hidden');
+    return;
+  }
+  if (!j.ok) { hint.textContent = j.error || '들어가지 못했어요'; return; }
+  account = { nick: j.nick, token: j.token };
+  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {}
+  // 이 기기에 남은 그 별명 기록과 서버 기록 중 더 새것
+  let local = null; try { local = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (_) {}
+  let use = j.save;
+  if (local && (!use || (local.updatedAt || 0) > (use.updatedAt || 0))) use = local;
+  applySave(use); saveGame();
+  $('accPin').value = ''; hint.textContent = '';
+  refreshAll();
+  showPanel('startPanel');
+  $('lockHint').textContent = j.created ? `🎉 별명 「${j.nick}」 계정을 만들었어요!` : `👋 어서 와요, ${j.nick}!`;
+}
+async function doLogout() {
+  if (!account) return;
+  await pushNow();
+  try { api('/logout', { method: 'POST' }); } catch (_) {}
+  account = null; try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+  applySave(guestSave()); refreshAll();
+  showPanel('startPanel');
+}
+// 켤 때: 서버에 더 새 기록이 있으면 받아 오기
+async function syncOnStart() {
+  if (!account) return;
+  try {
+    const j = await api('/save');
+    if (j.status === 401) { sessionExpired(); return; }
+    if (!j.ok) return;
+    if (j.save && (j.save.updatedAt || 0) > (save.updatedAt || 0)) {
+      if (state === 'title') { applySave(j.save); try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (_) {} refreshAll(); }
+    } else if (!j.save || (save.updatedAt || 0) > (j.save.updatedAt || 0)) queuePush();
+  } catch (_) {}
+}
+$('whoBtn').addEventListener('click', () => showPanel('accountPanel'));
+$('accLoginBtn').addEventListener('click', () => doLogin(false));
+$('accCreateKeep').addEventListener('click', () => doLogin(true, true));
+$('accCreateFresh').addEventListener('click', () => doLogin(true, false));
+$('accLogoutBtn').addEventListener('click', doLogout);
+$('accPin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(false); });
+
+// ================= 같이 달리기 =================
+const MAX_GRID = 10;            // 출발선 자리 수 (사람 + 컴퓨터 차)
+const NET_SEND_MS = 100;        // 내 위치를 보내는 간격 (1초에 10번)
+const net = { ws: null, on: false, id: 0, code: '', host: 0, phase: 'lobby', track: 0, players: [], race: null, results: [], lastSend: 0, ping: 0 };
+const amHost = () => net.on && net.host === net.id;
+function myNick() { return account ? account.nick : ($('mNick').value.trim() || '손님'); }
+function mHint(t) { $('mHint').textContent = t; }
+// 정해진 순서로 나오는 주사위 (모두의 컴퓨터 차 속도가 같게)
+function seeded(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+async function createRoom() {
+  if (!account && $('mNick').value.trim().length < 1) { mHint('경주에서 쓸 별명을 적어 주세요'); return; }
+  mHint('방을 만드는 중…');
+  try {
+    const j = await api('/room/new', { method: 'POST' });
+    if (!j.ok) { mHint(j.error || '방을 만들지 못했어요'); return; }
+    connectRoom('create', j.code);
+  } catch (_) { mHint('인터넷 연결을 확인해 주세요'); }
+}
+function joinRoom() {
+  const code = $('mCode').value.trim();
+  if (!/^\d{4}$/.test(code)) { mHint('방 번호는 숫자 4개예요'); return; }
+  if (!account && $('mNick').value.trim().length < 1) { mHint('경주에서 쓸 별명을 적어 주세요'); return; }
+  mHint('들어가는 중…');
+  connectRoom('join', code);
+}
+function connectRoom(mode, code) {
+  if (net.ws) { try { net.ws.close(); } catch (_) {} }
+  try { localStorage.setItem('shukssaeng-nick', $('mNick').value.trim()); } catch (_) {}
+  const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + `/room/${code}/ws?mode=${mode}`);
+  net.ws = ws; net.code = code;
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', nick: myNick(), color: myLook().color }));
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (net.ws === ws) onNet(m, mode); };
+  ws.onclose = () => { if (net.ws === ws) netLost(); };
+  ws.onerror = () => {};
+}
+function netSend(obj) { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(obj)); }
+const REJECT = { noroom: '그런 방이 없어요. 번호를 확인해 주세요', full: '방이 꽉 찼어요 (6명까지)', racing: '지금 경주 중이에요. 끝나면 다시 들어와요' };
+function onNet(m, mode) {
+  if (m.t === 'reject') {
+    net.ws = null;
+    if (m.reason === 'busy') { createRoom(); return; }
+    mHint(REJECT[m.reason] || '들어가지 못했어요');
+    return;
+  }
+  if (m.t === 'welcome') {
+    net.on = true; net.id = m.id; net.results = [];
+    clearInterval(net.ping); net.ping = setInterval(() => netSend({ t: 'ping' }), 25000);
+    mHint(''); showPanel('lobbyPanel');
+    return;
+  }
+  if (m.t === 'room') {
+    const wasHost = amHost();
+    Object.assign(net, { host: m.host, phase: m.phase, track: m.track, players: m.players, code: m.code || net.code });
+    // 방장이 나가서 내가 방장이 되면, 컴퓨터 차를 내 기기가 맡아요
+    if (!wasHost && amHost() && (state === 'race' || state === 'end')) cars.forEach(c => { if (c.netAI) { c.netAI = false; c.v = c.net ? c.net.v : c.v; } });
+    renderLobby(); renderResults();
+    return;
+  }
+  if (m.t === 'start') { startMultiRace(m); return; }
+  if (m.t === 'pos') {
+    const now = performance.now();
+    const rc = cars.find(c => c.remote && c.id === m.id);
+    if (rc) rc.net = { abs: m.d, x: m.x, v: m.v, t: now };
+    if (m.ai && !amHost()) {
+      const ais = cars.filter(c => c.netAI);
+      m.ai.forEach((a, i) => { if (ais[i]) ais[i].net = { abs: a[0], x: a[1] / 100, v: a[2], t: now }; });
+    }
+    return;
+  }
+  if (m.t === 'finish') {
+    if (!net.results.some(r => r.id === m.id)) net.results.push({ id: m.id, time: m.time });
+    const rc = cars.find(c => c.remote && c.id === m.id);
+    if (rc) rc.finished = true;
+    renderResults();
+    return;
+  }
+  if (m.t === 'left') {
+    const rc = cars.find(c => c.remote && c.id === m.id);
+    if (rc) { const s = findSeg(rc.z); s.cars.splice(s.cars.indexOf(rc), 1); cars.splice(cars.indexOf(rc), 1); }
+  }
+}
+function netLost() {
+  const wasOn = net.on;
+  net.ws = null; net.on = false; clearInterval(net.ping);
+  // 달리던 중이면 혼자 계속 달려요 (컴퓨터 차는 내 기기가 맡고, 친구 차는 사라져요)
+  cars.filter(c => c.remote).forEach(rc => { const s = findSeg(rc.z); s.cars.splice(s.cars.indexOf(rc), 1); cars.splice(cars.indexOf(rc), 1); });
+  cars.forEach(c => { c.netAI = false; });
+  if (!wasOn) { mHint('서버에 연결하지 못했어요. 다시 해 주세요'); return; }
+  if (state === 'race' || state === 'count') { bigMsg.textContent = ''; driftMsg.textContent = '연결이 끊겼어요 — 혼자 달려요'; driftMsg.classList.remove('hidden'); setTimeout(() => driftMsg.classList.add('hidden'), 2500); }
+  else if (!$('lobbyPanel').classList.contains('hidden') || !$('endPanel').classList.contains('hidden')) {
+    $('endPanel').classList.add('hidden'); showPanel('multiPanel'); mHint('방과 연결이 끊겼어요');
+  }
+  refreshEndButtons();
+}
+function leaveRoom() {
+  const ws = net.ws; net.ws = null; net.on = false; clearInterval(net.ping);
+  if (ws) try { ws.close(); } catch (_) {}
+  refreshEndButtons();
+}
+function renderLobby() {
+  if (!net.on) return;
+  $('lCode').textContent = net.code;
+  const host = amHost();
+  $('lPlayers').innerHTML = net.players.map(p =>
+    `<div class="lp"><span class="dot" style="background:${p.color}"></span>${escapeHtml(p.nick)}${p.id === net.host ? ' 👑' : ''}${p.id === net.id ? ' (나)' : ''}</div>`).join('');
+  $('lInfo').textContent = `트랙 ${net.track + 1} 「${TRACKS[net.track].name}」 · ${net.players.length}명 (컴퓨터 차 ${Math.max(0, MAX_GRID - net.players.length)}대)`;
+  const tl = $('lTracks');
+  tl.innerHTML = '';
+  if (host) {
+    TRACKS.forEach((t, i) => {
+      if (i + 1 > save.unlocked) return;
+      const b = document.createElement('button');
+      b.className = 'bigBtn trackBtn' + (i === net.track ? ' pick' : '');
+      b.innerHTML = `${t.icon} 트랙 ${i + 1}<small>${t.name}</small>`;
+      b.addEventListener('click', () => netSend({ t: 'track', no: i }));
+      tl.appendChild(b);
+    });
+  }
+  const racing = net.phase === 'race';
+  $('lStart').classList.toggle('hidden', !host);
+  $('lStart').classList.toggle('off', racing);
+  $('lWait').textContent = racing ? '🏎️ 아직 달리는 친구가 있어요. 다 들어오면 출발할 수 있어요'
+    : host ? '친구에게 방 번호를 알려 주고, 다 들어오면 「출발!」' : '👑 방장이 「출발!」을 누르면 시작해요';
+}
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function startMultiRace(m) {
+  net.race = { seed: m.seed, players: m.players };
+  net.results = []; net.host = m.host;
+  $('endPanel').classList.add('hidden');
+  startCountdown(m.track);
+  renderResults();
+}
+// 출발선 자리: 0번 = 맨 뒤 가운데, 1~9번 = 앞쪽 3줄 (가까운 줄부터, 가운데·왼쪽·오른쪽)
+function gridSpot(slot) {
+  if (slot === 0) return { rear: MY_FRONT - CAR_LEN, x: 0 };
+  const k = slot - 1, row = Math.floor(k / 3), lane = [1, 0, 2][k % 3];
+  return { rear: MY_FRONT + SEG * 3 + row * SEG * 5, x: LANE_X[lane] };
+}
+// resetRace가 부르는 함수: 같이 달리기면 사람 자리 + 남은 자리에 컴퓨터 차
+function setupMultiGrid() {
+  const ps = net.race.players, rnd = seeded(net.race.seed);
+  segments.forEach(s => s.cars = []);
+  cars = [];
+  const used = new Set(ps.map(p => p.slot));
+  for (let slot = MAX_GRID - 1; slot >= 0; slot--) {
+    if (used.has(slot)) continue;
+    const g = gridSpot(slot);
+    const car = { z: g.rear, start: g.rear, dist: 0, v: 0, offset: g.x, prevOffset: g.x, home: g.x,
+      speed: MAX_SPEED * (TRACKS[trackNo].opp[0] + rnd() * TRACKS[trackNo].opp[1]), color: CAR_COLORS[cars.length % CAR_COLORS.length], netAI: !amHost() };
+    cars.push(car); findSeg(car.z).cars.push(car);
+  }
+  ps.forEach(p => {
+    const g = gridSpot(p.slot);
+    if (p.id === net.id) {
+      position = g.rear - MY_FRONT + CAR_LEN; traveled = position; playerX = g.x;
+      return;
+    }
+    const car = { remote: true, id: p.id, nick: p.nick, z: g.rear, start: 0, dist: g.rear, v: 0, offset: g.x, prevOffset: g.x, home: g.x, speed: 0, color: p.color, net: { abs: g.rear, x: g.x, v: 0, t: performance.now() } };
+    cars.push(car); findSeg(car.z).cars.push(car);
+  });
+}
+// 친구 차·(방장이 아니면) 컴퓨터 차를 받은 위치로 옮기기 (사이 시간은 속도로 짐작)
+function placeCar(car, abs) {
+  const old = findSeg(car.z);
+  car.z = wrap(abs, trackLength); car.dist = abs - car.start;
+  const now = findSeg(car.z);
+  if (old !== now) { old.cars.splice(old.cars.indexOf(car), 1); now.cars.push(car); }
+}
+function followNet(dt) {
+  const now = performance.now();
+  cars.forEach(c => {
+    if (!(c.remote || c.netAI) || !c.net) return;
+    c.prevOffset = c.offset;
+    const ahead = Math.min(0.3, (now - c.net.t) / 1000);
+    placeCar(c, c.net.abs + c.net.v * ahead);
+    c.v = c.net.v;
+    c.offset += (c.net.x - c.offset) * Math.min(1, dt * 12);
+  });
+}
+function netTick() {
+  if (!net.on || !(state === 'count' || state === 'race' || state === 'end')) return;
+  const now = performance.now();
+  if (now - net.lastSend < NET_SEND_MS) return;
+  net.lastSend = now;
+  const msg = { t: 'pos', d: Math.round(traveled + MY_FRONT - CAR_LEN), x: +playerX.toFixed(3), v: Math.round(speed) };
+  if (amHost()) msg.ai = cars.filter(c => !c.remote).map(c => [Math.round(c.start + c.dist), Math.round(c.offset * 100), Math.round(c.v)]);
+  netSend(msg);
+}
+function renderResults() {
+  const box = $('endMulti');
+  if (!net.race) { box.innerHTML = ''; return; }
+  const name = id => { const p = net.race.players.find(p => p.id === id); return p ? escapeHtml(p.nick) + (id === net.id ? ' (나)' : '') : '?'; };
+  const done = net.results.map((r, i) => `<div>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${name(r.id)} · ${Math.floor(r.time / 60)}분 ${(r.time % 60).toFixed(1)}초</div>`);
+  const still = net.race.players.filter(p => !net.results.some(r => r.id === p.id) && net.players.some(q => q.id === p.id)).map(p => `<div class="still">🏎️ ${name(p.id)} · 달리는 중</div>`);
+  box.innerHTML = '<b>친구들 순위</b>' + done.concat(still).join('');
+}
+function refreshEndButtons() {
+  const multi = net.on;
+  $('againBtn').textContent = multi ? '🏁 방으로' : '다시 달리기';
+  $('menuBtn').textContent = multi ? '방 나가기' : '트랙 고르기';
+  $('endMulti').classList.toggle('hidden', !multi);
+}
+$('multiBtn').addEventListener('click', () => {
+  $('mNickRow').classList.toggle('hidden', !!account);
+  $('mNickAcc').textContent = account ? `경주 별명: ${account.nick}` : '';
+  try { if (!$('mNick').value) $('mNick').value = localStorage.getItem('shukssaeng-nick') || ''; } catch (_) {}
+  mHint(''); showPanel('multiPanel');
+});
+$('mCreate').addEventListener('click', createRoom);
+$('mJoin').addEventListener('click', joinRoom);
+$('mCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
+$('lStart').addEventListener('click', () => { if (net.phase === 'lobby') netSend({ t: 'start' }); });
+$('lLeave').addEventListener('click', () => { leaveRoom(); showPanel('startPanel'); });
+refreshWho();
+syncOnStart();
+
 // ================= 돌리기 =================
 buildTrack(0);
 buildMap();
@@ -1668,6 +2099,7 @@ function frame(t) {
   if (dt > 0.05) dt = 0.05;   // 잠깐 멈췄다 돌아와도 순간이동하지 않게
   tickCountdown(dt);
   update(dt);
+  netTick();
   updateSound(dt);
   render();
   requestAnimationFrame(frame);
