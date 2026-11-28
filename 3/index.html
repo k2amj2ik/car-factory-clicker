@@ -132,6 +132,8 @@ const CAR_W = 0.32;           // 자동차 그림 크기 값 (실제 차 폭 = 0
 // 부딪힘(관통 방지) 숫자 메모지
 const SIDE_GAP = CAR_W * 2 * 0.95;   // 두 차 가운데 사이가 이보다 가까우면 옆으로 겹친 것
 const CAR_LEN = SEG * 1.6;           // 자동차 길이
+const PASS_OVERLAP = 1 / 3;          // 내 차와 옆으로 이만큼(차 폭의 1/3)까지 겹치면 스쳐 지나감, 더 겹치면 부딪힘
+const HIT_GAP = CAR_W * 2 * (1 - PASS_OVERLAP);   // 두 차 가운데 사이가 이보다 가까우면 부딪힘
 const MY_FRONT = PLAYER_Z * 1.8;     // 내 차 앞범퍼 = 화면에서 보닛 끝이 닿는 곳
 const LANE_X = [-0.66, 0, 0.66];     // 상대 차가 달리는 차선 3개
 // 드리프트 숫자 메모지
@@ -617,13 +619,13 @@ function separateCars() {
 // 내 차와 상대 차가 겹치면 밀어내기 (관통 방지)
 function resolvePlayerHits(prevX) {
   for (const car of cars) {
-    if (Math.abs(playerX - car.offset) >= SIDE_GAP) continue;
+    if (Math.abs(playerX - car.offset) >= HIT_GAP) continue;   // 1/3까지만 겹치면 스쳐 지나가요
     const d = wrapS(car.z - myRear());          // 상대 차 뒤꽁무니가 내 차 뒤꽁무니보다 얼마나 앞인지
     if (d >= CAR_LEN || d <= -CAR_LEN) continue; // 앞뒤로 안 겹침
-    if (Math.abs(prevX - car.prevOffset) >= SIDE_GAP) {
+    if (Math.abs(prevX - car.prevOffset) >= HIT_GAP) {
       // 옆에서 부딪힘: 옆으로 튕겨 나기
       const side = prevX >= car.prevOffset ? 1 : -1;
-      playerX = car.offset + side * SIDE_GAP;
+      playerX = car.offset + side * HIT_GAP;
       car.offset = Math.max(-0.95, Math.min(0.95, car.offset - side * 0.04));
       speed *= 0.97;
     } else if (d > 0) {
