@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>슉쌩 레이싱</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNkNjI4MjgiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjM0IiByPSI2IiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTE0IDMwIEwyNiAzMyBNNTAgMzAgTDM4IDMzIE0zMiA0MCBMMzIgNTAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="슉쌩 레이싱">
+<style>
+  * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; -webkit-text-size-adjust: 100%; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+
+  /* 위쪽 알림판: 바퀴·순위 */
+  .hud { position: fixed; top: max(8px, env(safe-area-inset-top)); padding: 6px 14px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-weight: 800; font-size: clamp(14px, 2.6vw, 22px); z-index: 5; }
+  #hudLap { left: max(10px, env(safe-area-inset-left)); }
+  #hudRank { right: max(10px, env(safe-area-inset-right)); }
+
+  /* 화면 가운데 큰 글씨(3, 2, 1, 출발!) */
+  #bigMsg { position: fixed; left: 0; right: 0; top: 18%; text-align: center; color: #fff; font-size: clamp(48px, 12vw, 120px); font-weight: 900; text-shadow: 0 4px 0 #c0392b, 0 6px 18px rgba(0,0,0,.5); z-index: 6; pointer-events: none; }
+
+  /* 조종 버튼 */
+  .ctl { position: fixed; z-index: 4; touch-action: none; display: block; color: #fff; font-weight: 900; text-align: center; }
+  .arrow { bottom: max(3vh, env(safe-area-inset-bottom)); width: min(19vw, 170px); height: min(34vh, 150px); border: 3px solid rgba(255,255,255,.85); border-radius: 18px; background: rgba(0,0,0,.35); font-size: clamp(36px, 7vw, 64px); line-height: min(34vh, 150px); }
+  #btnLeft { left: max(2vw, env(safe-area-inset-left)); }
+  #btnRight { right: max(2vw, env(safe-area-inset-right)); }
+  .pedal { bottom: max(3vh, env(safe-area-inset-bottom)); border: 3px solid #222; border-radius: 10px; background: repeating-linear-gradient(0deg, #9aa3ad 0 6px, #6d757e 6px 9px); font-size: clamp(12px, 2vw, 17px); }
+  .pedal span { position: absolute; left: 0; right: 0; bottom: 4px; background: rgba(0,0,0,.6); padding: 2px 0; }
+  #btnBrake { left: calc(50% - min(15vw, 130px) - 8px); width: min(15vw, 130px); height: min(20vh, 82px); }
+  #btnGas { left: calc(50% + 8px); width: min(9vw, 80px); height: min(26vh, 108px); }
+  .ctl.on { filter: brightness(1.35); transform: scale(.96); }
+
+  /* 시작·결과 창 */
+  .panel { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(10,30,15,.72); }
+  .card { background: #fff; border-radius: 22px; padding: 22px 34px; text-align: center; max-width: 90vw; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .card h1 { margin: 0 0 6px; font-size: clamp(30px, 6vw, 54px); color: #d62828; }
+  .card p { margin: 6px 0; font-size: clamp(14px, 2.4vw, 19px); color: #333; }
+  .card .rank { font-size: clamp(40px, 9vw, 80px); font-weight: 900; color: #d62828; margin: 4px 0; }
+  .bigBtn { display: inline-block; margin-top: 12px; padding: 12px 34px; border-radius: 14px; background: #d62828; color: #fff; font-size: clamp(18px, 3.4vw, 28px); font-weight: 900; cursor: pointer; border: 0; }
+  .hidden { display: none !important; }
+
+  /* 휴대폰을 세로로 들었을 때 */
+  #turn { position: fixed; inset: 0; z-index: 20; background: #1d3557; color: #fff; display: none; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: 800; padding: 20px; }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud" id="hudLap">바퀴 1/3</div>
+<div class="hud" id="hudRank">순위 10/10</div>
+<div id="bigMsg"></div>
+
+<div class="ctl arrow" id="btnLeft">◀</div>
+<div class="ctl arrow" id="btnRight">▶</div>
+<div class="ctl pedal" id="btnBrake"><span>브레이크</span></div>
+<div class="ctl pedal" id="btnGas"><span>액셀</span></div>
+
+<div class="panel" id="startPanel">
+  <div class="card">
+    <h1>슉쌩 레이싱</h1>
+    <p>자동차 10대가 트랙 3바퀴를 달려요. 꼴찌만 하지 마!</p>
+    <p>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
+    <button class="bigBtn" id="startBtn">레이싱 시작</button>
+  </div>
+</div>
+
+<div class="panel hidden" id="endPanel">
+  <div class="card">
+    <h1 id="endTitle">결승!</h1>
+    <div class="rank" id="endRank">1등</div>
+    <p id="endMsg"></p>
+    <p id="endTime"></p>
+    <button class="bigBtn" id="againBtn">다시 달리기</button>
+  </div>
+</div>
+
+<div id="turn">화면을 옆으로 돌려 주세요 ↻</div>
+
+<script>
+// ================= 기본 설정 (숫자 메모지) =================
+const SEG = 200;              // 도로 한 칸의 길이
+const ROAD_W = 2000;          // 도로 반쪽 너비
+const LANES = 3;              // 차선 수
+const DRAW = 220;             // 얼마나 멀리까지 그릴지(칸 수)
+const CAM_H = 1000;           // 운전석 눈높이
+const FOV = 100;
+const CAM_D = 1 / Math.tan((FOV / 2) * Math.PI / 180);
+const PLAYER_Z = CAM_H * CAM_D;
+const MAX_SPEED = SEG * 60;   // 제일 빠를 때(=120km/h)
+const TOP_KMH = 120;          // 태영이가 정한 최고 속도
+const ACCEL = MAX_SPEED / 5;
+const BRAKE = -MAX_SPEED;
+const COAST = -MAX_SPEED / 5;
+const OFFROAD_DECEL = -MAX_SPEED / 2;
+const OFFROAD_LIMIT = MAX_SPEED / 4;  // 풀밭에서는 이 속도까지만
+const CENTRIFUGAL = 0.3;
+const LAPS = 3;
+const OPPONENTS = 9;
+const CAR_W = 0.32;           // 자동차 너비(도로 반쪽 = 1)
+
+const COLORS = {
+  light: { road: '#6b6b6b', grass: '#5cb85c', rumble: '#ffffff', lane: '#ffffff' },
+  dark:  { road: '#646464', grass: '#4caa4c', rumble: '#d62828' },
+  start: { road: '#ffffff', grass: '#5cb85c', rumble: '#ffffff' },
+};
+const CAR_COLORS = ['#1e88e5','#fdd835','#8e24aa','#43a047','#fb8c00','#00acc1','#3949ab','#f06292','#6d4c41'];
+
+// ================= 트랙 만들기 =================
+let segments = [];
+let trackLength = 0;
+const easeIn = (a, b, p) => a + (b - a) * Math.pow(p, 2);
+const easeInOut = (a, b, p) => a + (b - a) * ((-Math.cos(p * Math.PI) / 2) + 0.5);
+const lastY = () => segments.length === 0 ? 0 : segments[segments.length - 1].p2.world.y;
+
+function addSegment(curve, y) {
+  const n = segments.length;
+  segments.push({
+    index: n,
+    p1: { world: { y: lastY(), z: n * SEG }, camera: {}, screen: {} },
+    p2: { world: { y: y, z: (n + 1) * SEG }, camera: {}, screen: {} },
+    curve, sprites: [], cars: [],
+    color: Math.floor(n / 3) % 2 ? COLORS.dark : COLORS.light,
+  });
+}
+function addRoad(enter, hold, leave, curve, hill) {
+  const startY = lastY();
+  const endY = startY + hill * SEG;
+  const total = enter + hold + leave;
+  for (let n = 0; n < enter; n++) addSegment(easeIn(0, curve, n / enter), easeInOut(startY, endY, n / total));
+  for (let n = 0; n < hold; n++) addSegment(curve, easeInOut(startY, endY, (enter + n) / total));
+  for (let n = 0; n < leave; n++) addSegment(easeInOut(curve, 0, n / leave), easeInOut(startY, endY, (enter + hold + n) / total));
+}
+const L = { SHORT: 12, MEDIUM: 25, LONG: 50 };   // 한 바퀴 약 25초
+const C = { EASY: 2, MEDIUM: 4, HARD: 6 };
+const H = { LOW: 20, MEDIUM: 40 };
+const straight = (n, hill = 0) => addRoad(n, n, n, 0, hill);
+const curve = (n, c, hill = 0) => addRoad(n, n, n, c, hill);
+
+function buildTrack() {
+  segments = [];
+  straight(L.SHORT);
+  curve(L.MEDIUM, C.MEDIUM, H.LOW);
+  straight(L.MEDIUM, -H.LOW);
+  curve(L.LONG, C.EASY);
+  curve(L.SHORT, -C.MEDIUM);
+  curve(L.SHORT, C.MEDIUM);
+  straight(L.MEDIUM, H.MEDIUM);
+  curve(L.LONG, C.MEDIUM, -H.MEDIUM);
+  straight(L.SHORT);
+  curve(L.MEDIUM, -C.EASY, H.LOW);
+  curve(L.LONG, C.HARD);
+  straight(L.LONG, -H.LOW);
+  curve(L.MEDIUM, C.MEDIUM);
+  curve(L.SHORT, -C.HARD);
+  curve(L.MEDIUM, C.HARD);
+  straight(L.MEDIUM);
+  curve(L.LONG, C.MEDIUM);
+  // 출발선 높이로 되돌아오기
+  addRoad(L.SHORT, L.SHORT, L.SHORT, 0, -lastY() / SEG);
+  straight(L.SHORT);
+
+  // 출발·결승선 (흰색)
+  const startIdx = Math.floor(PLAYER_Z / SEG) + 2;
+  segments[startIdx].color = COLORS.start;
+  segments[startIdx + 1].color = COLORS.start;
+
+  // 길가의 나무와 덤불 (초원 느낌)
+  for (let n = 10; n < segments.length; n += 4) {
+    const side = (n / 4) % 2 ? 1 : -1;
+    segments[n].sprites.push({ kind: Math.random() < 0.6 ? 'tree' : 'bush', offset: side * (1.5 + Math.random() * 2.2) });
+    if (Math.random() < 0.35) segments[n].sprites.push({ kind: 'bush', offset: -side * (1.4 + Math.random()) });
+  }
+  trackLength = segments.length * SEG;
+}
+
+// 작은 지도(네비게이션)용 트랙 모양
+let mapPts = [];
+function buildMap() {
+  let sum = 0;
+  segments.forEach(s => sum += s.curve);
+  const k = (2 * Math.PI) / sum;  // 한 바퀴를 돌면 딱 원래 방향
+  let a = -Math.PI / 2, x = 0, y = 0;
+  const pts = [];
+  segments.forEach(s => { pts.push({ x, y }); a += s.curve * k; x += Math.cos(a); y += Math.sin(a); });
+  // 끝과 처음이 만나도록 조금씩 당기기
+  const ex = x, ey = y, n = pts.length;
+  pts.forEach((p, i) => { p.x -= ex * i / n; p.y -= ey * i / n; });
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  pts.forEach(p => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); });
+  mapPts = pts.map(p => ({ x: (p.x - minX) / (maxX - minX || 1), y: (p.y - minY) / (maxY - minY || 1) }));
+  mapAspect = (maxX - minX) / (maxY - minY || 1);
+}
+let mapAspect = 1;
+
+// ================= 게임 상태 =================
+let position = 0, speed = 0, playerX = 0, traveled = 0;
+let cars = [];
+let state = 'title';   // title → count → race → end
+let countT = 0, raceT = 0, finishRank = 0;
+let bgOffset = 0;
+const keys = { left: false, right: false, gas: false, brake: false };
+const touch = { left: false, right: false, gas: false, brake: false };
+
+const findSeg = z => segments[Math.floor(z / SEG) % segments.length];
+const wrap = (v, max) => { while (v >= max) v -= max; while (v < 0) v += max; return v; };
+
+function resetRace() {
+  position = 0; speed = 0; playerX = 0; traveled = 0; raceT = 0; finishRank = 0;
+  segments.forEach(s => s.cars = []);
+  cars = [];
+  const base = PLAYER_Z;
+  for (let i = 0; i < OPPONENTS; i++) {
+    const row = Math.floor(i / 2) + 1;               // 태영이 차는 맨 뒤(10번째)에서 출발
+    const z = base + (5 - row + 1) * SEG * 4;
+    const car = {
+      z, start: z, dist: 0, v: 0,
+      offset: i % 2 ? 0.5 : -0.5,
+      speed: MAX_SPEED * (0.80 + Math.random() * 0.15),
+      color: CAR_COLORS[i],
+    };
+    car.home = car.offset;
+    cars.push(car);
+    findSeg(car.z).cars.push(car);
+  }
+}
+
+// ================= 그리기 준비 =================
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+let W = 0, Hh = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; Hh = window.innerHeight;
+  cv.width = W * DPR; cv.height = Hh * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+function project(p, cx, cy, cz, w, h) {
+  p.camera.x = -cx; p.camera.y = p.world.y - cy; p.camera.z = p.world.z - cz;
+  p.screen.scale = CAM_D / p.camera.z;
+  p.screen.x = Math.round(w / 2 + p.screen.scale * p.camera.x * w / 2);
+  p.screen.y = Math.round(h / 2 - p.screen.scale * p.camera.y * h / 2);
+  p.screen.w = Math.round(p.screen.scale * ROAD_W * w / 2);
+}
+function poly(x1, y1, x2, y2, x3, y3, x4, y4, c) {
+  ctx.fillStyle = c; ctx.beginPath();
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4); ctx.closePath(); ctx.fill();
+}
+function drawSegment(x1, y1, w1, x2, y2, w2, color) {
+  const r1 = w1 / 6, r2 = w2 / 6, l1 = w1 / 32, l2 = w2 / 32;
+  ctx.fillStyle = color.grass; ctx.fillRect(0, y2, W, y1 - y2);
+  poly(x1 - w1 - r1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - r2, y2, color.rumble);
+  poly(x1 + w1 + r1, y1, x1 + w1, y1, x2 + w2, y2, x2 + w2 + r2, y2, color.rumble);
+  poly(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, color.road);
+  if (color.lane) {
+    const lw1 = w1 * 2 / LANES, lw2 = w2 * 2 / LANES;
+    let lx1 = x1 - w1 + lw1, lx2 = x2 - w2 + lw2;
+    for (let i = 1; i < LANES; i++, lx1 += lw1, lx2 += lw2)
+      poly(lx1 - l1 / 2, y1, lx1 + l1 / 2, y1, lx2 + l2 / 2, y2, lx2 - l2 / 2, y2, color.lane);
+  }
+}
+
+// 하늘과 먼 언덕
+function drawBackground(h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h * 0.6);
+  g.addColorStop(0, '#5aa9e6'); g.addColorStop(1, '#bfe3ff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, h);
+  const hill = (base, amp, len, speedK, color) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, h);
+    for (let x = 0; x <= W; x += 8) {
+      const t = (x / W + bgOffset * speedK) * len;
+      ctx.lineTo(x, base - amp * (0.6 * Math.sin(t) + 0.4 * Math.sin(t * 2.3 + 1)));
+    }
+    ctx.lineTo(W, h); ctx.closePath(); ctx.fill();
+  };
+  hill(h * 0.47, h * 0.07, 7, 0.5, '#7fb77e');
+  hill(h * 0.50, h * 0.05, 11, 1, '#5e9e5d');
+}
+
+// 상대 자동차 (뒤에서 본 모습)
+function drawCar(x, y, w, color) {
+  const h = w * 0.55;
+  const l = x - w / 2, t = y - h;
+  ctx.fillStyle = '#111';
+  ctx.fillRect(l + w * 0.04, y - h * 0.28, w * 0.18, h * 0.3);
+  ctx.fillRect(l + w * 0.78, y - h * 0.28, w * 0.18, h * 0.3);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(l, y - h * 0.12); ctx.lineTo(l, t + h * 0.45); ctx.lineTo(l + w * 0.2, t + h * 0.05);
+  ctx.lineTo(l + w * 0.8, t + h * 0.05); ctx.lineTo(l + w, t + h * 0.45); ctx.lineTo(l + w, y - h * 0.12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#263238';
+  ctx.fillRect(l + w * 0.24, t + h * 0.14, w * 0.52, h * 0.26);
+  ctx.fillStyle = '#ff1744';
+  ctx.fillRect(l + w * 0.05, t + h * 0.55, w * 0.18, h * 0.12);
+  ctx.fillRect(l + w * 0.77, t + h * 0.55, w * 0.18, h * 0.12);
+}
+function drawTree(x, y, w) {
+  ctx.fillStyle = '#7b4f2c'; ctx.fillRect(x - w * 0.08, y - w * 0.7, w * 0.16, w * 0.7);
+  ctx.fillStyle = '#2e7d32';
+  ctx.beginPath(); ctx.arc(x, y - w * 1.0, w * 0.48, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#388e3c';
+  ctx.beginPath(); ctx.arc(x - w * 0.18, y - w * 1.12, w * 0.3, 0, Math.PI * 2); ctx.fill();
+}
+function drawBush(x, y, w) {
+  ctx.fillStyle = '#3d8b3d';
+  ctx.beginPath(); ctx.ellipse(x, y - w * 0.22, w * 0.5, w * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+// ================= 운전석 (보닛 + 계기판) =================
+function layout() {
+  const pedalH = Math.min(Hh * 0.26, 108);
+  const bottom = Math.max(Hh * 0.03, 0);
+  const dashH = Math.max(64, Math.min(Hh * 0.19, 110));
+  const dashW = Math.min(W * 0.56, 620);
+  const dashBottom = Hh - bottom - pedalH - Hh * 0.025;
+  return { dashX: (W - dashW) / 2, dashY: dashBottom - dashH, dashW, dashH };
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawCockpit() {
+  const d = layout();
+  // 빨간 보닛 + 흰 줄무늬 (태영이 자동차)
+  const top = d.dashY - Hh * 0.07;
+  ctx.fillStyle = '#d62828';
+  ctx.beginPath();
+  ctx.moveTo(-10, Hh); ctx.lineTo(-10, top + Hh * 0.16);
+  ctx.quadraticCurveTo(W / 2, top - Hh * 0.05, W + 10, top + Hh * 0.16);
+  ctx.lineTo(W + 10, Hh); ctx.closePath(); ctx.fill();
+  // 보닛 가장자리 (도로와 헷갈리지 않게)
+  ctx.strokeStyle = '#8f1515'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-10, top + Hh * 0.16); ctx.quadraticCurveTo(W / 2, top - Hh * 0.05, W + 10, top + Hh * 0.16); ctx.stroke();
+  const sw = W * 0.035, gap = W * 0.025;
+  [-1, 1].forEach(s => {
+    const xTop = W / 2 + s * (gap / 2 + sw / 2) * 0.55;
+    const xBot = W / 2 + s * (gap / 2 + sw / 2) * 2.2;
+    poly(xTop - sw * 0.28, top + Hh * 0.005, xTop + sw * 0.28, top + Hh * 0.005, xBot + sw, Hh, xBot - sw, Hh, '#ffffff');
+  });
+  // 계기판 상자
+  ctx.fillStyle = '#1c1f24'; roundRect(d.dashX, d.dashY, d.dashW, d.dashH, 14); ctx.fill();
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.stroke();
+  const pad = 6, mapW = d.dashW * 0.3, midW = d.dashW * 0.4, rpmW = d.dashW - mapW - midW;
+  const ix = d.dashX + pad, iy = d.dashY + pad, ih = d.dashH - pad * 2;
+  // 1) 네비게이션(작은 지도)
+  ctx.fillStyle = '#0d2b1d'; roundRect(ix, iy, mapW - pad, ih, 8); ctx.fill();
+  drawMiniMap(ix + 6, iy + 6, mapW - pad - 12, ih - 12);
+  // 2) 속도 + 기어
+  const kmh = Math.round(speed / MAX_SPEED * TOP_KMH);
+  const gear = gearOf(kmh);
+  const mx = d.dashX + mapW + pad / 2;
+  ctx.fillStyle = '#000'; roundRect(mx, iy, midW - pad, ih, 8); ctx.fill();
+  ctx.fillStyle = '#7CFC00'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(ih * 0.45)}px sans-serif`;
+  ctx.fillText(kmh, mx + (midW - pad) * 0.42, iy + ih * 0.36);
+  ctx.font = `700 ${Math.round(ih * 0.2)}px sans-serif`;
+  ctx.fillText('km/h', mx + (midW - pad) * 0.82, iy + ih * 0.42);
+  ctx.fillStyle = '#ffd166';
+  ctx.font = `800 ${Math.round(ih * 0.24)}px sans-serif`;
+  ctx.fillText(`${gear}단 기어`, mx + (midW - pad) / 2, iy + ih * 0.8);
+  // 3) 엔진 회전수(rpm)
+  const rx = d.dashX + mapW + midW;
+  ctx.fillStyle = '#000'; roundRect(rx, iy, rpmW - pad, ih, 8); ctx.fill();
+  const rpm = rpmOf(kmh, gear);
+  ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(ih * 0.24)}px sans-serif`;
+  ctx.fillText(`${rpm} rpm`, rx + (rpmW - pad) / 2, iy + ih * 0.25);
+  const bx = rx + 8, by = iy + ih * 0.5, bw = rpmW - pad - 16, bh = ih * 0.32;
+  ctx.fillStyle = '#333'; ctx.fillRect(bx, by, bw, bh);
+  const ratio = rpm / 8000;
+  const bars = 16;
+  for (let i = 0; i < bars; i++) {
+    if (i / bars >= ratio) break;
+    ctx.fillStyle = i < 10 ? '#4caf50' : i < 13 ? '#ffc107' : '#f44336';
+    ctx.fillRect(bx + i * bw / bars + 1, by + 1, bw / bars - 2, bh - 2);
+  }
+}
+function gearOf(kmh) { return kmh < 20 ? 1 : kmh < 45 ? 2 : kmh < 70 ? 3 : kmh < 95 ? 4 : 5; }
+function rpmOf(kmh, g) {
+  const lo = [0, 0, 20, 45, 70, 95][g], hi = [0, 20, 45, 70, 95, 125][g];
+  if (speed < 1) return 900;
+  return Math.round((1500 + (kmh - lo) / (hi - lo) * 5500) / 100) * 100;
+}
+function drawMiniMap(x, y, w, h) {
+  // 비율 지키며 가운데 맞추기
+  let mw = w, mh = h;
+  if (mapAspect > w / h) mh = w / mapAspect; else mw = h * mapAspect;
+  const ox = x + (w - mw) / 2, oy = y + (h - mh) / 2;
+  const P = i => { const p = mapPts[i]; return [ox + p.x * mw, oy + p.y * mh]; };
+  ctx.strokeStyle = '#9be7a0'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let i = 0; i < mapPts.length; i += 3) { const [px, py] = P(i); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.closePath(); ctx.stroke();
+  const dot = (z, c, r) => { const [px, py] = P(Math.floor(wrap(z, trackLength) / SEG) % mapPts.length); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); };
+  cars.forEach(c => dot(c.z, c.color, 2.5));
+  dot(position + PLAYER_Z, '#ff1744', 4.5);
+}
+
+// ================= 한 장면 그리기 =================
+function render() {
+  const h = Hh * 0.82;        // 도로가 보이는 높이 (아래는 보닛과 계기판)
+  drawBackground(h);
+  const baseSeg = findSeg(position);
+  const basePct = (position % SEG) / SEG;
+  const pSeg = findSeg(position + PLAYER_Z);
+  const pPct = ((position + PLAYER_Z) % SEG) / SEG;
+  const playerY = pSeg.p1.world.y + (pSeg.p2.world.y - pSeg.p1.world.y) * pPct;
+  let maxy = Hh, x = 0, dx = -(baseSeg.curve * basePct);
+
+  ctx.fillStyle = COLORS.light.grass;
+  ctx.fillRect(0, h * 0.5, W, Hh - h * 0.5);
+  for (let n = 0; n < DRAW; n++) {
+    const s = segments[(baseSeg.index + n) % segments.length];
+    const looped = s.index < baseSeg.index;
+    s.clip = maxy;
+    project(s.p1, playerX * ROAD_W - x, playerY + CAM_H, position - (looped ? trackLength : 0), W, h);
+    project(s.p2, playerX * ROAD_W - x - dx, playerY + CAM_H, position - (looped ? trackLength : 0), W, h);
+    x += dx; dx += s.curve;
+    if (s.p1.camera.z <= CAM_D || s.p2.screen.y >= s.p1.screen.y || s.p2.screen.y >= maxy) continue;
+    drawSegment(s.p1.screen.x, s.p1.screen.y, s.p1.screen.w, s.p2.screen.x, s.p2.screen.y, s.p2.screen.w, s.color);
+    maxy = s.p2.screen.y;
+  }
+  // 멀리 있는 것부터 나무·자동차 그리기
+  for (let n = DRAW - 1; n > 0; n--) {
+    const s = segments[(baseSeg.index + n) % segments.length];
+    if (!s.p1.screen.scale || s.p1.camera.z <= CAM_D) continue;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, s.clip); ctx.clip();
+    s.sprites.forEach(sp => {
+      const sc = s.p1.screen.scale;
+      const sx = s.p1.screen.x + sc * sp.offset * ROAD_W * W / 2;
+      const sw = sc * 900 * W / 2;
+      if (sw < 1.5) return;
+      sp.kind === 'tree' ? drawTree(sx, s.p1.screen.y, sw) : drawBush(sx, s.p1.screen.y, sw * 0.8);
+    });
+    s.cars.forEach(car => {
+      const pct = (car.z % SEG) / SEG;
+      const sc = s.p1.screen.scale + (s.p2.screen.scale - s.p1.screen.scale) * pct;
+      const sx = s.p1.screen.x + (s.p2.screen.x - s.p1.screen.x) * pct + sc * car.offset * ROAD_W * W / 2;
+      const sy = s.p1.screen.y + (s.p2.screen.y - s.p1.screen.y) * pct;
+      const cw = sc * CAR_W * ROAD_W * W;
+      if (cw > 2) drawCar(sx, sy, cw, car.color);
+    });
+    ctx.restore();
+  }
+  drawCockpit();
+}
+
+// ================= 움직이기 =================
+function updateCars(dt) {
+  const pz = position + PLAYER_Z;
+  cars.forEach(car => {
+    const old = findSeg(car.z);
+    // 바로 앞에 태영이 차가 있으면 살짝 비켜 가기
+    const gap = wrap(pz - car.z, trackLength);
+    car.v = Math.min(car.speed, car.v + ACCEL * 0.9 * dt);   // 상대 차도 천천히 빨라져요
+    if (gap < SEG * 15 && Math.abs(playerX - car.offset) < CAR_W * 1.2 && car.v > speed) {
+      car.offset += (car.offset > playerX ? 1 : -1) * dt * 0.8;
+      car.offset = Math.max(-0.85, Math.min(0.85, car.offset));
+    } else {
+      car.offset += (car.home - car.offset) * Math.min(1, dt * 0.3);
+    }
+    car.z = wrap(car.z + dt * car.v, trackLength);
+    if (state === 'race') car.dist += dt * car.v;
+    const now = findSeg(car.z);
+    if (old !== now) { old.cars.splice(old.cars.indexOf(car), 1); now.cars.push(car); }
+  });
+}
+
+function update(dt) {
+  const left = keys.left || touch.left, right = keys.right || touch.right;
+  const gas = keys.gas || touch.gas, brake = keys.brake || touch.brake;
+  const pSeg = findSeg(position + PLAYER_Z);
+  const pct = speed / MAX_SPEED;
+  bgOffset += pSeg.curve * pct * dt * 0.08;
+
+  if (state === 'race') {
+    raceT += dt;
+    const dx = dt * 2 * pct;
+    if (left) playerX -= dx; else if (right) playerX += dx;
+    playerX -= dx * pct * pSeg.curve * CENTRIFUGAL;
+    if (gas) speed += ACCEL * dt; else if (brake) speed += BRAKE * dt; else speed += COAST * dt;
+    // 풀밭에서는 느려지기만 해요 (지지는 않음)
+    if ((playerX < -1 || playerX > 1) && speed > OFFROAD_LIMIT) speed += OFFROAD_DECEL * dt;
+    playerX = Math.max(-2.5, Math.min(2.5, playerX));
+    speed = Math.max(0, Math.min(MAX_SPEED, speed));
+
+    // 앞차와 부딪히면 속도가 줄어요
+    for (const s of [pSeg, segments[(pSeg.index + 1) % segments.length]]) {
+      for (const car of s.cars) {
+        const ahead = wrap(car.z - (position + PLAYER_Z), trackLength);
+        if (speed > car.v && ahead < SEG && Math.abs(playerX - car.offset) < CAR_W * 0.9) {
+          speed = car.v * 0.8;
+        }
+      }
+    }
+    position = wrap(position + dt * speed, trackLength);
+    traveled += dt * speed;
+    updateCars(dt);
+    if (traveled >= LAPS * trackLength) finishRace();
+  } else {
+    if (state === 'end') { speed = Math.max(0, speed + BRAKE * 0.5 * dt); position = wrap(position + dt * speed, trackLength); }
+    if (state === 'end') updateCars(dt);   // 출발 전(카운트다운)에는 모두 멈춰 있기
+  }
+  updateHud();
+}
+
+function playerAbs() { return PLAYER_Z + traveled; }
+function currentRank() {
+  const me = playerAbs();
+  return 1 + cars.filter(c => c.start + c.dist > me).length;
+}
+let lastHud = '';
+function updateHud() {
+  const lap = Math.min(LAPS, Math.floor(traveled / trackLength) + 1);
+  const rank = state === 'end' ? finishRank : currentRank();
+  const txt = lap + '/' + rank;
+  if (txt === lastHud) return;
+  lastHud = txt;
+  document.getElementById('hudLap').textContent = `바퀴 ${lap}/${LAPS}`;
+  document.getElementById('hudRank').textContent = `순위 ${rank}/${OPPONENTS + 1}`;
+}
+
+function finishRace() {
+  finishRank = currentRank();
+  state = 'end';
+  const last = finishRank === OPPONENTS + 1;
+  document.getElementById('endTitle').textContent = last ? '아쉽다!' : '결승! 🏁';
+  document.getElementById('endRank').textContent = `${finishRank}등`;
+  document.getElementById('endMsg').textContent = last ? '꼴찌로 들어와서 졌어요. 다시 도전!' : (finishRank === 1 ? '1등! 최고의 레이서!' : '꼴찌가 아니니까 이겼어요!');
+  const m = Math.floor(raceT / 60), s = (raceT % 60).toFixed(1);
+  document.getElementById('endTime').textContent = `걸린 시간 ${m}분 ${s}초`;
+  setTimeout(() => document.getElementById('endPanel').classList.remove('hidden'), 1200);
+}
+
+// ================= 시작·카운트다운 =================
+const bigMsg = document.getElementById('bigMsg');
+function startCountdown() {
+  document.getElementById('startPanel').classList.add('hidden');
+  document.getElementById('endPanel').classList.add('hidden');
+  resetRace();
+  state = 'count'; countT = 3;
+  lastHud = '';
+  bigMsg.textContent = '3';
+}
+function tickCountdown(dt) {
+  if (state !== 'count') return;
+  const before = Math.ceil(countT);
+  countT -= dt;
+  const after = Math.ceil(countT);
+  if (countT <= 0) { state = 'race'; bigMsg.textContent = '출발!'; setTimeout(() => { if (bigMsg.textContent === '출발!') bigMsg.textContent = ''; }, 900); }
+  else if (after !== before) bigMsg.textContent = String(after);
+}
+document.getElementById('startBtn').addEventListener('click', startCountdown);
+document.getElementById('againBtn').addEventListener('click', startCountdown);
+
+// ================= 조종 (키보드 + 화면 버튼) =================
+const keyMap = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'gas', ArrowDown: 'brake' };
+window.addEventListener('keydown', e => { if (keyMap[e.key]) { keys[keyMap[e.key]] = true; e.preventDefault(); } });
+window.addEventListener('keyup', e => { if (keyMap[e.key]) { keys[keyMap[e.key]] = false; e.preventDefault(); } });
+[['btnLeft', 'left'], ['btnRight', 'right'], ['btnGas', 'gas'], ['btnBrake', 'brake']].forEach(([id, k]) => {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); touch[k] = true; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
+  const off = () => { touch[k] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+});
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+
+// ================= 돌리기 =================
+buildTrack();
+buildMap();
+resetRace();
+resize();
+let lastT = performance.now();
+function frame(t) {
+  let dt = (t - lastT) / 1000; lastT = t;
+  if (dt > 0.05) dt = 0.05;   // 잠깐 멈췄다 돌아와도 순간이동하지 않게
+  tickCountdown(dt);
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
