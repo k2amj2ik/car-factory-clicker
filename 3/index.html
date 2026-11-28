@@ -25,13 +25,17 @@
 
   /* 조종 버튼 */
   .ctl { position: fixed; z-index: 4; touch-action: none; display: block; color: #fff; font-weight: 900; text-align: center; }
-  .arrow { bottom: max(3vh, env(safe-area-inset-bottom)); width: min(19vw, 170px); height: min(34vh, 150px); border: 3px solid rgba(255,255,255,.85); border-radius: 18px; background: rgba(0,0,0,.35); font-size: clamp(36px, 7vw, 64px); line-height: min(34vh, 150px); }
+  /* 방향 화살표 두 개는 왼쪽에 나란히 */
+  .arrow { bottom: max(3vh, env(safe-area-inset-bottom)); width: min(16vw, 140px); height: min(26vh, 108px); border: 3px solid rgba(255,255,255,.85); border-radius: 18px; background: rgba(0,0,0,.35); font-size: clamp(32px, 6vw, 56px); line-height: min(26vh, 108px); }
   #btnLeft { left: max(2vw, env(safe-area-inset-left)); }
-  #btnRight { right: max(2vw, env(safe-area-inset-right)); }
+  #btnRight { left: calc(max(2vw, env(safe-area-inset-left)) + min(16vw, 140px) + 1.5vw); }
   .pedal { bottom: max(3vh, env(safe-area-inset-bottom)); border: 3px solid #222; border-radius: 10px; background: repeating-linear-gradient(0deg, #9aa3ad 0 6px, #6d757e 6px 9px); font-size: clamp(12px, 2vw, 17px); }
   .pedal span { position: absolute; left: 0; right: 0; bottom: 4px; background: rgba(0,0,0,.6); padding: 2px 0; }
-  #btnBrake { left: calc(50% - min(15vw, 130px) - 8px); width: min(15vw, 130px); height: min(20vh, 82px); }
-  #btnGas { left: calc(50% + 8px); width: min(9vw, 80px); height: min(26vh, 108px); }
+  /* 브레이크·액셀은 오른쪽 끝 (액셀이 맨 오른쪽) */
+  #btnGas { right: max(2vw, env(safe-area-inset-right)); width: min(9vw, 80px); height: min(26vh, 108px); }
+  #btnBrake { right: calc(max(2vw, env(safe-area-inset-right)) + min(9vw, 80px) + 1.5vw); width: min(15vw, 130px); height: min(20vh, 82px); }
+  /* 드리프트 글씨 */
+  #driftMsg { position: fixed; left: 0; right: 0; top: 12%; text-align: center; color: #ffd166; font-size: clamp(28px, 6vw, 56px); font-weight: 900; font-style: italic; text-shadow: 0 3px 0 #b5179e, 0 5px 14px rgba(0,0,0,.5); z-index: 6; pointer-events: none; }
   .ctl.on { filter: brightness(1.35); transform: scale(.96); }
 
   /* 시작·결과 창 */
@@ -54,6 +58,7 @@
 <div class="hud" id="hudLap">바퀴 1/3</div>
 <div class="hud" id="hudRank">순위 10/10</div>
 <div id="bigMsg"></div>
+<div id="driftMsg" class="hidden">드리프트!</div>
 
 <div class="ctl arrow" id="btnLeft">◀</div>
 <div class="ctl arrow" id="btnRight">▶</div>
@@ -65,6 +70,7 @@
     <h1>슉쌩 레이싱</h1>
     <p>자동차 10대가 트랙 3바퀴를 달려요. 꼴찌만 하지 마!</p>
     <p>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
+    <p>🔥 드리프트: 120km/h로 달리다가 방향 + 브레이크를 같이!</p>
     <button class="bigBtn" id="startBtn">레이싱 시작</button>
   </div>
 </div>
@@ -102,6 +108,15 @@ const CENTRIFUGAL = 0.3;
 const LAPS = 3;
 const OPPONENTS = 9;
 const CAR_W = 0.32;           // 자동차 너비(도로 반쪽 = 1)
+// 드리프트 숫자 메모지
+const DRIFT_START_KMH = 118;  // 최고 속도(120)에서 시작
+const DRIFT_END_KMH = 60;     // 이보다 느려지면 드리프트 끝
+const DRIFT_TURN = 0.9;       // 꺾이는 정도는 평소와 비슷하게
+const DRIFT_GRIP = 0.6;       // 굽은 길에서 밖으로 덜 밀려나요 (급커브에서 누르고 있으면 길을 따라 돎)
+const DRIFT_DECEL = -MAX_SPEED * 0.12;      // 1초에 약 14km/h씩 느려짐
+const DRIFT_DECEL_GAS = -MAX_SPEED * 0.05;  // 액셀도 밟으면 약 6km/h씩만
+const drift = { on: false, dir: 0, tilt: 0 };
+let smoke = [];
 
 const COLORS = {
   light: { road: '#6b6b6b', grass: '#5cb85c', rumble: '#ffffff', lane: '#ffffff' },
@@ -211,6 +226,7 @@ const wrap = (v, max) => { while (v >= max) v -= max; while (v < 0) v += max; re
 
 function resetRace() {
   position = 0; speed = 0; playerX = 0; traveled = 0; raceT = 0; finishRank = 0;
+  drift.on = false; drift.tilt = 0; smoke = [];
   segments.forEach(s => s.cars = []);
   cars = [];
   const base = PLAYER_Z;
@@ -403,6 +419,11 @@ function drawMiniMap(x, y, w, h) {
 // ================= 한 장면 그리기 =================
 function render() {
   const h = Hh * 0.82;        // 도로가 보이는 높이 (아래는 보닛과 계기판)
+  // 드리프트 중엔 바깥 풍경이 살짝 기울어요
+  ctx.save();
+  if (Math.abs(drift.tilt) > 0.001) {
+    ctx.translate(W / 2, Hh * 0.7); ctx.rotate(drift.tilt); ctx.scale(1.15, 1.15); ctx.translate(-W / 2, -Hh * 0.7);
+  }
   drawBackground(h);
   const baseSeg = findSeg(position);
   const basePct = (position % SEG) / SEG;
@@ -446,7 +467,9 @@ function render() {
     });
     ctx.restore();
   }
+  ctx.restore();   // 기울기 끝
   drawCockpit();
+  drawSmoke();
 }
 
 // ================= 움직이기 =================
@@ -479,10 +502,21 @@ function update(dt) {
 
   if (state === 'race') {
     raceT += dt;
-    const dx = dt * 2 * pct;
+    // ---- 드리프트: 최고 속도에서 방향 화살표 + 브레이크 ----
+    const kmh = speed / MAX_SPEED * TOP_KMH;
+    const dir = left ? -1 : right ? 1 : 0;
+    if (!drift.on && dir && brake && kmh >= DRIFT_START_KMH && Math.abs(playerX) <= 1) {
+      drift.on = true;
+      speed *= 0.95;                       // 브레이크가 "끽" 걸리면서 시작
+    }
+    if (drift.on && (!brake || !dir || kmh < DRIFT_END_KMH || Math.abs(playerX) > 1)) drift.on = false;   // 풀밭에 나가면 끝
+    if (drift.on) drift.dir = dir;
+
+    const dx = dt * 2 * pct * (drift.on ? DRIFT_TURN : 1);
     if (left) playerX -= dx; else if (right) playerX += dx;
-    playerX -= dx * pct * pSeg.curve * CENTRIFUGAL;
-    if (gas) speed += ACCEL * dt; else if (brake) speed += BRAKE * dt; else speed += COAST * dt;
+    playerX -= dx * pct * pSeg.curve * CENTRIFUGAL * (drift.on ? DRIFT_GRIP : 1);
+    if (drift.on) speed += (gas ? DRIFT_DECEL_GAS : DRIFT_DECEL) * dt;   // 드리프트 중엔 천천히만 느려짐
+    else if (gas) speed += ACCEL * dt; else if (brake) speed += BRAKE * dt; else speed += COAST * dt;
     // 풀밭에서는 느려지기만 해요 (지지는 않음)
     if ((playerX < -1 || playerX > 1) && speed > OFFROAD_LIMIT) speed += OFFROAD_DECEL * dt;
     playerX = Math.max(-2.5, Math.min(2.5, playerX));
@@ -505,7 +539,31 @@ function update(dt) {
     if (state === 'end') { speed = Math.max(0, speed + BRAKE * 0.5 * dt); position = wrap(position + dt * speed, trackLength); }
     if (state === 'end') updateCars(dt);   // 출발 전(카운트다운)에는 모두 멈춰 있기
   }
+  if (state !== 'race') drift.on = false;
+  updateDriftFx(dt);
   updateHud();
+}
+
+// 드리프트 효과: 화면 기울기 + 타이어 연기 + 글씨
+const driftMsg = document.getElementById('driftMsg');
+function updateDriftFx(dt) {
+  const target = drift.on ? drift.dir * 0.06 : 0;
+  drift.tilt += (target - drift.tilt) * Math.min(1, dt * 6);
+  if (drift.on) {
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      smoke.push({ x: 0.5 + side * (0.30 + Math.random() * 0.12), y: 0.66 + Math.random() * 0.04, r: 0.02 + Math.random() * 0.015, life: 1 });
+    }
+  }
+  smoke.forEach(p => { p.y -= dt * 0.12; p.r += dt * 0.05; p.life -= dt * 1.4; p.x += (p.x < 0.5 ? -1 : 1) * dt * 0.05; });
+  smoke = smoke.filter(p => p.life > 0);
+  driftMsg.classList.toggle('hidden', !drift.on);
+}
+function drawSmoke() {
+  smoke.forEach(p => {
+    ctx.fillStyle = `rgba(235,235,235,${(p.life * 0.55).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(p.x * W, p.y * Hh, p.r * Hh * 1.4, 0, Math.PI * 2); ctx.fill();
+  });
 }
 
 function playerAbs() { return PLAYER_Z + traveled; }
