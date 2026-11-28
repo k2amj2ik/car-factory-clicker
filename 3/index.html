@@ -271,6 +271,7 @@ function poly(x1, y1, x2, y2, x3, y3, x4, y4, c) {
 function drawSegment(x1, y1, w1, x2, y2, w2, color) {
   const r1 = w1 / 6, r2 = w2 / 6, l1 = w1 / 32, l2 = w2 / 32;
   ctx.fillStyle = color.grass; ctx.fillRect(0, y2, W, y1 - y2);
+  y1 += 1.5;   // 도로 조각끼리만 살짝 겹쳐서 기울어질 때 틈이 안 보이게
   poly(x1 - w1 - r1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - r2, y2, color.rumble);
   poly(x1 + w1 + r1, y1, x1 + w1, y1, x2 + w2, y2, x2 + w2 + r2, y2, color.rumble);
   poly(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, color.road);
