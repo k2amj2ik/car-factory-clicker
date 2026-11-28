@@ -107,7 +107,12 @@ const OFFROAD_LIMIT = MAX_SPEED / 4;  // 풀밭에서는 이 속도까지만
 const CENTRIFUGAL = 0.3;
 const LAPS = 3;
 const OPPONENTS = 9;
-const CAR_W = 0.32;           // 자동차 너비(도로 반쪽 = 1)
+const CAR_W = 0.32;           // 자동차 그림 크기 값 (실제 차 폭 = 0.64, 도로 반쪽 = 1)
+// 부딪힘(관통 방지) 숫자 메모지
+const SIDE_GAP = CAR_W * 2 * 0.95;   // 두 차 가운데 사이가 이보다 가까우면 옆으로 겹친 것
+const CAR_LEN = SEG * 1.6;           // 자동차 길이
+const MY_FRONT = PLAYER_Z * 1.8;     // 내 차 앞범퍼 = 화면에서 보닛 끝이 닿는 곳
+const LANE_X = [-0.66, 0, 0.66];     // 상대 차가 달리는 차선 3개
 // 드리프트 숫자 메모지
 const DRIFT_START_KMH = 118;  // 최고 속도(120)에서 시작
 const DRIFT_END_KMH = 60;     // 이보다 느려지면 드리프트 끝
@@ -229,13 +234,13 @@ function resetRace() {
   drift.on = false; drift.tilt = 0; smoke = [];
   segments.forEach(s => s.cars = []);
   cars = [];
-  const base = PLAYER_Z;
   for (let i = 0; i < OPPONENTS; i++) {
-    const row = Math.floor(i / 2) + 1;               // 내 차는 맨 뒤(10번째)에서 출발
-    const z = base + (5 - row + 1) * SEG * 4;
+    // 3줄 × 3칸으로 줄 서기, 내 차는 맨 뒤 가운데(10번째)에서 출발
+    const row = Math.floor(i / 3), lane = i % 3;
+    const z = MY_FRONT + SEG * 3 + row * SEG * 5;
     const car = {
       z, start: z, dist: 0, v: 0,
-      offset: i % 2 ? 0.5 : -0.5,
+      offset: LANE_X[lane], prevOffset: LANE_X[lane],
       speed: MAX_SPEED * (0.80 + Math.random() * 0.15),
       color: CAR_COLORS[i],
     };
@@ -474,24 +479,95 @@ function render() {
 }
 
 // ================= 움직이기 =================
+// 트랙 위 앞뒤 거리 (-반 바퀴 ~ +반 바퀴)
+const wrapS = d => { d = wrap(d, trackLength); return d > trackLength / 2 ? d - trackLength : d; };
+const myRear = () => position + MY_FRONT - CAR_LEN;
+
+// 상대 차를 앞뒤로 옮기기 (도로 칸 목록도 함께 바꿈)
+function moveCar(car, dz) {
+  const old = findSeg(car.z);
+  car.z = wrap(car.z + dz, trackLength);
+  if (state === 'race' || dz < 0) car.dist += dz;
+  const now = findSeg(car.z);
+  if (old !== now) { old.cars.splice(old.cars.indexOf(car), 1); now.cars.push(car); }
+}
+// 이 차 말고 도로 위 다른 차들(내 차 포함)
+function others(car) {
+  const list = cars.filter(c => c !== car).map(c => ({ z: c.z, x: c.offset, v: c.v }));
+  if (state === 'race') list.push({ z: myRear(), x: playerX, v: speed });
+  return list;
+}
+// 그 차선에서 바로 앞에 있는 차
+function aheadIn(car, laneX, list) {
+  let best = null;
+  for (const o of list) {
+    if (Math.abs(o.x - laneX) >= SIDE_GAP) continue;
+    const gap = wrapS(o.z - (car.z + CAR_LEN));
+    if (gap > -CAR_LEN && (!best || gap < best.gap)) best = { gap, v: o.v };
+  }
+  return best;
+}
+// 그 차선으로 옮겨도 부딪히지 않는지
+function laneFree(car, laneX, list) {
+  return !list.some(o => Math.abs(o.x - laneX) < SIDE_GAP && (() => { const d = wrapS(o.z - car.z); return d > -CAR_LEN * 2.5 && d < SEG * 6; })());
+}
+
 function updateCars(dt) {
-  const pz = position + PLAYER_Z;
   cars.forEach(car => {
-    const old = findSeg(car.z);
-    // 바로 앞에 내 차가 있으면 살짝 비켜 가기
-    const gap = wrap(pz - car.z, trackLength);
+    car.prevOffset = car.offset;
     car.v = Math.min(car.speed, car.v + ACCEL * 0.9 * dt);   // 상대 차도 천천히 빨라져요
-    if (gap < SEG * 15 && Math.abs(playerX - car.offset) < CAR_W * 1.2 && car.v > speed) {
-      car.offset += (car.offset > playerX ? 1 : -1) * dt * 0.8;
-      car.offset = Math.max(-0.85, Math.min(0.85, car.offset));
-    } else {
-      car.offset += (car.home - car.offset) * Math.min(1, dt * 0.3);
+    const list = others(car);
+    const block = aheadIn(car, car.home, list);
+    if (block && block.gap < SEG * 6 && block.v < car.v) {
+      // 앞이 막혔으면 빈 차선으로 비켜 가기, 빈 차선이 없으면 속도 맞추기
+      const choices = LANE_X.filter(x => x !== car.home).sort((a, b) => Math.abs(a - car.offset) - Math.abs(b - car.offset));
+      const free = choices.find(x => laneFree(car, x, list));
+      if (free !== undefined) car.home = free;
+      else if (block.gap < SEG * 3) car.v = Math.min(car.v, Math.max(0, block.v - (block.gap < SEG ? MAX_SPEED * 0.05 : 0)));
     }
-    car.z = wrap(car.z + dt * car.v, trackLength);
-    if (state === 'race') car.dist += dt * car.v;
-    const now = findSeg(car.z);
-    if (old !== now) { old.cars.splice(old.cars.indexOf(car), 1); now.cars.push(car); }
+    const step = dt * 0.9;
+    car.offset += Math.max(-step, Math.min(step, car.home - car.offset));
+    moveCar(car, dt * car.v);
   });
+  separateCars();
+}
+// 상대 차끼리 겹치지 않게: 뒤차를 앞차 뒤로 밀기
+function separateCars() {
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+    const a = cars[i], b = cars[j];
+    if (Math.abs(a.offset - b.offset) >= SIDE_GAP) continue;
+    const d = wrapS(b.z - a.z);
+    if (Math.abs(d) >= CAR_LEN) continue;
+    const [back, front] = d > 0 ? [a, b] : [b, a];
+    moveCar(back, -(CAR_LEN - Math.abs(d)));
+    back.v = Math.min(back.v, front.v);
+  }
+}
+
+// 내 차와 상대 차가 겹치면 밀어내기 (관통 방지)
+function resolvePlayerHits(prevX) {
+  for (const car of cars) {
+    if (Math.abs(playerX - car.offset) >= SIDE_GAP) continue;
+    const d = wrapS(car.z - myRear());          // 상대 차 뒤꽁무니가 내 차 뒤꽁무니보다 얼마나 앞인지
+    if (d >= CAR_LEN || d <= -CAR_LEN) continue; // 앞뒤로 안 겹침
+    if (Math.abs(prevX - car.prevOffset) >= SIDE_GAP) {
+      // 옆에서 부딪힘: 옆으로 튕겨 나기
+      const side = prevX >= car.prevOffset ? 1 : -1;
+      playerX = car.offset + side * SIDE_GAP;
+      car.offset = Math.max(-0.95, Math.min(0.95, car.offset - side * 0.04));
+      speed *= 0.97;
+    } else if (d > 0) {
+      // 앞차를 들이받음: 앞차 뒤에 멈추고 속도 줄이기
+      const push = CAR_LEN - d;
+      position = wrap(position - push, trackLength);
+      traveled -= push;
+      speed = Math.min(speed, car.v * 0.9);
+    } else {
+      // 뒤차가 나를 들이받음: 뒤차를 내 뒤로 밀기
+      moveCar(car, -(CAR_LEN + d));
+      car.v = Math.min(car.v, speed * 0.9);
+    }
+  }
 }
 
 function update(dt) {
@@ -503,6 +579,7 @@ function update(dt) {
 
   if (state === 'race') {
     raceT += dt;
+    const prevX = playerX;
     // ---- 드리프트: 최고 속도에서 방향 화살표 + 브레이크 ----
     const kmh = speed / MAX_SPEED * TOP_KMH;
     const dir = left ? -1 : right ? 1 : 0;
@@ -523,18 +600,11 @@ function update(dt) {
     playerX = Math.max(-2.5, Math.min(2.5, playerX));
     speed = Math.max(0, Math.min(MAX_SPEED, speed));
 
-    // 앞차와 부딪히면 속도가 줄어요
-    for (const s of [pSeg, segments[(pSeg.index + 1) % segments.length]]) {
-      for (const car of s.cars) {
-        const ahead = wrap(car.z - (position + PLAYER_Z), trackLength);
-        if (speed > car.v && ahead < SEG && Math.abs(playerX - car.offset) < CAR_W * 0.9) {
-          speed = car.v * 0.8;
-        }
-      }
-    }
     position = wrap(position + dt * speed, trackLength);
     traveled += dt * speed;
     updateCars(dt);
+    // 부딪히면 밀어내기 (관통 방지) — 밀린 차가 또 다른 차와 겹칠 수 있어 몇 번 반복
+    for (let k = 0; k < 3; k++) { resolvePlayerHits(prevX); separateCars(); }
     if (traveled >= LAPS * trackLength) finishRace();
   } else {
     if (state === 'end') { speed = Math.max(0, speed + BRAKE * 0.5 * dt); position = wrap(position + dt * speed, trackLength); }
@@ -567,10 +637,11 @@ function drawSmoke() {
   });
 }
 
-function playerAbs() { return PLAYER_Z + traveled; }
+// 순위는 차의 가운데끼리 비교
+function playerAbs() { return traveled + MY_FRONT - CAR_LEN / 2; }
 function currentRank() {
   const me = playerAbs();
-  return 1 + cars.filter(c => c.start + c.dist > me).length;
+  return 1 + cars.filter(c => c.start + c.dist + CAR_LEN / 2 > me).length;
 }
 let lastHud = '';
 function updateHud() {
