@@ -53,6 +53,40 @@
   .hint { color: #c0392b !important; font-weight: 800; min-height: 1.2em; }
   .unlock { color: #2e7d32 !important; font-weight: 900; }
   .card { max-height: 96vh; overflow-y: auto; }
+  .card.wide { width: min(760px, 94vw); }
+  .card h2 { margin: 12px 0 4px; font-size: clamp(16px, 2.6vw, 22px); color: #444; text-align: left; }
+  /* 돈·명성 */
+  .wallet { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; font-size: clamp(15px, 2.4vw, 20px); font-weight: 800; color: #333; margin-top: 8px; }
+  .wallet b { color: #d62828; }
+  .fameBar { height: 10px; background: #eee; border-radius: 6px; margin: 6px auto 0; max-width: 420px; overflow: hidden; }
+  .fameFill { height: 100%; width: 0; background: linear-gradient(90deg, #ffd166, #f4a261); }
+  .reward { color: #b8860b !important; font-weight: 900; }
+  .menuBtn2 { margin: 10px 4px 0; padding: 9px 22px; font-size: clamp(16px, 2.6vw, 21px); background: #264653; }
+  .menuBtn2 + .menuBtn2 { background: #2a9d8f; }
+  /* 차고·상점 줄 */
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #eee; text-align: left; }
+  .row .ico { font-size: 30px; width: 40px; text-align: center; }
+  .row .info { flex: 1; font-size: clamp(13px, 2vw, 16px); color: #333; }
+  .row .info b { font-size: clamp(15px, 2.3vw, 18px); }
+  .row .lv { color: #f4a261; letter-spacing: 2px; font-size: 18px; }
+  .row .bigBtn { margin: 0; padding: 8px 14px; font-size: clamp(13px, 2vw, 16px); white-space: nowrap; }
+  .bigBtn.off { background: #bbb !important; }   /* 돈·재료가 모자라거나 이미 가진 것 */
+  #paintList { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .paint { width: 96px; padding: 6px; border: 2px solid #ddd; border-radius: 12px; font-size: 13px; color: #333; }
+  .paint.now { border-color: #2a9d8f; background: #e9f7f5; }
+  .swatch { height: 34px; border-radius: 8px; margin-bottom: 4px; border: 1px solid #aaa; }
+  .paint .bigBtn { margin: 4px 0 0; padding: 5px 8px; font-size: 13px; width: 100%; }
+  .navRow { position: sticky; bottom: -22px; background: #fff; padding: 6px 0 4px; margin-bottom: -10px; border-top: 1px solid #eee; }
+  .navRow .bigBtn { margin-top: 4px; }
+  .paint .bigBtn { white-space: nowrap; }
+  .carGrid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .carCard { width: 150px; padding: 6px; border: 2px solid #ddd; border-radius: 12px; font-size: 12px; color: #333; text-align: center; }
+  .carCard.now { border-color: #2a9d8f; background: #e9f7f5; }
+  .carCard svg { width: 120px; height: 50px; display: block; margin: 0 auto; }
+  .carCard b { font-size: 14px; }
+  .carCard .stat { text-align: left; line-height: 1.35; margin: 2px 0; }
+  .carCard .bigBtn { margin: 4px 0 0; padding: 5px 8px; font-size: 13px; width: 100%; }
+  .menuBtn2 + .menuBtn2 + .menuBtn2 { background: #e76f51; }
   /* 휴대폰 가로처럼 낮은 화면: 창을 작게 */
   @media (max-height: 430px) {
     .card { padding: 10px 18px; }
@@ -62,6 +96,19 @@
     .bigBtn { margin-top: 6px; padding: 7px 22px; font-size: 17px; }
     .trackBtn { width: 128px; margin: 4px 2px 0; padding: 5px 4px; font-size: 14px; }
     .trackBtn small { font-size: 10px; }
+    .help { display: none; }
+    .help:first-of-type { display: block; }
+    .wallet { font-size: 13px; margin-top: 2px; }
+    .menuBtn2 { margin: 4px 2px 0; padding: 5px 14px; font-size: 14px; }
+    .card h2 { margin: 4px 0 2px; font-size: 14px; }
+    .row { padding: 3px 2px; }
+    .row .ico { font-size: 22px; width: 30px; }
+    .paint { width: 82px; padding: 3px; }
+    .swatch { height: 22px; }
+    .navRow { bottom: -10px; margin-bottom: 0; padding: 2px 0 6px; }
+    .carCard { width: 118px; padding: 3px; font-size: 10px; }
+    .carCard svg { width: 90px; height: 36px; }
+    .carCard b { font-size: 12px; }
   }
   .hidden { display: none !important; }
 
@@ -86,12 +133,59 @@
 <div class="panel" id="startPanel">
   <div class="card">
     <h1>슉쌩 레이싱</h1>
-    <p>자동차 10대가 트랙 3바퀴를 달려요. 꼴찌만 하지 마!</p>
-    <p>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
-    <p>🔥 드리프트: 100km/h 넘게 달리다가 방향 + 브레이크를 같이!</p>
-    <p>💙 파란 불꽃이 될 때까지 버티다가 손을 떼면 🚀 부스터!</p>
+    <p class="help">자동차 10대가 트랙 3바퀴를 달려요. 꼴찌만 하지 마!</p>
+    <p class="help">키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
+    <p class="help">🔥 드리프트: 100km/h 넘게 달리다가 방향 + 브레이크를 같이!</p>
+    <p class="help">💙 파란 불꽃이 될 때까지 버티다가 손을 떼면 🚀 부스터!</p>
+    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span><span>⭐ 명성 <b class="fameTxt">0</b> / 10,000</span></div>
+    <div class="fameBar"><div class="fameFill"></div></div>
+    <button class="bigBtn menuBtn2" id="garageBtn">🔧 차고</button>
+    <button class="bigBtn menuBtn2" id="shopBtn">🛒 상점</button>
+    <button class="bigBtn menuBtn2" id="dealerBtn">🚗 딜러샵</button>
     <div id="trackList"></div>
     <p id="lockHint" class="hint"></p>
+  </div>
+</div>
+
+<!-- 차고: 재료로 업그레이드 -->
+<div class="panel hidden" id="garagePanel">
+  <div class="card wide">
+    <h1>🔧 차고</h1>
+    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span><span>⭐ 명성 <b class="fameTxt">0</b> / 10,000</span></div>
+    <h2>내 자동차 (눌러서 골라 타기)</h2>
+    <div id="myCarList" class="carGrid"></div>
+    <h2>업그레이드 (모든 차에 같이 적용)</h2>
+    <div id="upgradeList"></div>
+    <p class="hint" id="garageHint"></p>
+    <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button>
+    <button class="bigBtn" id="toShopBtn">🛒 상점 가기</button></div>
+  </div>
+</div>
+
+<!-- 상점: 재료·색칠 사기 -->
+<div class="panel hidden" id="shopPanel">
+  <div class="card wide">
+    <h1>🛒 상점</h1>
+    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span></div>
+    <h2>업그레이드 재료</h2>
+    <div id="partList"></div>
+    <h2>자동차 색칠</h2>
+    <div id="paintList"></div>
+    <p class="hint" id="shopHint"></p>
+    <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button>
+    <button class="bigBtn" id="toGarageBtn">🔧 차고 가기</button></div>
+  </div>
+</div>
+
+<!-- 딜러샵: 자동차 사기 -->
+<div class="panel hidden" id="dealerPanel">
+  <div class="card wide">
+    <h1>🚗 딜러샵</h1>
+    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span></div>
+    <div id="dealerList" class="carGrid"></div>
+    <p class="hint" id="dealerHint"></p>
+    <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button>
+    <button class="bigBtn" id="dealerToGarageBtn">🔧 차고 가기</button></div>
   </div>
 </div>
 
@@ -101,6 +195,7 @@
     <div class="rank" id="endRank">1등</div>
     <p id="endMsg"></p>
     <p id="endTime"></p>
+    <p id="endReward" class="reward"></p>
     <p id="endUnlock" class="unlock"></p>
     <button class="bigBtn" id="againBtn">다시 달리기</button>
     <button class="bigBtn gray" id="menuBtn">트랙 고르기</button>
@@ -158,15 +253,80 @@ const boost = { t: 0 };
 const WINS_TO_UNLOCK = 3;             // 한 트랙에서 1등을 이만큼 하면 다음 트랙이 열림
 const TRACK_COUNT = 5;
 const SAVE_KEY = 'shukssaeng-racing-v1';
-let save = { wins: [0, 0, 0, 0, 0], unlocked: 1 };
+let save = {
+  wins: [0, 0, 0, 0, 0], unlocked: 1,
+  money: 0, fame: 0,                                  // 돈·명성
+  parts: { engine: 0, tire: 0, nitro: 0 },            // 가진 재료 개수
+  levels: { engine: 0, tire: 0, nitro: 0 },           // 업그레이드 단계 (0~5)
+  paints: ['original', 'red'], paint: 'original',     // 산 색칠, 지금 색 ('original' = 차 원래 색)
+  cars: ['starter'], car: 'starter',                  // 산 자동차, 지금 타는 차
+};
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s) {
     if (Array.isArray(s.wins)) save.wins = s.wins.concat([0, 0, 0, 0, 0]).slice(0, TRACK_COUNT);
     else if (typeof s.wins1 === 'number') save.wins[0] = s.wins1;      // 예전 저장(트랙 2개 시절) 이어받기
     if (typeof s.unlocked === 'number') save.unlocked = Math.min(TRACK_COUNT, Math.max(1, s.unlocked));
+    if (typeof s.money === 'number') save.money = s.money;
+    if (typeof s.fame === 'number') save.fame = s.fame;
+    if (s.parts) Object.assign(save.parts, s.parts);
+    if (s.levels) Object.assign(save.levels, s.levels);
+    if (Array.isArray(s.paints)) save.paints = s.paints;
+    if (typeof s.paint === 'string') save.paint = s.paint;
+    if (Array.isArray(s.cars)) save.cars = s.cars;
+    if (typeof s.car === 'string') save.car = s.car;
+    if (!save.paints.includes('original')) save.paints.unshift('original');
   }
 } catch (_) {}
+
+// ===== 상점·차고 숫자 메모지 =====
+const FAME_GOAL = 10000;
+const MAX_LEVEL = 5;
+// 재료 (상점에서 사서, 차고에서 업그레이드에 씀). 단계를 올리려면 (다음 단계 숫자)개 필요: 1단계 1개, 2단계 2개 … 5단계 5개
+const PARTS = [
+  { key: 'engine', icon: '⚙️', name: '엔진 부품', price: 300, up: '엔진', effect: lv => `최고 속도 ${120 + lv * 4}km/h` },
+  { key: 'tire',   icon: '🛞', name: '타이어',    price: 250, up: '타이어', effect: lv => `커브에서 밀림 ${lv * 8}% 줄어듦` },
+  { key: 'nitro',  icon: '🧪', name: '니트로 통', price: 400, up: '니트로', effect: lv => `부스터 ${(BOOST_TIME + lv * 0.4).toFixed(1)}초` },
+];
+const PAINTS = [
+  { key: 'original', name: '원래 색', color: null, stripe: null, price: 0 },
+  { key: 'red',    name: '빨강', color: '#d62828', stripe: '#ffffff', price: 0 },
+  { key: 'blue',   name: '파랑', color: '#1e6fd9', stripe: '#ffffff', price: 500 },
+  { key: 'green',  name: '초록', color: '#2a9d4b', stripe: '#ffffff', price: 500 },
+  { key: 'yellow', name: '노랑', color: '#f4c430', stripe: '#222222', price: 700 },
+  { key: 'black',  name: '검정', color: '#222222', stripe: '#ffd166', price: 1000 },
+  { key: 'white',  name: '하양', color: '#f1f1f1', stripe: '#d62828', price: 1000 },
+  { key: 'gold',   name: '금색', color: '#d4af37', stripe: '#ffffff', price: 2000 },
+];
+// 경주 보상: 등수별(1~10등) 돈·명성 × 트랙 배수
+const MONEY_BY_RANK = [500, 400, 320, 260, 210, 170, 130, 100, 80, 50];
+const FAME_BY_RANK  = [100, 80, 60, 45, 35, 25, 18, 12, 8, 0];
+const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5];
+// 딜러샵 자동차 10종 (이름은 임시 — 태영이가 다시 지어도 됨)
+// top = 최고 속도(km/h), grip = 커브에서 밀리는 정도(작을수록 덜 밀림), accel = 출발(빨리 빨라짐), boost = 부스터 추가 시간(초)
+// shape = 모양, stripe = 보닛 무늬
+const CARS = [
+  { key: 'starter', name: '빨강이',      color: '#d62828', stripeColor: '#ffffff', shape: 'sport', stripe: 'double', top: 120, grip: 1.0,  accel: 1.0,  boost: 0,   price: 0 },
+  { key: 'mini',    name: '씽씽이',      color: '#4cc9f0', stripeColor: '#ffffff', shape: 'small', stripe: 'single', top: 122, grip: 0.95, accel: 1.25, boost: 0,   price: 1500 },
+  { key: 'jeep',    name: '든든 지프',   color: '#6a994e', stripeColor: '#f2e8cf', shape: 'jeep',  stripe: 'none',   top: 118, grip: 0.8,  accel: 1.05, boost: 0,   price: 2000 },
+  { key: 'bolt',    name: '번개호',      color: '#ffd60a', stripeColor: '#1d1d1d', shape: 'sport', stripe: 'single', top: 128, grip: 0.95, accel: 1.1,  boost: 0,   price: 3000 },
+  { key: 'wind',    name: '바람호',      color: '#a8dadc', stripeColor: '#1d3557', shape: 'sport', stripe: 'side',   top: 126, grip: 0.9,  accel: 1.2,  boost: 0.3, price: 3500 },
+  { key: 'flame',   name: '불꽃호',      color: '#e85d04', stripeColor: '#ffd60a', shape: 'sport', stripe: 'flame',  top: 130, grip: 0.95, accel: 1.1,  boost: 0.6, price: 4500 },
+  { key: 'sled',    name: '눈썰매호',    color: '#f8f9fa', stripeColor: '#4361ee', shape: 'jeep',  stripe: 'double', top: 124, grip: 0.7,  accel: 1.05, boost: 0.2, price: 5000 },
+  { key: 'thunder', name: '천둥호',      color: '#3a0ca3', stripeColor: '#ffd60a', shape: 'super', stripe: 'single', top: 136, grip: 0.9,  accel: 1.15, boost: 0.3, price: 7000 },
+  { key: 'rocket',  name: '로켓호',      color: '#adb5bd', stripeColor: '#e63946', shape: 'super', stripe: 'side',   top: 140, grip: 0.9,  accel: 1.2,  boost: 1.0, price: 9000 },
+  { key: 'golden',  name: '황금 슈퍼카', color: '#d4af37', stripeColor: '#1d1d1d', shape: 'super', stripe: 'double', top: 148, grip: 0.8,  accel: 1.3,  boost: 0.8, price: 15000 },
+];
+const myCar = () => CARS.find(c => c.key === save.car) || CARS[0];
+const myPaint = () => PAINTS.find(p => p.key === save.paint) || PAINTS[0];
+// 보닛 색: 색칠했으면 그 색, 아니면 차 원래 색
+const myLook = () => { const c = myCar(), p = myPaint(); return p.color ? { color: p.color, stripe: p.stripe } : { color: c.color, stripe: c.stripeColor }; };
+// 업그레이드 효과 (모든 차에 같이 적용) + 차마다 다른 성능
+const myMax = () => MAX_SPEED * (myCar().top + save.levels.engine * 4) / 120;   // 엔진: 1단계마다 +4km/h
+const myBoostMax = () => myMax() * 1.25;
+const tireGrip = () => myCar().grip * (1 - save.levels.tire * 0.08);            // 타이어: 1단계마다 밀림 8% 줄어듦
+const myBoostTime = () => BOOST_TIME + myCar().boost + save.levels.nitro * 0.4;  // 니트로: 1단계마다 +0.4초
+const myAccel = () => ACCEL * myCar().accel;
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} }
 const iGa = n => [2, 4, 5].includes(n) ? '가' : '이';   // 트랙 2가 / 트랙 3이
 
@@ -558,22 +718,32 @@ function roundRect(x, y, w, h, r) {
 }
 function drawCockpit() {
   const d = layout();
-  // 빨간 보닛 + 흰 줄무늬 (내 자동차)
+  // 내 자동차 보닛 (타는 차·색칠에 따라 색과 줄무늬가 달라요)
+  const car = myCar(), look = myLook();
   const top = d.dashY - Hh * 0.07;
-  ctx.fillStyle = '#d62828';
+  ctx.fillStyle = look.color;
   ctx.beginPath();
   ctx.moveTo(-10, Hh); ctx.lineTo(-10, top + Hh * 0.16);
   ctx.quadraticCurveTo(W / 2, top - Hh * 0.05, W + 10, top + Hh * 0.16);
   ctx.lineTo(W + 10, Hh); ctx.closePath(); ctx.fill();
   // 보닛 가장자리 (도로와 헷갈리지 않게)
-  ctx.strokeStyle = '#8f1515'; ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.moveTo(-10, top + Hh * 0.16); ctx.quadraticCurveTo(W / 2, top - Hh * 0.05, W + 10, top + Hh * 0.16); ctx.stroke();
   const sw = W * 0.035, gap = W * 0.025;
-  [-1, 1].forEach(s => {
-    const xTop = W / 2 + s * (gap / 2 + sw / 2) * 0.55;
-    const xBot = W / 2 + s * (gap / 2 + sw / 2) * 2.2;
-    poly(xTop - sw * 0.28, top + Hh * 0.005, xTop + sw * 0.28, top + Hh * 0.005, xBot + sw, Hh, xBot - sw, Hh, '#ffffff');
-  });
+  const stripe = (xTopC, xBotC, wTop, wBot) => poly(xTopC - wTop, top + Hh * 0.005, xTopC + wTop, top + Hh * 0.005, xBotC + wBot, Hh, xBotC - wBot, Hh, look.stripe);
+  if (car.stripe === 'double') {
+    [-1, 1].forEach(s => stripe(W / 2 + s * (gap / 2 + sw / 2) * 0.55, W / 2 + s * (gap / 2 + sw / 2) * 2.2, sw * 0.28, sw));
+  } else if (car.stripe === 'single') {
+    stripe(W / 2, W / 2, sw * 0.4, sw * 1.6);
+  } else if (car.stripe === 'side') {
+    [-1, 1].forEach(s => stripe(W / 2 + s * W * 0.12, W / 2 + s * W * 0.3, sw * 0.15, sw * 0.6));
+  } else if (car.stripe === 'flame') {
+    ctx.fillStyle = look.stripe;
+    for (let i = -3; i <= 3; i++) {
+      const bx = W / 2 + i * W * 0.07;
+      ctx.beginPath(); ctx.moveTo(bx - W * 0.03, Hh); ctx.lineTo(bx, Hh - Hh * (0.14 + (3 - Math.abs(i)) * 0.03)); ctx.lineTo(bx + W * 0.03, Hh); ctx.closePath(); ctx.fill();
+    }
+  }
   // 계기판 상자
   ctx.fillStyle = '#1c1f24'; roundRect(d.dashX, d.dashY, d.dashW, d.dashH, 14); ctx.fill();
   ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.stroke();
@@ -819,25 +989,25 @@ function update(dt) {
     if (drift.on) { if (dir) drift.dir = dir; drift.charge += dt; }
     // 파란 불꽃까지 버틴 뒤 드리프트가 끝나면 → 부스터 발동!
     if (wasDrifting && !drift.on) {
-      if (drift.charge >= FIRE_READY) boost.t = BOOST_TIME;
+      if (drift.charge >= FIRE_READY) boost.t = myBoostTime();
       drift.charge = 0;
     }
     if (boost.t > 0) boost.t = Math.max(0, boost.t - dt);
 
     const dx = dt * 2 * pct * (drift.on ? DRIFT_TURN : 1);
     if (left) playerX -= dx; else if (right) playerX += dx;
-    playerX -= dx * pct * pSeg.curve * CENTRIFUGAL * TRACKS[trackNo].slip * (drift.on ? DRIFT_GRIP : 1);   // 눈길은 더 미끄러워요
+    playerX -= dx * pct * pSeg.curve * CENTRIFUGAL * TRACKS[trackNo].slip * tireGrip() * (drift.on ? DRIFT_GRIP : 1);   // 눈길은 더 미끄럽고, 좋은 타이어는 덜 밀려요
     if (drift.on) playerX = Math.max(-DRIFT_EDGE, Math.min(DRIFT_EDGE, playerX));   // 드리프트 중엔 길 밖으로 안 나가요
     if (drift.on) speed += (gas ? DRIFT_DECEL_GAS : DRIFT_DECEL) * dt;   // 드리프트 중엔 천천히만 느려짐
     else if (boost.t > 0 && !brake) speed += ACCEL * 2 * dt;          // 부스터: 액셀 안 밟아도 쭉쭉
-    else if (gas) speed += ACCEL * dt; else if (brake) { speed += BRAKE * dt; boost.t = 0; } else speed += COAST * dt;
+    else if (gas) speed += myAccel() * dt; else if (brake) { speed += BRAKE * dt; boost.t = 0; } else speed += COAST * dt;
     // 풀밭에서는 느려지기만 해요 (지지는 않음)
     if ((playerX < -1 || playerX > 1) && speed > OFFROAD_LIMIT) speed += OFFROAD_DECEL * dt;
     playerX = Math.max(-2.5, Math.min(2.5, playerX));
     // 최고 속도: 평소 120, 부스터 중 150. 부스터가 끝나면 120까지 천천히 내려와요
-    const cap = boost.t > 0 ? BOOST_MAX : MAX_SPEED;
+    const cap = boost.t > 0 ? myBoostMax() : myMax();   // 엔진 업그레이드만큼 더 빨라요
     if (speed > cap) speed = Math.max(cap, speed - MAX_SPEED * 0.4 * dt);
-    speed = Math.max(0, Math.min(BOOST_MAX, speed));
+    speed = Math.max(0, Math.min(myBoostMax(), speed));
 
     position = wrap(position + dt * speed, trackLength);
     traveled += dt * speed;
@@ -945,6 +1115,11 @@ function finishRace() {
     saveGame();
   }
   document.getElementById('endUnlock').textContent = unlockMsg;
+  // 경주 보상: 등수·트랙에 따라 돈과 명성
+  const gotMoney = Math.round(MONEY_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
+  const gotFame = Math.round(FAME_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
+  save.money += gotMoney; save.fame += gotFame; saveGame();
+  document.getElementById('endReward').textContent = `💰 +${won(gotMoney)}원 · ⭐ 명성 +${won(gotFame)} (명성 ${won(save.fame)} / ${won(FAME_GOAL)})`;
   setTimeout(() => document.getElementById('endPanel').classList.remove('hidden'), 1200);
 }
 
@@ -969,6 +1144,151 @@ function tickCountdown(dt) {
   else if (after !== before) bigMsg.textContent = String(after);
 }
 // 트랙 고르기 화면: 잠긴 트랙은 회색 + 자물쇠
+// ================= 차고·상점·딜러샵 =================
+const won = n => n.toLocaleString('ko-KR');
+// 받침에 맞는 조사 고르기 (엔진 부품을 / 타이어를)
+const hasBatchim = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0; };
+const eulReul = w => w + (hasBatchim(w) ? '을' : '를');
+const iGa2 = w => w + (hasBatchim(w) ? '이' : '가');
+const euroRo = w => { const c = w.charCodeAt(w.length - 1); const b = (c - 0xAC00) % 28; return w + (hasBatchim(w) && b !== 8 ? '으로' : '로'); };
+// 옆에서 본 자동차 그림
+const CAR_SHAPES = {
+  sport: { body: 'M6 38 L8 30 Q30 24 46 18 Q66 12 84 18 L110 26 Q116 30 114 38 Z', win: 'M50 19 Q66 14 80 20 L56 23 Z', wr: 9 },
+  small: { body: 'M10 38 Q10 24 28 21 L44 10 Q66 6 82 18 L102 22 Q110 26 110 38 Z', win: 'M46 13 Q64 9 78 19 L50 21 Z', wr: 9 },
+  jeep:  { body: 'M8 38 L8 18 L38 16 L44 6 L92 6 L98 17 L112 19 L112 38 Z', win: 'M48 9 L88 9 L92 16 L46 16 Z', wr: 11 },
+  super: { body: 'M4 38 L6 32 Q40 27 52 17 Q70 11 90 20 L114 28 L116 38 Z', win: 'M56 18 Q70 13 84 20 L60 24 Z', wr: 9 },
+};
+function carSVG(car, look) {
+  const s = CAR_SHAPES[car.shape];
+  const col = look ? look.color : car.color, st = look ? look.stripe : car.stripeColor;
+  return `<svg viewBox="0 0 120 50"><path d="${s.body}" fill="${col}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>` +
+    `<path d="M14 31 L106 31" stroke="${st}" stroke-width="3"/><path d="${s.win}" fill="#9fd3f5"/>` +
+    `<circle cx="30" cy="40" r="${s.wr}" fill="#222"/><circle cx="30" cy="40" r="${s.wr / 2.5}" fill="#bbb"/>` +
+    `<circle cx="92" cy="40" r="${s.wr}" fill="#222"/><circle cx="92" cy="40" r="${s.wr / 2.5}" fill="#bbb"/></svg>`;
+}
+const carStats = c => `🏁 최고 ${c.top}km/h<br>🌀 커브 ${'★'.repeat(Math.round((1.15 - c.grip) * 10))}<br>⚡ 출발 ${'★'.repeat(Math.round((c.accel - 0.9) * 10))}<br>🚀 부스터 +${c.boost}초`;
+
+function refreshWallet() {
+  document.querySelectorAll('.moneyTxt').forEach(e => e.textContent = won(save.money));
+  document.querySelectorAll('.fameTxt').forEach(e => e.textContent = won(save.fame));
+  document.querySelectorAll('.fameFill').forEach(e => e.style.width = Math.min(100, save.fame / FAME_GOAL * 100) + '%');
+}
+const panels = ['startPanel', 'garagePanel', 'shopPanel', 'dealerPanel'];
+function showPanel(id) {
+  panels.forEach(p => document.getElementById(p).classList.toggle('hidden', p !== id));
+  ['garageHint', 'shopHint', 'dealerHint'].forEach(h => document.getElementById(h).textContent = '');
+  refreshWallet();
+  if (id === 'garagePanel') renderGarage();
+  if (id === 'shopPanel') renderShop();
+  if (id === 'dealerPanel') renderDealer();
+  if (id === 'startPanel') refreshTracks();
+}
+
+function renderGarage() {
+  // 내 자동차
+  const list = document.getElementById('myCarList');
+  list.innerHTML = '';
+  CARS.filter(c => save.cars.includes(c.key)).forEach(c => {
+    const now = c.key === save.car;
+    const d = document.createElement('div');
+    d.className = 'carCard' + (now ? ' now' : '');
+    d.innerHTML = `${carSVG(c, now ? myLook() : null)}<b>${c.name}</b><div class="stat">${carStats(c)}</div>` +
+      `<button class="bigBtn ${now ? 'off' : ''}">${now ? '✅ 타는 중' : '이 차 타기'}</button>`;
+    d.querySelector('button').addEventListener('click', () => { if (now) return; save.car = c.key; saveGame(); renderGarage(); });
+    list.appendChild(d);
+  });
+  // 업그레이드
+  const up = document.getElementById('upgradeList');
+  up.innerHTML = '';
+  PARTS.forEach(p => {
+    const lv = save.levels[p.key], need = lv + 1, have = save.parts[p.key];
+    const max = lv >= MAX_LEVEL;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<div class="ico">${p.icon}</div><div class="info"><b>${p.up}</b> <span class="lv">${'●'.repeat(lv)}${'○'.repeat(MAX_LEVEL - lv)}</span><br>` +
+      `지금: ${p.effect(lv)}${max ? '' : ` → 다음: ${p.effect(lv + 1)}`}<br>가진 ${p.name}: ${have}개</div>` +
+      `<button class="bigBtn ${max || have < need ? 'off' : ''}">${max ? '최고 단계!' : `업그레이드<br>(${p.icon} ${need}개)`}</button>`;
+    row.querySelector('button').addEventListener('click', () => {
+      const hint = document.getElementById('garageHint');
+      if (max) { hint.textContent = '이미 최고 단계예요!'; return; }
+      if (have < need) { hint.textContent = `${iGa2(p.name)} ${need - have}개 더 필요해요. 상점에서 사 오세요!`; return; }
+      save.parts[p.key] -= need; save.levels[p.key]++; saveGame();
+      hint.textContent = `🎉 ${p.up} ${save.levels[p.key]}단계! ${p.effect(save.levels[p.key])}`;
+      renderGarage(); refreshWallet();
+    });
+    up.appendChild(row);
+  });
+}
+
+function renderShop() {
+  const parts = document.getElementById('partList');
+  parts.innerHTML = '';
+  PARTS.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<div class="ico">${p.icon}</div><div class="info"><b>${p.name}</b> — ${won(p.price)}원<br>${p.up} 업그레이드에 써요 · 가진 것 ${save.parts[p.key]}개</div>` +
+      `<button class="bigBtn ${save.money < p.price ? 'off' : ''}">사기</button>`;
+    row.querySelector('button').addEventListener('click', () => {
+      const hint = document.getElementById('shopHint');
+      if (save.money < p.price) { hint.textContent = `돈이 ${won(p.price - save.money)}원 모자라요. 경주에서 더 벌어 와요!`; return; }
+      save.money -= p.price; save.parts[p.key]++; saveGame();
+      hint.textContent = `${p.icon} ${eulReul(p.name)} 샀어요! (가진 것 ${save.parts[p.key]}개)`;
+      renderShop(); refreshWallet();
+    });
+    parts.appendChild(row);
+  });
+  const paints = document.getElementById('paintList');
+  paints.innerHTML = '';
+  PAINTS.forEach(p => {
+    const owned = save.paints.includes(p.key), now = save.paint === p.key;
+    const sw = p.color ? `background:${p.color}` : `background:linear-gradient(90deg, ${myCar().color} 50%, ${myCar().stripeColor} 50%)`;
+    const d = document.createElement('div');
+    d.className = 'paint' + (now ? ' now' : '');
+    d.innerHTML = `<div class="swatch" style="${sw}"></div><b>${p.name}</b><br>${owned ? (p.price ? '가진 색' : '공짜') : won(p.price) + '원'}` +
+      `<button class="bigBtn ${now ? 'off' : (!owned && save.money < p.price ? 'off' : '')}">${now ? '✅ 지금' : owned ? '칠하기' : '사기'}</button>`;
+    d.querySelector('button').addEventListener('click', () => {
+      const hint = document.getElementById('shopHint');
+      if (now) return;
+      if (!owned) {
+        if (save.money < p.price) { hint.textContent = `돈이 ${won(p.price - save.money)}원 모자라요!`; return; }
+        save.money -= p.price; save.paints.push(p.key);
+      }
+      save.paint = p.key; saveGame();
+      hint.textContent = `🎨 ${eulReul(myCar().name)} ${euroRo(p.name)} 칠했어요!`;
+      renderShop(); refreshWallet();
+    });
+    paints.appendChild(d);
+  });
+}
+
+function renderDealer() {
+  const list = document.getElementById('dealerList');
+  list.innerHTML = '';
+  CARS.forEach(c => {
+    const owned = save.cars.includes(c.key);
+    const d = document.createElement('div');
+    d.className = 'carCard' + (owned ? ' now' : '');
+    d.innerHTML = `${carSVG(c)}<b>${c.name}</b><div class="stat">${carStats(c)}</div>` +
+      `<button class="bigBtn ${owned || save.money < c.price ? 'off' : ''}">${owned ? '✅ 가진 차' : won(c.price) + '원 사기'}</button>`;
+    d.querySelector('button').addEventListener('click', () => {
+      const hint = document.getElementById('dealerHint');
+      if (owned) { hint.textContent = '이미 가진 차예요. 차고에서 골라 탈 수 있어요!'; return; }
+      if (save.money < c.price) { hint.textContent = `돈이 ${won(c.price - save.money)}원 모자라요. 경주에서 더 벌어 와요!`; return; }
+      save.money -= c.price; save.cars.push(c.key); save.car = c.key; saveGame();
+      hint.textContent = `🎉 ${eulReul(c.name)} 샀어요! 바로 타고 달릴 수 있어요.`;
+      renderDealer(); refreshWallet();
+    });
+    list.appendChild(d);
+  });
+}
+document.getElementById('garageBtn').addEventListener('click', () => showPanel('garagePanel'));
+document.getElementById('shopBtn').addEventListener('click', () => showPanel('shopPanel'));
+document.getElementById('dealerBtn').addEventListener('click', () => showPanel('dealerPanel'));
+document.getElementById('toShopBtn').addEventListener('click', () => showPanel('shopPanel'));
+document.getElementById('toGarageBtn').addEventListener('click', () => showPanel('garagePanel'));
+document.getElementById('dealerToGarageBtn').addEventListener('click', () => showPanel('garagePanel'));
+document.querySelectorAll('.backBtn').forEach(b => b.addEventListener('click', () => showPanel('startPanel')));
+
 // 트랙 버튼 5개 만들기
 const trackList = document.getElementById('trackList');
 TRACKS.forEach((t, i) => {
@@ -1004,11 +1324,11 @@ function refreshTracks() {
 document.getElementById('againBtn').addEventListener('click', () => startCountdown(trackNo));
 document.getElementById('menuBtn').addEventListener('click', () => {
   document.getElementById('endPanel').classList.add('hidden');
-  refreshTracks();
   state = 'title';
-  document.getElementById('startPanel').classList.remove('hidden');
+  showPanel('startPanel');
 });
 refreshTracks();
+refreshWallet();
 
 // ================= 조종 (키보드 + 화면 버튼) =================
 const keyMap = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'gas', ArrowDown: 'brake' };
