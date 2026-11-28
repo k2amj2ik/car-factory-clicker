@@ -13,7 +13,7 @@
 <style>
   * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; -webkit-text-size-adjust: 100%; }
-  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 
   /* 위쪽 알림판: 바퀴·순위 */
   .hud { position: fixed; top: max(8px, env(safe-area-inset-top)); padding: 6px 14px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-weight: 800; font-size: clamp(14px, 2.6vw, 22px); z-index: 5; }
@@ -79,6 +79,9 @@
   .navRow { position: sticky; bottom: -22px; background: #fff; padding: 6px 0 4px; margin-bottom: -10px; border-top: 1px solid #eee; }
   .navRow .bigBtn { margin-top: 4px; }
   .paint .bigBtn { white-space: nowrap; }
+  #tuneCv { width: min(260px, 52vh); height: min(260px, 52vh); display: block; margin: 4px auto; touch-action: none; }
+  .tuneMsg { font-weight: 900; min-height: 1.4em; }
+  .row .warn { color: #c0392b; font-weight: 900; }
   .carGrid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .carCard { width: 150px; padding: 6px; border: 2px solid #ddd; border-radius: 12px; font-size: 12px; color: #333; text-align: center; }
   .carCard.now { border-color: #2a9d8f; background: #e9f7f5; }
@@ -159,6 +162,17 @@
     <p class="hint" id="garageHint"></p>
     <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button>
     <button class="bigBtn" id="toShopBtn">🛒 상점 가기</button></div>
+  </div>
+</div>
+
+<!-- 튜닝 게임: 돌아가는 선을 초록색에 맞추기 -->
+<div class="panel hidden" id="tunePanel">
+  <div class="card">
+    <h1>🔧 튜닝</h1>
+    <p id="tuneInfo"></p>
+    <canvas id="tuneCv" width="520" height="520"></canvas>
+    <p id="tuneMsg" class="tuneMsg">초록색에 맞춰서 「멈춰!」를 눌러요</p>
+    <button class="bigBtn" id="tuneStop">멈춰!</button>
   </div>
 </div>
 
@@ -258,6 +272,7 @@ let save = {
   money: 0, fame: 0,                                  // 돈·명성
   parts: { engine: 0, tire: 0, nitro: 0 },            // 가진 재료 개수
   levels: { engine: 0, tire: 0, nitro: 0 },           // 업그레이드 단계 (0~5)
+  tuneFail: { engine: false, tire: false, nitro: false }, // 튜닝 실패 상태 (장착됐지만 원래보다 안 좋음)
   paints: ['original', 'red'], paint: 'original',     // 산 색칠, 지금 색 ('original' = 차 원래 색)
   cars: ['starter'], car: 'starter',                  // 산 자동차, 지금 타는 차
 };
@@ -271,6 +286,7 @@ try {
     if (typeof s.fame === 'number') save.fame = s.fame;
     if (s.parts) Object.assign(save.parts, s.parts);
     if (s.levels) Object.assign(save.levels, s.levels);
+    if (s.tuneFail) Object.assign(save.tuneFail, s.tuneFail);
     if (Array.isArray(s.paints)) save.paints = s.paints;
     if (typeof s.paint === 'string') save.paint = s.paint;
     if (Array.isArray(s.cars)) save.cars = s.cars;
@@ -284,8 +300,8 @@ const FAME_GOAL = 10000;
 const MAX_LEVEL = 5;
 // 재료 (상점에서 사서, 차고에서 업그레이드에 씀). 단계를 올리려면 (다음 단계 숫자)개 필요: 1단계 1개, 2단계 2개 … 5단계 5개
 const PARTS = [
-  { key: 'engine', icon: '⚙️', name: '엔진 부품', price: 300, up: '엔진', effect: lv => `최고 속도 ${120 + lv * 4}km/h` },
-  { key: 'tire',   icon: '🛞', name: '타이어',    price: 250, up: '타이어', effect: lv => `커브에서 밀림 ${lv * 8}% 줄어듦` },
+  { key: 'engine', icon: '⚙️', name: '엔진 부품', price: 300, up: '엔진', effect: lv => `최고 속도 ${lv >= 0 ? '+' : ''}${lv * 4}km/h` },
+  { key: 'tire',   icon: '🛞', name: '타이어',    price: 250, up: '타이어', effect: lv => lv >= 0 ? `커브에서 밀림 ${lv * 8}% 줄어듦` : `커브에서 밀림 ${-lv * 8}% 늘어남` },
   { key: 'nitro',  icon: '🧪', name: '니트로 통', price: 400, up: '니트로', effect: lv => `부스터 ${(BOOST_TIME + lv * 0.4).toFixed(1)}초` },
 ];
 const PAINTS = [
@@ -322,10 +338,17 @@ const myPaint = () => PAINTS.find(p => p.key === save.paint) || PAINTS[0];
 // 보닛 색: 색칠했으면 그 색, 아니면 차 원래 색
 const myLook = () => { const c = myCar(), p = myPaint(); return p.color ? { color: p.color, stripe: p.stripe } : { color: c.color, stripe: c.stripeColor }; };
 // 업그레이드 효과 (모든 차에 같이 적용) + 차마다 다른 성능
-const myMax = () => MAX_SPEED * (myCar().top + save.levels.engine * 4) / 120;   // 엔진: 1단계마다 +4km/h
+// 튜닝 실패면 업그레이드 전보다 한 단계 더 나쁨 (예: 3단계 실패 → 1단계 성능)
+const TUNE_FAIL_PENALTY = 2;
+const effLevel = k => save.levels[k] - (save.tuneFail[k] ? TUNE_FAIL_PENALTY : 0);
+const myMax = () => MAX_SPEED * (myCar().top + effLevel('engine') * 4) / 120;   // 엔진: 1단계마다 +4km/h
 const myBoostMax = () => myMax() * 1.25;
-const tireGrip = () => myCar().grip * (1 - save.levels.tire * 0.08);            // 타이어: 1단계마다 밀림 8% 줄어듦
-const myBoostTime = () => BOOST_TIME + myCar().boost + save.levels.nitro * 0.4;  // 니트로: 1단계마다 +0.4초
+const tireGrip = () => myCar().grip * (1 - effLevel('tire') * 0.08);            // 타이어: 1단계마다 밀림 8% 줄어듦
+const myBoostTime = () => BOOST_TIME + myCar().boost + effLevel('nitro') * 0.4;  // 니트로: 1단계마다 +0.4초
+// 튜닝 게임 숫자 메모지: 단계(1~5)가 높을수록 초록 칸이 작고 선이 빨라요
+const TUNE_ZONE_DEG = n => 80 - n * 10;      // 1단계 70도 … 5단계 30도
+const TUNE_SPEED_DEG = n => 160 + n * 40;    // 1초에 도는 각도 (1단계 200도 … 5단계 360도)
+const RETUNE_COST = 1;                       // 다시 튜닝에 드는 재료
 const myAccel = () => ACCEL * myCar().accel;
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} }
 const iGa = n => [2, 4, 5].includes(n) ? '가' : '이';   // 트랙 2가 / 트랙 3이
@@ -1201,24 +1224,89 @@ function renderGarage() {
   const up = document.getElementById('upgradeList');
   up.innerHTML = '';
   PARTS.forEach(p => {
-    const lv = save.levels[p.key], need = lv + 1, have = save.parts[p.key];
-    const max = lv >= MAX_LEVEL;
+    const lv = save.levels[p.key], have = save.parts[p.key], failed = save.tuneFail[p.key];
+    const need = failed ? RETUNE_COST : lv + 1;
+    const max = lv >= MAX_LEVEL && !failed;
     const row = document.createElement('div');
     row.className = 'row';
+    const now = failed ? `<span class="warn">⚠️ 튜닝 실패! 지금: ${p.effect(effLevel(p.key))} (원래보다 안 좋아요)</span>`
+                       : `지금: ${p.effect(lv)}${max ? '' : ` → 다음: ${p.effect(lv + 1)}`}`;
+    const label = max ? '최고 단계!' : failed ? `다시 튜닝<br>(${p.icon} ${need}개)` : `업그레이드<br>(${p.icon} ${need}개)`;
     row.innerHTML = `<div class="ico">${p.icon}</div><div class="info"><b>${p.up}</b> <span class="lv">${'●'.repeat(lv)}${'○'.repeat(MAX_LEVEL - lv)}</span><br>` +
-      `지금: ${p.effect(lv)}${max ? '' : ` → 다음: ${p.effect(lv + 1)}`}<br>가진 ${p.name}: ${have}개</div>` +
-      `<button class="bigBtn ${max || have < need ? 'off' : ''}">${max ? '최고 단계!' : `업그레이드<br>(${p.icon} ${need}개)`}</button>`;
+      `${now}<br>가진 ${p.name}: ${have}개</div>` +
+      `<button class="bigBtn ${max || have < need ? 'off' : ''}">${label}</button>`;
     row.querySelector('button').addEventListener('click', () => {
       const hint = document.getElementById('garageHint');
       if (max) { hint.textContent = '이미 최고 단계예요!'; return; }
       if (have < need) { hint.textContent = `${iGa2(p.name)} ${need - have}개 더 필요해요. 상점에서 사 오세요!`; return; }
-      save.parts[p.key] -= need; save.levels[p.key]++; saveGame();
-      hint.textContent = `🎉 ${p.up} ${save.levels[p.key]}단계! ${p.effect(save.levels[p.key])}`;
-      renderGarage(); refreshWallet();
+      startTune(p, failed);   // 튜닝 게임으로!
     });
     up.appendChild(row);
   });
 }
+
+// ===== 튜닝 게임: 빙글빙글 도는 선을 초록색에 맞추기 =====
+const tuneCv = document.getElementById('tuneCv'), tctx = tuneCv.getContext('2d');
+const tune = { on: false, part: null, retune: false, level: 1, angle: 0, zoneStart: 0, zone: 70, speed: 200, stopped: false, last: 0 };
+function startTune(p, retune) {
+  const level = retune ? save.levels[p.key] : save.levels[p.key] + 1;   // 이번에 튜닝하는 단계
+  Object.assign(tune, { on: true, part: p, retune, level, angle: Math.random() * 360, zone: TUNE_ZONE_DEG(level),
+    speed: TUNE_SPEED_DEG(level), stopped: false, last: performance.now() });
+  tune.zoneStart = Math.random() * 360;
+  document.getElementById('tuneInfo').textContent = `${p.icon} ${p.up} ${level}단계 ${retune ? '다시 튜닝' : '튜닝'} — 초록 칸 ${tune.zone}도`;
+  document.getElementById('tuneMsg').textContent = '초록색에 맞춰서 「멈춰!」를 눌러요';
+  document.getElementById('tuneStop').textContent = '멈춰!';
+  document.getElementById('tunePanel').classList.remove('hidden');
+  requestAnimationFrame(tuneFrame);
+}
+function inZone(a) { const d = ((a - tune.zoneStart) % 360 + 360) % 360; return d <= tune.zone; }
+function drawTune() {
+  const S = tuneCv.width, c = S / 2, R = S * 0.4, ring = S * 0.12;
+  tctx.clearRect(0, 0, S, S);
+  const rad = d => (d - 90) * Math.PI / 180;   // 0도 = 맨 위
+  // 흰 고리
+  tctx.lineWidth = ring; tctx.strokeStyle = '#eceff1';
+  tctx.beginPath(); tctx.arc(c, c, R, 0, Math.PI * 2); tctx.stroke();
+  tctx.lineWidth = 3; tctx.strokeStyle = '#90a4ae';
+  tctx.beginPath(); tctx.arc(c, c, R + ring / 2, 0, Math.PI * 2); tctx.stroke();
+  tctx.beginPath(); tctx.arc(c, c, R - ring / 2, 0, Math.PI * 2); tctx.stroke();
+  // 초록 칸
+  tctx.lineWidth = ring; tctx.strokeStyle = '#43a047';
+  tctx.beginPath(); tctx.arc(c, c, R, rad(tune.zoneStart), rad(tune.zoneStart + tune.zone)); tctx.stroke();
+  // 돌아가는 선
+  const a = rad(tune.angle);
+  tctx.lineWidth = 8; tctx.lineCap = 'round'; tctx.strokeStyle = tune.stopped ? (inZone(tune.angle) ? '#1b5e20' : '#c62828') : '#263238';
+  tctx.beginPath(); tctx.moveTo(c, c); tctx.lineTo(c + Math.cos(a) * (R + ring * 0.6), c + Math.sin(a) * (R + ring * 0.6)); tctx.stroke();
+  tctx.fillStyle = '#263238'; tctx.beginPath(); tctx.arc(c, c, 14, 0, Math.PI * 2); tctx.fill();
+}
+function tuneFrame(t) {
+  if (!tune.on) return;
+  const dt = Math.min(0.05, (t - tune.last) / 1000); tune.last = t;
+  if (!tune.stopped) tune.angle = (tune.angle + tune.speed * dt) % 360;
+  drawTune();
+  requestAnimationFrame(tuneFrame);
+}
+function stopTune() {
+  if (!tune.on) return;
+  if (tune.stopped) { closeTune(); return; }   // 결과 본 뒤 한 번 더 누르면 닫기
+  tune.stopped = true;
+  const p = tune.part, ok = inZone(tune.angle);
+  // 재료 쓰고 장착 (성공이든 실패든 장착돼요)
+  save.parts[p.key] -= tune.retune ? RETUNE_COST : tune.level;
+  if (!tune.retune) save.levels[p.key] = tune.level;
+  save.tuneFail[p.key] = !ok;
+  saveGame();
+  document.getElementById('tuneMsg').textContent = ok
+    ? `🎉 튜닝 성공! ${p.up} ${tune.level}단계 — ${p.effect(effLevel(p.key))}`
+    : `😢 튜닝 실패… 장착은 됐지만 원래보다 안 좋아요 (${p.effect(effLevel(p.key))}). 「다시 튜닝」으로 고칠 수 있어요`;
+  document.getElementById('tuneStop').textContent = '확인';
+  document.getElementById('garageHint').textContent = ok ? `🎉 ${p.up} ${tune.level}단계 튜닝 성공!` : `⚠️ ${p.up} 튜닝 실패 — 다시 튜닝해서 고쳐요`;
+  renderGarage(); refreshWallet();
+}
+function closeTune() { tune.on = false; document.getElementById('tunePanel').classList.add('hidden'); }
+document.getElementById('tuneStop').addEventListener('click', stopTune);
+tuneCv.addEventListener('pointerdown', e => { e.preventDefault(); stopTune(); });
+window.addEventListener('keydown', e => { if (tune.on && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); stopTune(); } });
 
 function renderShop() {
   const parts = document.getElementById('partList');
