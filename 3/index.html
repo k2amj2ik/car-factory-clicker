@@ -45,6 +45,22 @@
   .card p { margin: 6px 0; font-size: clamp(14px, 2.4vw, 19px); color: #333; }
   .card .rank { font-size: clamp(40px, 9vw, 80px); font-weight: 900; color: #d62828; margin: 4px 0; }
   .bigBtn { display: inline-block; margin-top: 12px; padding: 12px 34px; border-radius: 14px; background: #d62828; color: #fff; font-size: clamp(18px, 3.4vw, 28px); font-weight: 900; cursor: pointer; border: 0; }
+  .bigBtn.gray { background: #6c757d; }
+  .trackBtn { margin: 10px 6px 0; min-width: 210px; vertical-align: top; }
+  .trackBtn small { display: block; font-size: clamp(12px, 2vw, 15px); font-weight: 700; opacity: .9; margin-top: 2px; }
+  .trackBtn.locked { background: #9e9e9e; }
+  .hint { color: #c0392b !important; font-weight: 800; min-height: 1.2em; }
+  .unlock { color: #2e7d32 !important; font-weight: 900; }
+  .card { max-height: 96vh; overflow-y: auto; }
+  /* 휴대폰 가로처럼 낮은 화면: 창을 작게 */
+  @media (max-height: 430px) {
+    .card { padding: 10px 18px; }
+    .card h1 { font-size: 26px; margin-bottom: 2px; }
+    .card p { font-size: 12px; margin: 2px 0; }
+    .card .rank { font-size: 38px; margin: 0; }
+    .bigBtn { margin-top: 6px; padding: 7px 22px; font-size: 17px; }
+    .trackBtn { min-width: 170px; margin: 6px 4px 0; }
+  }
   .hidden { display: none !important; }
 
   /* 휴대폰을 세로로 들었을 때 */
@@ -71,7 +87,10 @@
     <p>자동차 10대가 트랙 3바퀴를 달려요. 꼴찌만 하지 마!</p>
     <p>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
     <p>🔥 드리프트: 120km/h로 달리다가 방향 + 브레이크를 같이!</p>
-    <button class="bigBtn" id="startBtn">레이싱 시작</button>
+    <p>💙 파란 불꽃이 될 때까지 버티다가 손을 떼면 🚀 부스터!</p>
+    <button class="bigBtn trackBtn" id="startBtn" data-track="0">🌿 트랙 1<small>초원 트랙</small></button>
+    <button class="bigBtn trackBtn" id="track2Btn" data-track="1">🌀 트랙 2<small id="track2Info">구불구불 트랙</small></button>
+    <p id="lockHint" class="hint"></p>
   </div>
 </div>
 
@@ -81,7 +100,9 @@
     <div class="rank" id="endRank">1등</div>
     <p id="endMsg"></p>
     <p id="endTime"></p>
+    <p id="endUnlock" class="unlock"></p>
     <button class="bigBtn" id="againBtn">다시 달리기</button>
+    <button class="bigBtn gray" id="menuBtn">트랙 고르기</button>
   </div>
 </div>
 
@@ -120,8 +141,19 @@ const DRIFT_TURN = 0.9;       // 꺾이는 정도는 평소와 비슷하게
 const DRIFT_GRIP = 0.6;       // 굽은 길에서 밖으로 덜 밀려나요 (급커브에서 누르고 있으면 길을 따라 돎)
 const DRIFT_DECEL = -MAX_SPEED * 0.12;      // 1초에 약 14km/h씩 느려짐
 const DRIFT_DECEL_GAS = -MAX_SPEED * 0.05;  // 액셀도 밟으면 약 6km/h씩만
-const drift = { on: false, dir: 0, tilt: 0 };
+const drift = { on: false, dir: 0, tilt: 0, charge: 0 };
 let smoke = [];
+// 부스터 숫자 메모지
+const FIRE_READY = 1.2;               // 드리프트를 이만큼(초) 버티면 파란 불꽃 = 부스터 준비
+const BOOST_TIME = 3;                 // 부스터가 켜져 있는 시간(초)
+const BOOST_MAX = MAX_SPEED * 1.25;   // 부스터 중 최고 속도 (150km/h)
+const boost = { t: 0 };
+// 트랙 열기 숫자 메모지
+const WINS_TO_UNLOCK = 3;             // 트랙 1에서 1등을 이만큼 하면 트랙 2가 열림
+const SAVE_KEY = 'shukssaeng-racing-v1';
+let save = { wins1: 0, unlocked: 1 };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (_) {}
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} }
 
 const COLORS = {
   light: { road: '#6b6b6b', grass: '#5cb85c', rumble: '#ffffff', lane: '#ffffff' },
@@ -161,8 +193,8 @@ const H = { LOW: 20, MEDIUM: 40 };
 const straight = (n, hill = 0) => addRoad(n, n, n, 0, hill);
 const curve = (n, c, hill = 0) => addRoad(n, n, n, c, hill);
 
-function buildTrack() {
-  segments = [];
+// 트랙 1: 초원 트랙
+function layoutTrack1() {
   straight(L.SHORT);
   curve(L.MEDIUM, C.MEDIUM, H.LOW);
   straight(L.MEDIUM, -H.LOW);
@@ -180,6 +212,39 @@ function buildTrack() {
   curve(L.MEDIUM, C.HARD);
   straight(L.MEDIUM);
   curve(L.LONG, C.MEDIUM);
+}
+// 트랙 2: 구불구불 트랙 (급커브가 연달아, 언덕도 높게)
+function layoutTrack2() {
+  straight(L.SHORT);
+  curve(L.SHORT, C.HARD, H.LOW);
+  curve(L.SHORT, -C.HARD);
+  curve(L.SHORT, C.HARD, H.MEDIUM);
+  straight(L.SHORT, -H.LOW);
+  curve(L.MEDIUM, C.HARD, -H.MEDIUM);
+  curve(L.SHORT, -C.MEDIUM, H.LOW);
+  curve(L.SHORT, C.HARD);
+  curve(L.SHORT, -C.HARD, -H.LOW);
+  curve(L.MEDIUM, C.HARD, H.MEDIUM);
+  straight(L.SHORT);
+  curve(L.SHORT, -C.HARD, -H.MEDIUM);
+  curve(L.SHORT, C.HARD);
+  curve(L.MEDIUM, C.MEDIUM, H.LOW);
+  curve(L.SHORT, -C.HARD);
+  curve(L.SHORT, C.HARD, -H.LOW);
+  curve(L.MEDIUM, -C.MEDIUM);
+  curve(L.MEDIUM, C.HARD, H.LOW);
+  curve(L.MEDIUM, C.HARD);
+}
+const TRACKS = [
+  { name: '초원 트랙', layout: layoutTrack1, sky: ['#5aa9e6', '#bfe3ff'], hills: ['#7fb77e', '#5e9e5d'], opp: [0.80, 0.15] },
+  { name: '구불구불 트랙', layout: layoutTrack2, sky: ['#ff8a5c', '#ffd6a5'], hills: ['#c98a5a', '#9a6440'], opp: [0.84, 0.13] },
+];
+let trackNo = 0;
+
+function buildTrack(no) {
+  trackNo = no;
+  segments = [];
+  TRACKS[no].layout();
   // 출발선 높이로 되돌아오기
   addRoad(L.SHORT, L.SHORT, L.SHORT, 0, -lastY() / SEG);
   straight(L.SHORT);
@@ -231,7 +296,7 @@ const wrap = (v, max) => { while (v >= max) v -= max; while (v < 0) v += max; re
 
 function resetRace() {
   position = 0; speed = 0; playerX = 0; traveled = 0; raceT = 0; finishRank = 0;
-  drift.on = false; drift.tilt = 0; smoke = [];
+  drift.on = false; drift.tilt = 0; drift.charge = 0; boost.t = 0; smoke = [];
   segments.forEach(s => s.cars = []);
   cars = [];
   for (let i = 0; i < OPPONENTS; i++) {
@@ -241,7 +306,7 @@ function resetRace() {
     const car = {
       z, start: z, dist: 0, v: 0,
       offset: LANE_X[lane], prevOffset: LANE_X[lane],
-      speed: MAX_SPEED * (0.80 + Math.random() * 0.15),
+      speed: MAX_SPEED * (TRACKS[trackNo].opp[0] + Math.random() * TRACKS[trackNo].opp[1]),
       color: CAR_COLORS[i],
     };
     car.home = car.offset;
@@ -291,7 +356,8 @@ function drawSegment(x1, y1, w1, x2, y2, w2, color) {
 // 하늘과 먼 언덕
 function drawBackground(h) {
   const g = ctx.createLinearGradient(0, 0, 0, h * 0.6);
-  g.addColorStop(0, '#5aa9e6'); g.addColorStop(1, '#bfe3ff');
+  const th = TRACKS[trackNo];
+  g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, h);
   const hill = (base, amp, len, speedK, color) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, h);
@@ -301,8 +367,8 @@ function drawBackground(h) {
     }
     ctx.lineTo(W, h); ctx.closePath(); ctx.fill();
   };
-  hill(h * 0.47, h * 0.07, 7, 0.5, '#7fb77e');
-  hill(h * 0.50, h * 0.05, 11, 1, '#5e9e5d');
+  hill(h * 0.47, h * 0.07, 7, 0.5, th.hills[0]);
+  hill(h * 0.50, h * 0.05, 11, 1, th.hills[1]);
 }
 
 // 상대 자동차 (뒤에서 본 모습)
@@ -378,7 +444,7 @@ function drawCockpit() {
   const gear = gearOf(kmh);
   const mx = d.dashX + mapW + pad / 2;
   ctx.fillStyle = '#000'; roundRect(mx, iy, midW - pad, ih, 8); ctx.fill();
-  ctx.fillStyle = '#7CFC00'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = boost.t > 0 ? '#4fc3f7' : '#7CFC00'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // 부스터 중엔 파란 숫자
   ctx.font = `900 ${Math.round(ih * 0.45)}px sans-serif`;
   ctx.fillText(kmh, mx + (midW - pad) * 0.42, iy + ih * 0.36);
   ctx.font = `700 ${Math.round(ih * 0.2)}px sans-serif`;
@@ -406,7 +472,7 @@ function gearOf(kmh) { return kmh < 20 ? 1 : kmh < 45 ? 2 : kmh < 70 ? 3 : kmh <
 function rpmOf(kmh, g) {
   const lo = [0, 0, 20, 45, 70, 95][g], hi = [0, 20, 45, 70, 95, 125][g];
   if (speed < 1) return 900;
-  return Math.round((1500 + (kmh - lo) / (hi - lo) * 5500) / 100) * 100;
+  return Math.min(8000, Math.round((1500 + (kmh - lo) / (hi - lo) * 5500) / 100) * 100);
 }
 function drawMiniMap(x, y, w, h) {
   // 비율 지키며 가운데 맞추기
@@ -474,6 +540,7 @@ function render() {
     ctx.restore();
   }
   ctx.restore();   // 기울기 끝
+  drawSpeedLines();
   drawCockpit();
   drawSmoke();
 }
@@ -584,21 +651,32 @@ function update(dt) {
     const kmh = speed / MAX_SPEED * TOP_KMH;
     const dir = left ? -1 : right ? 1 : 0;
     if (!drift.on && dir && brake && kmh >= DRIFT_START_KMH && Math.abs(playerX) <= 1) {
-      drift.on = true;
+      drift.on = true; drift.charge = 0;   // 바퀴에 불이 붙기 시작
       speed *= 0.95;                       // 브레이크가 "끽" 걸리면서 시작
     }
+    const wasDrifting = drift.on;
     if (drift.on && (!brake || !dir || kmh < DRIFT_END_KMH || Math.abs(playerX) > 1)) drift.on = false;   // 풀밭에 나가면 끝
-    if (drift.on) drift.dir = dir;
+    if (drift.on) { drift.dir = dir; drift.charge += dt; }
+    // 파란 불꽃까지 버틴 뒤 드리프트가 끝나면 → 부스터 발동!
+    if (wasDrifting && !drift.on) {
+      if (drift.charge >= FIRE_READY && Math.abs(playerX) <= 1) boost.t = BOOST_TIME;
+      drift.charge = 0;
+    }
+    if (boost.t > 0) boost.t = Math.max(0, boost.t - dt);
 
     const dx = dt * 2 * pct * (drift.on ? DRIFT_TURN : 1);
     if (left) playerX -= dx; else if (right) playerX += dx;
     playerX -= dx * pct * pSeg.curve * CENTRIFUGAL * (drift.on ? DRIFT_GRIP : 1);
     if (drift.on) speed += (gas ? DRIFT_DECEL_GAS : DRIFT_DECEL) * dt;   // 드리프트 중엔 천천히만 느려짐
-    else if (gas) speed += ACCEL * dt; else if (brake) speed += BRAKE * dt; else speed += COAST * dt;
+    else if (boost.t > 0 && !brake) speed += ACCEL * 2 * dt;          // 부스터: 액셀 안 밟아도 쭉쭉
+    else if (gas) speed += ACCEL * dt; else if (brake) { speed += BRAKE * dt; boost.t = 0; } else speed += COAST * dt;
     // 풀밭에서는 느려지기만 해요 (지지는 않음)
     if ((playerX < -1 || playerX > 1) && speed > OFFROAD_LIMIT) speed += OFFROAD_DECEL * dt;
     playerX = Math.max(-2.5, Math.min(2.5, playerX));
-    speed = Math.max(0, Math.min(MAX_SPEED, speed));
+    // 최고 속도: 평소 120, 부스터 중 150. 부스터가 끝나면 120까지 천천히 내려와요
+    const cap = boost.t > 0 ? BOOST_MAX : MAX_SPEED;
+    if (speed > cap) speed = Math.max(cap, speed - MAX_SPEED * 0.4 * dt);
+    speed = Math.max(0, Math.min(BOOST_MAX, speed));
 
     position = wrap(position + dt * speed, trackLength);
     traveled += dt * speed;
@@ -620,21 +698,52 @@ const driftMsg = document.getElementById('driftMsg');
 function updateDriftFx(dt) {
   const target = drift.on ? drift.dir * 0.06 : 0;
   drift.tilt += (target - drift.tilt) * Math.min(1, dt * 6);
-  if (drift.on) {
-    for (let i = 0; i < 2; i++) {
-      const side = i ? 1 : -1;
-      smoke.push({ x: 0.5 + side * (0.30 + Math.random() * 0.12), y: 0.66 + Math.random() * 0.04, r: 0.02 + Math.random() * 0.015, life: 1 });
+  const ready = drift.charge >= FIRE_READY;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    if (drift.on) {
+      // 타이어 연기
+      smoke.push({ x: 0.5 + side * (0.30 + Math.random() * 0.12), y: 0.66 + Math.random() * 0.04, r: 0.02 + Math.random() * 0.015, life: 1, c: '235,235,235' });
+      // 바퀴 불꽃: 처음엔 주황, 버티면 파랑
+      for (let k = 0; k < 2; k++) {
+        const c = ready ? (Math.random() < 0.5 ? '70,170,255' : '190,235,255') : (Math.random() < 0.5 ? '255,120,0' : '255,215,60');
+        smoke.push({ x: 0.5 + side * (0.31 + Math.random() * 0.07), y: 0.70 + Math.random() * 0.02, r: (ready ? 0.018 : 0.012) + Math.random() * 0.01, life: 0.5, c, fire: true });
+      }
+    }
+    if (boost.t > 0) {
+      // 부스터 불꽃 (파랑)
+      smoke.push({ x: 0.5 + side * (0.32 + Math.random() * 0.06), y: 0.72, r: 0.02 + Math.random() * 0.012, life: 0.4, c: Math.random() < 0.5 ? '60,150,255' : '255,255,255', fire: true });
     }
   }
-  smoke.forEach(p => { p.y -= dt * 0.12; p.r += dt * 0.05; p.life -= dt * 1.4; p.x += (p.x < 0.5 ? -1 : 1) * dt * 0.05; });
+  smoke.forEach(p => {
+    if (p.fire) { p.y -= dt * 0.3; p.r = Math.max(0.002, p.r - dt * 0.02); p.life -= dt * 1.6; }
+    else { p.y -= dt * 0.12; p.r += dt * 0.05; p.life -= dt * 1.4; p.x += (p.x < 0.5 ? -1 : 1) * dt * 0.05; }
+  });
   smoke = smoke.filter(p => p.life > 0);
-  driftMsg.classList.toggle('hidden', !drift.on);
+  let msg = '';
+  if (boost.t > 0) msg = '🚀 부스터!';
+  else if (drift.on) msg = ready ? '💙 파란 불꽃! 떼면 부스터!' : '🔥 드리프트!';
+  if (driftMsg.textContent !== msg) driftMsg.textContent = msg;
+  driftMsg.classList.toggle('hidden', !msg);
 }
 function drawSmoke() {
   smoke.forEach(p => {
-    ctx.fillStyle = `rgba(235,235,235,${(p.life * 0.55).toFixed(3)})`;
+    ctx.fillStyle = `rgba(${p.c},${(p.life * (p.fire ? 1.6 : 0.55)).toFixed(3)})`;
     ctx.beginPath(); ctx.arc(p.x * W, p.y * Hh, p.r * Hh * 1.4, 0, Math.PI * 2); ctx.fill();
   });
+}
+// 부스터 중 바람 줄무늬
+function drawSpeedLines() {
+  if (boost.t <= 0) return;
+  const cx = W / 2, cy = Hh * 0.42, R = Math.hypot(W, Hh);
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 22; i++) {
+    const a = Math.random() * Math.PI * 2, r1 = R * (0.22 + Math.random() * 0.12), r2 = r1 + R * (0.1 + Math.random() * 0.15);
+    ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.6);
+    ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2 * 0.6);
+  }
+  ctx.stroke();
 }
 
 // 순위는 차의 가운데끼리 비교
@@ -662,13 +771,24 @@ function finishRace() {
   document.getElementById('endRank').textContent = `${finishRank}등`;
   document.getElementById('endMsg').textContent = last ? '꼴찌로 들어와서 졌어요. 다시 도전!' : (finishRank === 1 ? '1등! 최고의 레이서!' : '꼴찌가 아니니까 이겼어요!');
   const m = Math.floor(raceT / 60), s = (raceT % 60).toFixed(1);
-  document.getElementById('endTime').textContent = `걸린 시간 ${m}분 ${s}초`;
+  document.getElementById('endTime').textContent = `${TRACKS[trackNo].name} · 걸린 시간 ${m}분 ${s}초`;
+  // 트랙 1에서 1등 3번 → 트랙 2 열기
+  let unlockMsg = '';
+  if (trackNo === 0 && finishRank === 1) {
+    save.wins1++;
+    if (save.unlocked < 2 && save.wins1 >= WINS_TO_UNLOCK) { save.unlocked = 2; unlockMsg = '🎉 트랙 2 「구불구불 트랙」이 열렸어요!'; }
+    else if (save.unlocked < 2) unlockMsg = `트랙 1 1등 ${save.wins1}/${WINS_TO_UNLOCK}번 — ${WINS_TO_UNLOCK - save.wins1}번만 더 하면 트랙 2가 열려요!`;
+    saveGame();
+  }
+  document.getElementById('endUnlock').textContent = unlockMsg;
   setTimeout(() => document.getElementById('endPanel').classList.remove('hidden'), 1200);
 }
 
 // ================= 시작·카운트다운 =================
 const bigMsg = document.getElementById('bigMsg');
-function startCountdown() {
+function startCountdown(no) {
+  if (typeof no !== 'number') no = trackNo;
+  if (no !== trackNo || segments.length === 0) { buildTrack(no); buildMap(); }
   document.getElementById('startPanel').classList.add('hidden');
   document.getElementById('endPanel').classList.add('hidden');
   resetRace();
@@ -684,8 +804,30 @@ function tickCountdown(dt) {
   if (countT <= 0) { state = 'race'; bigMsg.textContent = '출발!'; setTimeout(() => { if (bigMsg.textContent === '출발!') bigMsg.textContent = ''; }, 900); }
   else if (after !== before) bigMsg.textContent = String(after);
 }
-document.getElementById('startBtn').addEventListener('click', startCountdown);
-document.getElementById('againBtn').addEventListener('click', startCountdown);
+// 트랙 고르기 화면: 잠긴 트랙은 회색 + 자물쇠
+function refreshTracks() {
+  const open = save.unlocked >= 2;
+  const b2 = document.getElementById('track2Btn');
+  b2.classList.toggle('locked', !open);
+  document.getElementById('track2Info').textContent = open ? '구불구불 트랙' : `🔒 트랙 1에서 1등 ${Math.min(save.wins1, WINS_TO_UNLOCK)}/${WINS_TO_UNLOCK}번`;
+  document.getElementById('lockHint').textContent = '';
+}
+document.querySelectorAll('.trackBtn').forEach(btn => btn.addEventListener('click', () => {
+  const no = Number(btn.dataset.track);
+  if (no === 1 && save.unlocked < 2) {
+    document.getElementById('lockHint').textContent = `트랙 1에서 1등을 ${WINS_TO_UNLOCK}번 하면 열려요! (지금 ${save.wins1}번)`;
+    return;
+  }
+  startCountdown(no);
+}));
+document.getElementById('againBtn').addEventListener('click', () => startCountdown(trackNo));
+document.getElementById('menuBtn').addEventListener('click', () => {
+  document.getElementById('endPanel').classList.add('hidden');
+  refreshTracks();
+  state = 'title';
+  document.getElementById('startPanel').classList.remove('hidden');
+});
+refreshTracks();
 
 // ================= 조종 (키보드 + 화면 버튼) =================
 const keyMap = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'gas', ArrowDown: 'brake' };
@@ -704,7 +846,7 @@ window.addEventListener('keyup', e => { if (keyMap[e.key]) { keys[keyMap[e.key]]
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 
 // ================= 돌리기 =================
-buildTrack();
+buildTrack(0);
 buildMap();
 resetRace();
 resize();
