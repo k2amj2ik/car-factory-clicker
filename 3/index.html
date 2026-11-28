@@ -325,8 +325,8 @@ const DRIFT_START_KMH = 100;  // 100km/h 이상이면 드리프트 가능 (구�
 const DRIFT_END_KMH = 60;     // 이보다 느려지면 드리프트 끝
 const DRIFT_TURN = 0.9;       // 꺾이는 정도는 평소와 비슷하게
 const DRIFT_GRIP = 0.6;       // 굽은 길에서 밖으로 덜 밀려나요 (급커브에서 누르고 있으면 길을 따라 돎)
-const DRIFT_DECEL = -MAX_SPEED * 0.12;      // 1초에 약 14km/h씩 느려짐
-const DRIFT_DECEL_GAS = -MAX_SPEED * 0.05;  // 액셀도 밟으면 약 6km/h씩만
+const DRIFT_DECEL = -MAX_SPEED * 0.04;      // 1초에 약 5km/h씩 느려짐 (부스터 1초에 맞춰 줄임 2026-11-28)
+const DRIFT_DECEL_GAS = 0;                  // 액셀도 밟으면 속도 그대로
 const DRIFT_BRAKE_GRACE = 0.4; // 브레이크를 누른 뒤 이 시간(초) 안에 방향을 누르면 드리프트 (누른 순간 속도로 판단)
 const DRIFT_DIR_GRACE = 0.35;  // 방향 버튼을 이 시간(초)까지 떼도 드리프트가 이어짐
 const DRIFT_EDGE = 0.9;        // 드리프트 중엔 길 가장자리(1)보다 조금 안쪽에서 멈춤
@@ -863,6 +863,59 @@ function drawCockpit() {
   drawDash(d, car.dash || 'old');
 }
 
+
+// 같이 달리기 친구 지도: 왼쪽 위에 트랙 지도 + 친구 위치 + 얼마나 떨어졌는지 (모든 차에 나와요)
+const hudLapEl = document.getElementById('hudLap');
+function drawFriendMap() {
+  if (!net.on || !net.race || !(state === 'count' || state === 'race' || state === 'end')) return;
+  const friends = cars.filter(c => c.remote);
+  const r = hudLapEl.getBoundingClientRect();
+  const x = r.left, y = r.bottom + 6;
+  const w = Math.max(120, Math.min(W * 0.2, 210)), mh = w * 0.62;
+  const rowH = Math.max(14, Math.min(20, w * 0.1));
+  const h = mh + 8 + friends.length * rowH + 4;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; roundRect(x, y, w, h, 12); ctx.fill();
+  // 지도
+  let mw = w - 16, mhh = mh - 10;
+  if (mapAspect > mw / mhh) mhh = mw / mapAspect; else mw = mhh * mapAspect;
+  const ox = x + (w - mw) / 2, oy = y + 6 + (mh - 10 - mhh) / 2;
+  const P = z => { const p = mapPts[Math.floor(wrap(z, trackLength) / SEG) % mapPts.length]; return [ox + p.x * mw, oy + p.y * mhh]; };
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let i = 0; i < mapPts.length; i += 3) { const px = ox + mapPts[i].x * mw, py = oy + mapPts[i].y * mhh; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.closePath(); ctx.stroke();
+  const fs = Math.round(rowH * 0.72);
+  ctx.font = `800 ${fs}px sans-serif`; ctx.textBaseline = 'middle';
+  friends.forEach(c => {
+    const [px, py] = P(c.z);
+    ctx.globalAlpha = c.finished ? 0.5 : 1;
+    ctx.fillStyle = c.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)';
+    ctx.strokeText(c.nick, px + 7, py - 6); ctx.fillStyle = '#fff'; ctx.fillText(c.nick, px + 7, py - 6);
+  });
+  ctx.globalAlpha = 1;
+  const [mx, my] = P(position + PLAYER_Z);
+  ctx.fillStyle = '#ffd60a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;   // 나 = 노란 점 + 「나」
+  ctx.beginPath(); ctx.arc(mx, my, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'right'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)';
+  ctx.strokeText('나', mx - 8, my + 7); ctx.fillStyle = '#ffd60a'; ctx.fillText('나', mx - 8, my + 7);
+  // 친구마다 얼마나 앞·뒤인지
+  const me = traveled + MY_FRONT - CAR_LEN;
+  friends.forEach((c, i) => {
+    const ry = y + mh + 4 + i * rowH + rowH / 2;
+    const gap = (c.start + c.dist - me) / SEG * SEG_M;   // m
+    const laps = Math.floor(Math.abs(gap) / (trackLength / SEG * SEG_M));
+    const txt = c.finished ? '🏁 결승' : laps >= 1 ? `${laps}바퀴 ${gap > 0 ? '앞' : '뒤'}` : `${gap > 0 ? '앞' : '뒤'} ${Math.round(Math.abs(gap) / 5) * 5}m`;
+    ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(x + 12, ry, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
+    ctx.fillText(c.nick, x + 21, ry);
+    ctx.textAlign = 'right'; ctx.fillStyle = c.finished ? '#ffd166' : gap > 0 ? '#ff8a80' : '#b9f6ca';
+    ctx.fillText(txt, x + w - 8, ry);
+  });
+  ctx.restore();
+}
+
 // ================= 계기판·내비 (차마다 달라요) =================
 const DASH_NAME = { old: '구식 계기판', new: '신식 계기판', pro: '신식 계기판+내비' };
 const SPEED_DIAL_MAX = 160;     // 구식 속도계 눈금 끝(km/h)
@@ -1117,6 +1170,7 @@ function render() {
   drawSpeedLines();
   drawCockpit();
   drawSmoke();
+  drawFriendMap();
 }
 
 // ================= 움직이기 =================
@@ -1235,7 +1289,7 @@ function update(dt) {
     const fastEnough = kmh >= DRIFT_START_KMH || (drift.brakeT <= DRIFT_BRAKE_GRACE && drift.brakeKmh >= DRIFT_START_KMH);
     if (!drift.on && dir && brake && fastEnough && Math.abs(playerX) <= 1) {
       drift.on = true; drift.charge = 0; drift.noDirT = 0;   // 바퀴에 불이 붙기 시작
-      speed *= 0.97;                       // 브레이크가 "끽" 걸리면서 시작
+      speed *= 0.99;                       // 브레이크가 "끽" 걸리면서 시작
     }
     const wasDrifting = drift.on;
     if (drift.on) {
