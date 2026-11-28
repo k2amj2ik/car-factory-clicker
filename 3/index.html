@@ -141,7 +141,10 @@ const DRIFT_TURN = 0.9;       // 꺾이는 정도는 평소와 비슷하게
 const DRIFT_GRIP = 0.6;       // 굽은 길에서 밖으로 덜 밀려나요 (급커브에서 누르고 있으면 길을 따라 돎)
 const DRIFT_DECEL = -MAX_SPEED * 0.12;      // 1초에 약 14km/h씩 느려짐
 const DRIFT_DECEL_GAS = -MAX_SPEED * 0.05;  // 액셀도 밟으면 약 6km/h씩만
-const drift = { on: false, dir: 0, tilt: 0, charge: 0 };
+const DRIFT_BRAKE_GRACE = 0.4; // 브레이크를 누른 뒤 이 시간(초) 안에 방향을 누르면 드리프트 (누른 순간 속도로 판단)
+const DRIFT_DIR_GRACE = 0.35;  // 방향 버튼을 이 시간(초)까지 떼도 드리프트가 이어짐
+const DRIFT_EDGE = 0.9;        // 드리프트 중엔 길 가장자리(1)보다 조금 안쪽에서 멈춤
+const drift = { on: false, dir: 0, tilt: 0, charge: 0, noDirT: 0, brakeHeld: false, brakeT: 9, brakeKmh: 0 };
 let smoke = [];
 // 부스터 숫자 메모지
 const FIRE_READY = 1.2;               // 드리프트를 이만큼(초) 버티면 파란 불꽃 = 부스터 준비
@@ -296,7 +299,7 @@ const wrap = (v, max) => { while (v >= max) v -= max; while (v < 0) v += max; re
 
 function resetRace() {
   position = 0; speed = 0; playerX = 0; traveled = 0; raceT = 0; finishRank = 0;
-  drift.on = false; drift.tilt = 0; drift.charge = 0; boost.t = 0; smoke = [];
+  drift.on = false; drift.tilt = 0; drift.charge = 0; drift.noDirT = 0; drift.brakeHeld = false; drift.brakeT = 9; boost.t = 0; smoke = [];
   segments.forEach(s => s.cars = []);
   cars = [];
   for (let i = 0; i < OPPONENTS; i++) {
@@ -650,16 +653,24 @@ function update(dt) {
     // ---- 드리프트: 최고 속도에서 방향 화살표 + 브레이크 ----
     const kmh = speed / MAX_SPEED * TOP_KMH;
     const dir = left ? -1 : right ? 1 : 0;
-    if (!drift.on && dir && brake && kmh >= DRIFT_START_KMH && Math.abs(playerX) <= 1) {
-      drift.on = true; drift.charge = 0;   // 바퀴에 불이 붙기 시작
-      speed *= 0.95;                       // 브레이크가 "끽" 걸리면서 시작
+    // 브레이크를 누른 순간의 속도 기억 (브레이크를 방향보다 조금 먼저 눌러도 드리프트 되게)
+    if (brake && !drift.brakeHeld) { drift.brakeHeld = true; drift.brakeT = 0; drift.brakeKmh = kmh; }
+    if (!brake) drift.brakeHeld = false; else drift.brakeT += dt;
+    const fastEnough = kmh >= DRIFT_START_KMH || (drift.brakeT <= DRIFT_BRAKE_GRACE && drift.brakeKmh >= DRIFT_START_KMH);
+    if (!drift.on && dir && brake && fastEnough && Math.abs(playerX) <= 1) {
+      drift.on = true; drift.charge = 0; drift.noDirT = 0;   // 바퀴에 불이 붙기 시작
+      speed *= 0.97;                       // 브레이크가 "끽" 걸리면서 시작
     }
     const wasDrifting = drift.on;
-    if (drift.on && (!brake || !dir || kmh < DRIFT_END_KMH || Math.abs(playerX) > 1)) drift.on = false;   // 풀밭에 나가면 끝
-    if (drift.on) { drift.dir = dir; drift.charge += dt; }
+    if (drift.on) {
+      // 방향 버튼을 잠깐 떼도(톡톡 눌러도) 드리프트는 이어져요
+      drift.noDirT = dir ? 0 : drift.noDirT + dt;
+      if (!brake || drift.noDirT > DRIFT_DIR_GRACE || kmh < DRIFT_END_KMH) drift.on = false;
+    }
+    if (drift.on) { if (dir) drift.dir = dir; drift.charge += dt; }
     // 파란 불꽃까지 버틴 뒤 드리프트가 끝나면 → 부스터 발동!
     if (wasDrifting && !drift.on) {
-      if (drift.charge >= FIRE_READY && Math.abs(playerX) <= 1) boost.t = BOOST_TIME;
+      if (drift.charge >= FIRE_READY) boost.t = BOOST_TIME;
       drift.charge = 0;
     }
     if (boost.t > 0) boost.t = Math.max(0, boost.t - dt);
@@ -667,6 +678,7 @@ function update(dt) {
     const dx = dt * 2 * pct * (drift.on ? DRIFT_TURN : 1);
     if (left) playerX -= dx; else if (right) playerX += dx;
     playerX -= dx * pct * pSeg.curve * CENTRIFUGAL * (drift.on ? DRIFT_GRIP : 1);
+    if (drift.on) playerX = Math.max(-DRIFT_EDGE, Math.min(DRIFT_EDGE, playerX));   // 드리프트 중엔 길 밖으로 안 나가요
     if (drift.on) speed += (gas ? DRIFT_DECEL_GAS : DRIFT_DECEL) * dt;   // 드리프트 중엔 천천히만 느려짐
     else if (boost.t > 0 && !brake) speed += ACCEL * 2 * dt;          // 부스터: 액셀 안 밟아도 쭉쭉
     else if (gas) speed += ACCEL * dt; else if (brake) { speed += BRAKE * dt; boost.t = 0; } else speed += COAST * dt;
