@@ -35,6 +35,7 @@
   #btnGas { right: max(2vw, env(safe-area-inset-right)); width: min(9vw, 80px); height: min(26vh, 108px); }
   #btnBrake { right: calc(max(2vw, env(safe-area-inset-right)) + min(9vw, 80px) + 1.5vw); width: min(15vw, 130px); height: min(20vh, 82px); }
   /* 드리프트 글씨 */
+  #soundBtn { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 44px; height: 38px; border: 0; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; line-height: 38px; padding: 0; z-index: 7; touch-action: manipulation; }
   #driftMsg { position: fixed; left: 0; right: 0; top: 12%; text-align: center; color: #ffd166; font-size: clamp(28px, 6vw, 56px); font-weight: 900; font-style: italic; text-shadow: 0 3px 0 #b5179e, 0 5px 14px rgba(0,0,0,.5); z-index: 6; pointer-events: none; }
   .ctl.on { filter: brightness(1.35); transform: scale(.96); }
 
@@ -127,6 +128,7 @@
 <div class="hud" id="hudRank">순위 10/10</div>
 <div id="bigMsg"></div>
 <div id="driftMsg" class="hidden">드리프트!</div>
+<button id="soundBtn" aria-label="소리 켜기·끄기">🔊</button>
 
 <div class="ctl arrow" id="btnLeft">◀</div>
 <div class="ctl arrow" id="btnRight">▶</div>
@@ -275,6 +277,7 @@ let save = {
   tuneFail: { engine: false, tire: false, nitro: false }, // 튜닝 실패 상태 (장착됐지만 원래보다 안 좋음)
   paints: ['original', 'red'], paint: 'original',     // 산 색칠, 지금 색 ('original' = 차 원래 색)
   cars: ['starter'], car: 'starter',                  // 산 자동차, 지금 타는 차
+  sound: true,                                        // 소리 켜짐/꺼짐
 };
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -291,6 +294,7 @@ try {
     if (typeof s.paint === 'string') save.paint = s.paint;
     if (Array.isArray(s.cars)) save.cars = s.cars;
     if (typeof s.car === 'string') save.car = s.car;
+    if (typeof s.sound === 'boolean') save.sound = s.sound;
     if (!save.paints.includes('original')) save.paints.unshift('original');
   }
 } catch (_) {}
@@ -1434,6 +1438,95 @@ window.addEventListener('keyup', e => { if (keyMap[e.key]) { keys[keyMap[e.key]]
 });
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 
+// ================= 소리 (소리 파일 없이 브라우저가 직접 만들어요) =================
+// 엔진 부릉부릉: 엔진 회전수(rpm)에 맞춰 소리가 높아지고, 기어가 바뀌면 살짝 내려가요
+// 부스터 슈웅: 부스터가 터지는 순간 / 드리프트 끼익: 드리프트하는 동안
+const SOUND_VOL = 0.5;          // 전체 소리 크기 (0~1)
+const snd = { ctx: null, rpm: 900, boostWas: 0 };
+function noiseBuffer(ctx) {
+  const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+function startSound() {
+  if (snd.ctx) { if (snd.ctx.state !== 'running') snd.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // 아이패드 무음 모드에서도 들리게
+  const ctx = new AC(); snd.ctx = ctx;
+  const master = ctx.createGain(); master.gain.value = save.sound ? SOUND_VOL : 0; master.connect(ctx.destination); snd.master = master;
+  // 엔진: 톱니 소리 + 한 단계 낮은 네모 소리 → 먹먹하게 거르기
+  const eng = ctx.createGain(); eng.gain.value = 0;
+  const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 500; filt.Q.value = 4;
+  const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
+  const o2 = ctx.createOscillator(); o2.type = 'square';
+  const g2 = ctx.createGain(); g2.gain.value = 0.5;
+  o1.connect(filt); o2.connect(g2); g2.connect(filt); filt.connect(eng); eng.connect(master);
+  o1.start(); o2.start();
+  Object.assign(snd, { eng, filt, o1, o2 });
+  // 드리프트: 쉬익 소리를 좁게 걸러서 끼익
+  const noise = noiseBuffer(ctx); snd.noise = noise;
+  const n = ctx.createBufferSource(); n.buffer = noise; n.loop = true;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 9;
+  const sq = ctx.createOscillator(); sq.type = 'triangle'; sq.frequency.value = 1150;
+  const sqg = ctx.createGain(); sqg.gain.value = 0.25;
+  const drg = ctx.createGain(); drg.gain.value = 0;
+  n.connect(bp); bp.connect(drg); sq.connect(sqg); sqg.connect(drg); drg.connect(master);
+  n.start(); sq.start();
+  Object.assign(snd, { drg, sq });
+}
+function playBoost() {
+  const ctx = snd.ctx, t = ctx.currentTime;
+  const n = ctx.createBufferSource(); n.buffer = snd.noise;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.5;
+  bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(3000, t + 0.5); bp.frequency.exponentialRampToValueAtTime(700, t + 1.3);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+  n.connect(bp); bp.connect(g); g.connect(snd.master);
+  n.start(t); n.stop(t + 1.5);
+}
+function updateSound(dt) {
+  if (!snd.ctx || snd.ctx.state !== 'running') return;
+  const t = snd.ctx.currentTime;
+  const gas = keys.gas || touch.gas;
+  const kmh = speed / MAX_SPEED * TOP_KMH;
+  // 엔진 회전수: 달릴 땐 계기판과 같은 숫자, 출발 전엔 액셀로 부릉부릉 공회전
+  let target = 900;
+  if (state === 'race' || state === 'end') target = rpmOf(kmh, gearOf(kmh));
+  else if (state === 'count' && gas) target = 5200;
+  if (boost.t > 0) target = Math.min(8500, target + 900);
+  snd.rpm += (target - snd.rpm) * Math.min(1, dt * (target > snd.rpm ? 7 : 12));
+  const f = 32 + snd.rpm / 8000 * 118;            // 900rpm ≈ 45Hz, 8000rpm ≈ 150Hz
+  snd.o1.frequency.setTargetAtTime(f, t, 0.03);
+  snd.o2.frequency.setTargetAtTime(f / 2, t, 0.03);
+  const pushing = gas || boost.t > 0;
+  snd.filt.frequency.setTargetAtTime(350 + snd.rpm * (pushing ? 0.22 : 0.12), t, 0.05);
+  const playing = state === 'race' || state === 'count' || (state === 'end' && speed > 1);
+  snd.eng.gain.setTargetAtTime(playing ? (pushing ? 0.32 : 0.18) : 0, t, 0.08);
+  // 드리프트 끼익 (바퀴 소리가 살짝 떨려요)
+  snd.drg.gain.setTargetAtTime(drift.on ? 0.22 : 0, t, drift.on ? 0.03 : 0.08);
+  snd.sq.frequency.setTargetAtTime(1100 + Math.sin(t * 40) * 60, t, 0.01);
+  // 부스터가 새로 터지는 순간 슈웅
+  if (boost.t > 0 && snd.boostWas <= 0) playBoost();
+  snd.boostWas = boost.t;
+}
+// 소리 버튼 🔊/🔇 — 끈 상태는 다음에 열어도 기억해요
+const soundBtn = document.getElementById('soundBtn');
+function refreshSoundBtn() { soundBtn.textContent = save.sound ? '🔊' : '🔇'; }
+soundBtn.addEventListener('click', e => {
+  e.preventDefault();
+  save.sound = !save.sound; saveGame(); refreshSoundBtn();
+  startSound();
+  if (snd.master) snd.master.gain.setTargetAtTime(save.sound ? SOUND_VOL : 0, snd.ctx.currentTime, 0.05);
+});
+refreshSoundBtn();
+// 아이패드·아이폰은 화면을 한 번 만져야 소리를 낼 수 있어요
+['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, startSound, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => {
+  if (!snd.ctx) return;
+  if (document.hidden) snd.ctx.suspend(); else snd.ctx.resume();
+});
+
 // ================= 돌리기 =================
 buildTrack(0);
 buildMap();
@@ -1445,6 +1538,7 @@ function frame(t) {
   if (dt > 0.05) dt = 0.05;   // 잠깐 멈췄다 돌아와도 순간이동하지 않게
   tickCountdown(dt);
   update(dt);
+  updateSound(dt);
   render();
   requestAnimationFrame(frame);
 }
