@@ -327,17 +327,18 @@ const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5];
 // 딜러샵 자동차 10종 (이름은 임시 — 게임 주인이 다시 지어도 됨)
 // top = 최고 속도(km/h), grip = 커브에서 밀리는 정도(작을수록 덜 밀림), accel = 출발(빨리 빨라짐), boost = 부스터 추가 시간(초)
 // shape = 모양, stripe = 보닛 무늬
+// dash = 운전석 화면: 'old' 내비 없음 + 구식 바늘 계기판 / 'new' 내비 없음 + 신식 빛나는 계기판 / 'pro' 신식 내비 + 신식 계기판
 const CARS = [
-  { key: 'starter', name: '빨강이',      color: '#d62828', stripeColor: '#ffffff', shape: 'sport', stripe: 'double', top: 120, grip: 1.0,  accel: 1.0,  boost: 0,   price: 0 },
-  { key: 'mini',    name: '씽씽이',      color: '#4cc9f0', stripeColor: '#ffffff', shape: 'small', stripe: 'single', top: 122, grip: 0.95, accel: 1.25, boost: 0,   price: 1500 },
-  { key: 'jeep',    name: '든든 지프',   color: '#6a994e', stripeColor: '#f2e8cf', shape: 'jeep',  stripe: 'none',   top: 118, grip: 0.8,  accel: 1.05, boost: 0,   price: 2000 },
-  { key: 'bolt',    name: '번개호',      color: '#ffd60a', stripeColor: '#1d1d1d', shape: 'sport', stripe: 'single', top: 128, grip: 0.95, accel: 1.1,  boost: 0,   price: 3000 },
-  { key: 'wind',    name: '바람호',      color: '#a8dadc', stripeColor: '#1d3557', shape: 'sport', stripe: 'side',   top: 126, grip: 0.9,  accel: 1.2,  boost: 0.3, price: 3500 },
-  { key: 'flame',   name: '불꽃호',      color: '#e85d04', stripeColor: '#ffd60a', shape: 'sport', stripe: 'flame',  top: 130, grip: 0.95, accel: 1.1,  boost: 0.6, price: 4500 },
-  { key: 'sled',    name: '눈썰매호',    color: '#f8f9fa', stripeColor: '#4361ee', shape: 'jeep',  stripe: 'double', top: 124, grip: 0.7,  accel: 1.05, boost: 0.2, price: 5000 },
-  { key: 'thunder', name: '천둥호',      color: '#3a0ca3', stripeColor: '#ffd60a', shape: 'super', stripe: 'single', top: 136, grip: 0.9,  accel: 1.15, boost: 0.3, price: 7000 },
-  { key: 'rocket',  name: '로켓호',      color: '#adb5bd', stripeColor: '#e63946', shape: 'super', stripe: 'side',   top: 140, grip: 0.9,  accel: 1.2,  boost: 1.0, price: 9000 },
-  { key: 'golden',  name: '황금 슈퍼카', color: '#d4af37', stripeColor: '#1d1d1d', shape: 'super', stripe: 'double', top: 148, grip: 0.8,  accel: 1.3,  boost: 0.8, price: 15000 },
+  { key: 'starter', name: '빨강이',      color: '#d62828', stripeColor: '#ffffff', shape: 'sport', stripe: 'double', top: 120, grip: 1.0,  accel: 1.0,  boost: 0,   dash: 'old', price: 0 },
+  { key: 'mini',    name: '씽씽이',      color: '#4cc9f0', stripeColor: '#ffffff', shape: 'small', stripe: 'single', top: 122, grip: 0.95, accel: 1.25, boost: 0,   dash: 'old', price: 1500 },
+  { key: 'jeep',    name: '든든 지프',   color: '#6a994e', stripeColor: '#f2e8cf', shape: 'jeep',  stripe: 'none',   top: 118, grip: 0.8,  accel: 1.05, boost: 0,   dash: 'old', price: 2000 },
+  { key: 'bolt',    name: '번개호',      color: '#ffd60a', stripeColor: '#1d1d1d', shape: 'sport', stripe: 'single', top: 128, grip: 0.95, accel: 1.1,  boost: 0,   dash: 'old', price: 3000 },
+  { key: 'wind',    name: '바람호',      color: '#a8dadc', stripeColor: '#1d3557', shape: 'sport', stripe: 'side',   top: 126, grip: 0.9,  accel: 1.2,  boost: 0.3, dash: 'new', price: 3500 },
+  { key: 'flame',   name: '불꽃호',      color: '#e85d04', stripeColor: '#ffd60a', shape: 'sport', stripe: 'flame',  top: 130, grip: 0.95, accel: 1.1,  boost: 0.6, dash: 'new', price: 4500 },
+  { key: 'sled',    name: '눈썰매호',    color: '#f8f9fa', stripeColor: '#4361ee', shape: 'jeep',  stripe: 'double', top: 124, grip: 0.7,  accel: 1.05, boost: 0.2, dash: 'new', price: 5000 },
+  { key: 'thunder', name: '천둥호',      color: '#3a0ca3', stripeColor: '#ffd60a', shape: 'super', stripe: 'single', top: 136, grip: 0.9,  accel: 1.15, boost: 0.3, dash: 'new', price: 7000 },
+  { key: 'rocket',  name: '로켓호',      color: '#adb5bd', stripeColor: '#e63946', shape: 'super', stripe: 'side',   top: 140, grip: 0.9,  accel: 1.2,  boost: 1.0, dash: 'pro', price: 9000 },
+  { key: 'golden',  name: '황금 슈퍼카', color: '#d4af37', stripeColor: '#1d1d1d', shape: 'super', stripe: 'double', top: 148, grip: 0.8,  accel: 1.3,  boost: 0.8, dash: 'pro', price: 15000 },
 ];
 const myCar = () => CARS.find(c => c.key === save.car) || CARS[0];
 const myPaint = () => PAINTS.find(p => p.key === save.paint) || PAINTS[0];
@@ -773,42 +774,169 @@ function drawCockpit() {
       ctx.beginPath(); ctx.moveTo(bx - W * 0.03, Hh); ctx.lineTo(bx, Hh - Hh * (0.14 + (3 - Math.abs(i)) * 0.03)); ctx.lineTo(bx + W * 0.03, Hh); ctx.closePath(); ctx.fill();
     }
   }
-  // 계기판 상자
-  ctx.fillStyle = '#1c1f24'; roundRect(d.dashX, d.dashY, d.dashW, d.dashH, 14); ctx.fill();
-  ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.stroke();
-  const pad = 6, mapW = d.dashW * 0.3, midW = d.dashW * 0.4, rpmW = d.dashW - mapW - midW;
-  const ix = d.dashX + pad, iy = d.dashY + pad, ih = d.dashH - pad * 2;
-  // 1) 네비게이션(작은 지도)
-  ctx.fillStyle = '#0d2b1d'; roundRect(ix, iy, mapW - pad, ih, 8); ctx.fill();
-  drawMiniMap(ix + 6, iy + 6, mapW - pad - 12, ih - 12);
-  // 2) 속도 + 기어
+  drawDash(d, car.dash || 'old');
+}
+
+// ================= 계기판·내비 (차마다 달라요) =================
+const DASH_NAME = { old: '구식 계기판', new: '신식 계기판', pro: '신식 계기판+내비' };
+const SPEED_DIAL_MAX = 160;     // 구식 속도계 눈금 끝(km/h)
+const NAVI_LOOK = 200;          // 신식 내비가 미리 살피는 거리(도로 칸 수, 120km/h로 약 3초)
+const SEG_M = TOP_KMH / 3.6 / 60;   // 도로 한 칸 = 몇 m
+function drawDash(d, style) {
   const kmh = Math.round(speed / MAX_SPEED * TOP_KMH);
-  const gear = gearOf(kmh);
-  const mx = d.dashX + mapW + pad / 2;
-  ctx.fillStyle = '#000'; roundRect(mx, iy, midW - pad, ih, 8); ctx.fill();
-  ctx.fillStyle = boost.t > 0 ? '#4fc3f7' : '#7CFC00'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // 부스터 중엔 파란 숫자
-  ctx.font = `900 ${Math.round(ih * 0.45)}px sans-serif`;
-  ctx.fillText(kmh, mx + (midW - pad) * 0.42, iy + ih * 0.36);
-  ctx.font = `700 ${Math.round(ih * 0.2)}px sans-serif`;
-  ctx.fillText('km/h', mx + (midW - pad) * 0.82, iy + ih * 0.42);
-  ctx.fillStyle = '#ffd166';
-  ctx.font = `800 ${Math.round(ih * 0.24)}px sans-serif`;
-  ctx.fillText(`${gear}단 기어`, mx + (midW - pad) / 2, iy + ih * 0.8);
-  // 3) 엔진 회전수(rpm)
-  const rx = d.dashX + mapW + midW;
-  ctx.fillStyle = '#000'; roundRect(rx, iy, rpmW - pad, ih, 8); ctx.fill();
-  const rpm = rpmOf(kmh, gear);
-  ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(ih * 0.24)}px sans-serif`;
-  ctx.fillText(`${rpm} rpm`, rx + (rpmW - pad) / 2, iy + ih * 0.25);
-  const bx = rx + 8, by = iy + ih * 0.5, bw = rpmW - pad - 16, bh = ih * 0.32;
-  ctx.fillStyle = '#333'; ctx.fillRect(bx, by, bw, bh);
-  const ratio = rpm / 8000;
-  const bars = 16;
-  for (let i = 0; i < bars; i++) {
-    if (i / bars >= ratio) break;
-    ctx.fillStyle = i < 10 ? '#4caf50' : i < 13 ? '#ffc107' : '#f44336';
-    ctx.fillRect(bx + i * bw / bars + 1, by + 1, bw / bars - 2, bh - 2);
+  const gear = gearOf(kmh), rpm = rpmOf(kmh, gear);
+  const pad = 6;
+  // 내비가 없는 차는 계기판 상자가 조금 좁아요
+  const boxW = style === 'pro' ? d.dashW : d.dashW * 0.66;
+  const bx = d.dashX + (d.dashW - boxW) / 2;
+  const iy = d.dashY + pad, ih = d.dashH - pad * 2;
+  if (style === 'old') {
+    // 구식: 나무결 같은 갈색 판
+    const g = ctx.createLinearGradient(0, d.dashY, 0, d.dashY + d.dashH);
+    g.addColorStop(0, '#4a3426'); g.addColorStop(1, '#2b1d14');
+    ctx.fillStyle = g; roundRect(bx, d.dashY, boxW, d.dashH, 14); ctx.fill();
+    ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 2; ctx.stroke();
+    drawOldCluster(bx + pad, iy, boxW - pad * 2, ih, kmh, gear, rpm);
+    return;
   }
+  // 신식: 까만 유리 화면
+  const g = ctx.createLinearGradient(0, d.dashY, 0, d.dashY + d.dashH);
+  g.addColorStop(0, '#0b1020'); g.addColorStop(1, '#05070f');
+  ctx.fillStyle = g; roundRect(bx, d.dashY, boxW, d.dashH, 16); ctx.fill();
+  ctx.strokeStyle = '#3949ab'; ctx.lineWidth = 2; ctx.stroke();
+  if (style === 'pro') {
+    const naviW = boxW * 0.4;
+    drawNewNavi(bx + pad, iy, naviW - pad * 1.5, ih);
+    drawNewCluster(bx + naviW, iy, boxW - naviW - pad, ih, kmh, gear, rpm);
+  } else {
+    drawNewCluster(bx + pad, iy, boxW - pad * 2, ih, kmh, gear, rpm);
+  }
+}
+// 구식: 둥근 바늘 시계 2개 (왼쪽 속도, 오른쪽 엔진 회전수) + 가운데 기어
+function drawOldCluster(x, y, w, h, kmh, gear, rpm) {
+  const gearW = Math.min(w * 0.16, h * 0.6);
+  const r = Math.min(h * 0.5, (w - gearW) / 4.2);
+  const cy = y + h * 0.5;
+  const c1 = x + (w - gearW) / 4, c2 = x + w - (w - gearW) / 4;
+  dial(c1, cy, r, kmh / SPEED_DIAL_MAX, [0, 40, 80, 120, 160], 'km/h', 0.75);
+  dial(c2, cy, r, rpm / 8000, [0, 2, 4, 6, 8], 'rpm', 0.78);
+  // 가운데 기어 숫자 창
+  const gx = x + w / 2 - gearW / 2, gh = h * 0.5;
+  ctx.fillStyle = '#111'; roundRect(gx, cy - gh / 2 - h * 0.08, gearW, gh, 6); ctx.fill();
+  ctx.strokeStyle = '#bfa27a'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffb300'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(gh * 0.62)}px sans-serif`;
+  ctx.fillText(gear, gx + gearW / 2, cy - h * 0.08 + gh * 0.04);
+  ctx.font = `700 ${Math.max(8, Math.round(h * 0.15))}px sans-serif`;
+  ctx.fillStyle = '#e0cfae'; ctx.fillText('기어', gx + gearW / 2, cy + gh / 2 + h * 0.08);
+}
+function dial(cx, cy, r, ratio, labels, unit, redFrom) {
+  const A0 = Math.PI * 0.75, SW = Math.PI * 1.5;   // 왼쪽 아래에서 시작해 오른쪽 아래까지
+  // 은색 테두리 + 크림색 판
+  ctx.fillStyle = '#9e9e9e'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f3ead7'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.fill();
+  // 빨간 위험 구간
+  ctx.strokeStyle = '#e53935'; ctx.lineWidth = r * 0.1;
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.78, A0 + SW * redFrom, A0 + SW); ctx.stroke();
+  // 눈금
+  ctx.strokeStyle = '#222';
+  for (let i = 0; i <= 20; i++) {
+    const a = A0 + SW * i / 20, big = i % 5 === 0;
+    ctx.lineWidth = big ? 2 : 1;
+    const r1 = r * (big ? 0.66 : 0.72), r2 = r * 0.84;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); ctx.stroke();
+  }
+  ctx.fillStyle = '#222'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `700 ${Math.max(7, Math.round(r * 0.22))}px sans-serif`;
+  labels.forEach((t, i) => { const a = A0 + SW * i / (labels.length - 1); ctx.fillText(t, cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5); });
+  ctx.font = `700 ${Math.max(6, Math.round(r * 0.16))}px sans-serif`; ctx.fillStyle = '#555';
+  ctx.fillText(unit, cx, cy + r * 0.62);
+  // 바늘
+  const a = A0 + SW * Math.max(0, Math.min(1.03, ratio));
+  ctx.strokeStyle = '#d32f2f'; ctx.lineWidth = Math.max(2, r * 0.07); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * r * 0.12, cy - Math.sin(a) * r * 0.12); ctx.lineTo(cx + Math.cos(a) * r * 0.76, cy + Math.sin(a) * r * 0.76); ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.1, 0, Math.PI * 2); ctx.fill();
+}
+// 신식: 빛나는 화면 — 가운데 큰 속도, 둘레에 엔진 회전수 빛 고리, 옆에 큰 기어
+function drawNewCluster(x, y, w, h, kmh, gear, rpm) {
+  const r = h * 0.48, cx = x + w * 0.5, cy = y + h * 0.52;
+  const A0 = Math.PI * 0.75, SW = Math.PI * 1.5, ratio = rpm / 8000;
+  const boosting = boost.t > 0;
+  // 고리 바탕
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = r * 0.16;
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.88, A0, A0 + SW); ctx.stroke();
+  // 빛 고리 (회전수만큼 차올라요, 높으면 빨갛게)
+  const col = boosting ? '#40c4ff' : ratio > 0.8 ? '#ff1744' : ratio > 0.6 ? '#e040fb' : '#00e5ff';
+  ctx.save();
+  ctx.shadowColor = col; ctx.shadowBlur = r * 0.35;
+  ctx.strokeStyle = col; ctx.lineWidth = r * 0.16; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.88, A0, A0 + SW * Math.max(0.01, Math.min(1, ratio))); ctx.stroke();
+  // 속도 숫자
+  ctx.shadowBlur = r * 0.25; ctx.shadowColor = boosting ? '#40c4ff' : '#00e5ff';
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(r * 0.74)}px sans-serif`;
+  ctx.fillText(kmh, cx, cy - r * 0.05);
+  ctx.restore();
+  ctx.fillStyle = '#90caf9'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `700 ${Math.max(8, Math.round(r * 0.24))}px sans-serif`;
+  ctx.fillText('km/h', cx, cy + r * 0.52);
+  // 왼쪽: 회전수 숫자 / 오른쪽: 큰 기어
+  const sideL = (x + cx - r) / 2, sideR = (cx + r + x + w) / 2;
+  ctx.font = `800 ${Math.max(8, Math.round(h * 0.18))}px sans-serif`; ctx.fillStyle = '#b39ddb';
+  ctx.fillText(rpm, sideL, cy - h * 0.08);
+  ctx.font = `700 ${Math.max(7, Math.round(h * 0.13))}px sans-serif`; ctx.fillStyle = '#7986cb';
+  ctx.fillText('rpm', sideL, cy + h * 0.14);
+  ctx.save(); ctx.shadowColor = '#ffd740'; ctx.shadowBlur = h * 0.15;
+  ctx.fillStyle = '#ffd740'; ctx.font = `900 ${Math.round(h * 0.5)}px sans-serif`;
+  ctx.fillText(gear, sideR, cy - h * 0.06);
+  ctx.restore();
+  ctx.font = `700 ${Math.max(7, Math.round(h * 0.14))}px sans-serif`; ctx.fillStyle = '#ffe082';
+  ctx.fillText('단', sideR, cy + h * 0.3);
+}
+// 신식 내비: 밝은 지도 + 곧 나올 커브 화살표
+function nextCurve() {
+  const base = Math.floor((position + PLAYER_Z) / SEG);
+  for (let n = 0; n < NAVI_LOOK; n++) {
+    const c = segments[(base + n) % segments.length].curve;
+    if (Math.abs(c) >= 1.5) {
+      const peak = Math.abs(segments[(base + n + 12) % segments.length].curve);
+      return { dir: Math.sign(c), n, hard: Math.max(peak, Math.abs(c)) >= 5 };
+    }
+  }
+  return null;
+}
+function drawNewNavi(x, y, w, h) {
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, '#0d2747'); g.addColorStop(1, '#081a30');
+  ctx.fillStyle = g; roundRect(x, y, w, h, 10); ctx.fill();
+  const arrowW = Math.min(w * 0.38, h * 0.9);
+  // 지도 (빛나는 선)
+  ctx.save(); ctx.shadowColor = '#4dd0e1'; ctx.shadowBlur = 6;
+  drawMiniMap(x + 4, y + 4, w - arrowW - 8, h - 8, '#4dd0e1');
+  ctx.restore();
+  // 커브 화살표
+  const ax = x + w - arrowW / 2 - 4, ay = y + h * 0.4;
+  const nc = nextCurve();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const near = nc && nc.n < 60;
+  const col = !nc ? '#69f0ae' : nc.hard ? '#ff5252' : '#ffd740';
+  const s = Math.min(arrowW * 0.34, h * 0.26) * (near ? 1.15 : 1);
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = near ? 12 : 4;
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = Math.max(3, s * 0.32); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (!nc) {   // 곧은 길
+    ctx.moveTo(ax, ay + s); ctx.lineTo(ax, ay - s * 0.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax - s * 0.55, ay - s * 0.3); ctx.lineTo(ax, ay - s); ctx.lineTo(ax + s * 0.55, ay - s * 0.3); ctx.closePath(); ctx.fill();
+  } else {     // 꺾어지는 화살표 (오른쪽 커브면 오른쪽으로)
+    const dx = nc.dir;
+    ctx.moveTo(ax - dx * s * 0.5, ay + s); ctx.lineTo(ax - dx * s * 0.5, ay - s * 0.2); ctx.lineTo(ax + dx * s * 0.45, ay - s * 0.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax + dx * s * 0.25, ay - s * 0.75); ctx.lineTo(ax + dx * s * 1.0, ay - s * 0.2); ctx.lineTo(ax + dx * s * 0.25, ay + s * 0.35); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#e3f2fd'; ctx.font = `800 ${Math.max(8, Math.round(h * 0.17))}px sans-serif`;
+  const label = !nc ? '곧은 길' : nc.n === 0 ? (nc.hard ? '급커브!' : '커브 중') : `${Math.round(nc.n * SEG_M / 5) * 5}m`;
+  ctx.fillText(label, ax, y + h * 0.86);
 }
 function gearOf(kmh) { return kmh < 20 ? 1 : kmh < 45 ? 2 : kmh < 70 ? 3 : kmh < 95 ? 4 : 5; }
 function rpmOf(kmh, g) {
@@ -816,13 +944,13 @@ function rpmOf(kmh, g) {
   if (speed < 1) return 900;
   return Math.min(8000, Math.round((1500 + (kmh - lo) / (hi - lo) * 5500) / 100) * 100);
 }
-function drawMiniMap(x, y, w, h) {
+function drawMiniMap(x, y, w, h, lineColor = '#9be7a0') {
   // 비율 지키며 가운데 맞추기
   let mw = w, mh = h;
   if (mapAspect > w / h) mh = w / mapAspect; else mw = h * mapAspect;
   const ox = x + (w - mw) / 2, oy = y + (h - mh) / 2;
   const P = i => { const p = mapPts[i]; return [ox + p.x * mw, oy + p.y * mh]; };
-  ctx.strokeStyle = '#9be7a0'; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.strokeStyle = lineColor; ctx.lineWidth = 3; ctx.beginPath();
   for (let i = 0; i < mapPts.length; i += 3) { const [px, py] = P(i); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
   ctx.closePath(); ctx.stroke();
   const dot = (z, c, r) => { const [px, py] = P(Math.floor(wrap(z, trackLength) / SEG) % mapPts.length); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); };
@@ -1195,7 +1323,7 @@ function carSVG(car, look) {
     `<circle cx="30" cy="40" r="${s.wr}" fill="#222"/><circle cx="30" cy="40" r="${s.wr / 2.5}" fill="#bbb"/>` +
     `<circle cx="92" cy="40" r="${s.wr}" fill="#222"/><circle cx="92" cy="40" r="${s.wr / 2.5}" fill="#bbb"/></svg>`;
 }
-const carStats = c => `🏁 최고 ${c.top}km/h<br>🌀 커브 ${'★'.repeat(Math.round((1.15 - c.grip) * 10))}<br>⚡ 출발 ${'★'.repeat(Math.round((c.accel - 0.9) * 10))}<br>🚀 부스터 +${+(c.boost * BOOST_EXTRA).toFixed(1)}초`;
+const carStats = c => `🏁 최고 ${c.top}km/h<br>🌀 커브 ${'★'.repeat(Math.round((1.15 - c.grip) * 10))}<br>⚡ 출발 ${'★'.repeat(Math.round((c.accel - 0.9) * 10))}<br>🚀 부스터 +${+(c.boost * BOOST_EXTRA).toFixed(1)}초<br>🧭 ${DASH_NAME[c.dash]}`;
 
 function refreshWallet() {
   document.querySelectorAll('.moneyTxt').forEach(e => e.textContent = won(save.money));
