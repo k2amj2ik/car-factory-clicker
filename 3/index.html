@@ -92,7 +92,7 @@ const FOV = 100;
 const CAM_D = 1 / Math.tan((FOV / 2) * Math.PI / 180);
 const PLAYER_Z = CAM_H * CAM_D;
 const MAX_SPEED = SEG * 60;   // 제일 빠를 때(=120km/h)
-const TOP_KMH = 120;          // 태영이가 정한 최고 속도
+const TOP_KMH = 120;          // 게임 주인이 정한 최고 속도
 const ACCEL = MAX_SPEED / 5;
 const BRAKE = -MAX_SPEED;
 const COAST = -MAX_SPEED / 5;
@@ -215,7 +215,7 @@ function resetRace() {
   cars = [];
   const base = PLAYER_Z;
   for (let i = 0; i < OPPONENTS; i++) {
-    const row = Math.floor(i / 2) + 1;               // 태영이 차는 맨 뒤(10번째)에서 출발
+    const row = Math.floor(i / 2) + 1;               // 내 차는 맨 뒤(10번째)에서 출발
     const z = base + (5 - row + 1) * SEG * 4;
     const car = {
       z, start: z, dist: 0, v: 0,
@@ -327,7 +327,7 @@ function roundRect(x, y, w, h, r) {
 }
 function drawCockpit() {
   const d = layout();
-  // 빨간 보닛 + 흰 줄무늬 (태영이 자동차)
+  // 빨간 보닛 + 흰 줄무늬 (내 자동차)
   const top = d.dashY - Hh * 0.07;
   ctx.fillStyle = '#d62828';
   ctx.beginPath();
@@ -454,7 +454,7 @@ function updateCars(dt) {
   const pz = position + PLAYER_Z;
   cars.forEach(car => {
     const old = findSeg(car.z);
-    // 바로 앞에 태영이 차가 있으면 살짝 비켜 가기
+    // 바로 앞에 내 차가 있으면 살짝 비켜 가기
     const gap = wrap(pz - car.z, trackLength);
     car.v = Math.min(car.speed, car.v + ACCEL * 0.9 * dt);   // 상대 차도 천천히 빨라져요
     if (gap < SEG * 15 && Math.abs(playerX - car.offset) < CAR_W * 1.2 && car.v > speed) {
