@@ -46,8 +46,9 @@
   .card .rank { font-size: clamp(40px, 9vw, 80px); font-weight: 900; color: #d62828; margin: 4px 0; }
   .bigBtn { display: inline-block; margin-top: 12px; padding: 12px 34px; border-radius: 14px; background: #d62828; color: #fff; font-size: clamp(18px, 3.4vw, 28px); font-weight: 900; cursor: pointer; border: 0; }
   .bigBtn.gray { background: #6c757d; }
-  .trackBtn { margin: 10px 6px 0; min-width: 210px; vertical-align: top; }
-  .trackBtn small { display: block; font-size: clamp(12px, 2vw, 15px); font-weight: 700; opacity: .9; margin-top: 2px; }
+  #trackList { margin-top: 6px; }
+  .trackBtn { margin: 6px 4px 0; width: 160px; padding: 9px 6px; font-size: clamp(16px, 2.6vw, 21px); vertical-align: top; }
+  .trackBtn small { display: block; font-size: clamp(11px, 1.6vw, 13px); font-weight: 700; opacity: .92; margin-top: 2px; }
   .trackBtn.locked { background: #9e9e9e; }
   .hint { color: #c0392b !important; font-weight: 800; min-height: 1.2em; }
   .unlock { color: #2e7d32 !important; font-weight: 900; }
@@ -59,7 +60,8 @@
     .card p { font-size: 12px; margin: 2px 0; }
     .card .rank { font-size: 38px; margin: 0; }
     .bigBtn { margin-top: 6px; padding: 7px 22px; font-size: 17px; }
-    .trackBtn { min-width: 170px; margin: 6px 4px 0; }
+    .trackBtn { width: 128px; margin: 4px 2px 0; padding: 5px 4px; font-size: 14px; }
+    .trackBtn small { font-size: 10px; }
   }
   .hidden { display: none !important; }
 
@@ -88,8 +90,7 @@
     <p>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
     <p>🔥 드리프트: 100km/h 넘게 달리다가 방향 + 브레이크를 같이!</p>
     <p>💙 파란 불꽃이 될 때까지 버티다가 손을 떼면 🚀 부스터!</p>
-    <button class="bigBtn trackBtn" id="startBtn" data-track="0">🌿 트랙 1<small>초원 트랙</small></button>
-    <button class="bigBtn trackBtn" id="track2Btn" data-track="1">🌀 트랙 2<small id="track2Info">구불구불 트랙</small></button>
+    <div id="trackList"></div>
     <p id="lockHint" class="hint"></p>
   </div>
 </div>
@@ -154,17 +155,30 @@ const BOOST_TIME = 3;                 // 부스터가 켜져 있는 시간(초)
 const BOOST_MAX = MAX_SPEED * 1.25;   // 부스터 중 최고 속도 (150km/h)
 const boost = { t: 0 };
 // 트랙 열기 숫자 메모지
-const WINS_TO_UNLOCK = 3;             // 트랙 1에서 1등을 이만큼 하면 트랙 2가 열림
+const WINS_TO_UNLOCK = 3;             // 한 트랙에서 1등을 이만큼 하면 다음 트랙이 열림
+const TRACK_COUNT = 5;
 const SAVE_KEY = 'shukssaeng-racing-v1';
-let save = { wins1: 0, unlocked: 1 };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (_) {}
+let save = { wins: [0, 0, 0, 0, 0], unlocked: 1 };
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (s) {
+    if (Array.isArray(s.wins)) save.wins = s.wins.concat([0, 0, 0, 0, 0]).slice(0, TRACK_COUNT);
+    else if (typeof s.wins1 === 'number') save.wins[0] = s.wins1;      // 예전 저장(트랙 2개 시절) 이어받기
+    if (typeof s.unlocked === 'number') save.unlocked = Math.min(TRACK_COUNT, Math.max(1, s.unlocked));
+  }
+} catch (_) {}
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} }
+const iGa = n => [2, 4, 5].includes(n) ? '가' : '이';   // 트랙 2가 / 트랙 3이
 
-const COLORS = {
-  light: { road: '#6b6b6b', grass: '#5cb85c', rumble: '#ffffff', lane: '#ffffff' },
-  dark:  { road: '#646464', grass: '#4caa4c', rumble: '#d62828' },
-  start: { road: '#ffffff', grass: '#5cb85c', rumble: '#ffffff' },
-};
+// 트랙마다 바뀌는 도로·풀밭 색 (buildTrack에서 정함)
+let PAL = null;
+function makePalette(t) {
+  return {
+    light: { road: t.road[0], grass: t.grass[0], rumble: '#ffffff', lane: '#ffffff' },
+    dark:  { road: t.road[1], grass: t.grass[1], rumble: t.rumble },
+    start: { road: '#ffffff', grass: t.grass[0], rumble: '#ffffff' },
+  };
+}
 const CAR_COLORS = ['#1e88e5','#fdd835','#8e24aa','#43a047','#fb8c00','#00acc1','#3949ab','#f06292','#6d4c41'];
 
 // ================= 트랙 만들기 =================
@@ -181,7 +195,7 @@ function addSegment(curve, y) {
     p1: { world: { y: lastY(), z: n * SEG }, camera: {}, screen: {} },
     p2: { world: { y: y, z: (n + 1) * SEG }, camera: {}, screen: {} },
     curve, sprites: [], cars: [],
-    color: Math.floor(n / 3) % 2 ? COLORS.dark : COLORS.light,
+    color: Math.floor(n / 3) % 2 ? PAL.dark : PAL.light,
   });
 }
 function addRoad(enter, hold, leave, curve, hill) {
@@ -194,7 +208,7 @@ function addRoad(enter, hold, leave, curve, hill) {
 }
 const L = { SHORT: 12, MEDIUM: 25, LONG: 50 };   // 한 바퀴 약 25초
 const C = { EASY: 2, MEDIUM: 4, HARD: 6 };
-const H = { LOW: 20, MEDIUM: 40 };
+const H = { LOW: 20, MEDIUM: 40, HIGH: 60 };
 const straight = (n, hill = 0) => addRoad(n, n, n, 0, hill);
 const curve = (n, c, hill = 0) => addRoad(n, n, n, c, hill);
 
@@ -240,14 +254,80 @@ function layoutTrack2() {
   curve(L.MEDIUM, C.HARD, H.LOW);
   curve(L.MEDIUM, C.HARD);
 }
+// 트랙 3: 모래사막 트랙 (큰 언덕 + 긴 커브, 빠른 상대)
+function layoutTrack3() {
+  straight(L.MEDIUM, H.HIGH);
+  curve(L.LONG, C.MEDIUM, -H.HIGH);
+  straight(L.SHORT, H.MEDIUM);
+  curve(L.MEDIUM, -C.MEDIUM, -H.LOW);
+  curve(L.LONG, C.HARD, H.HIGH);
+  straight(L.MEDIUM, -H.HIGH);
+  curve(L.MEDIUM, C.MEDIUM, H.MEDIUM);
+  curve(L.SHORT, -C.HARD, -H.MEDIUM);
+  curve(L.LONG, C.MEDIUM, H.LOW);
+  straight(L.SHORT, H.MEDIUM);
+  curve(L.MEDIUM, C.HARD, -H.HIGH);
+  curve(L.MEDIUM, -C.EASY, H.LOW);
+  curve(L.LONG, C.HARD);
+}
+// 트랙 4: 눈꽃 트랙 (미끄러운 눈길 + 구불구불)
+function layoutTrack4() {
+  straight(L.SHORT);
+  curve(L.MEDIUM, C.HARD, H.MEDIUM);
+  curve(L.SHORT, -C.HARD, -H.LOW);
+  curve(L.SHORT, C.HARD);
+  straight(L.SHORT, H.LOW);
+  curve(L.MEDIUM, -C.MEDIUM, -H.MEDIUM);
+  curve(L.MEDIUM, C.HARD, H.MEDIUM);
+  curve(L.SHORT, -C.HARD);
+  curve(L.SHORT, C.HARD, -H.MEDIUM);
+  curve(L.LONG, C.MEDIUM, H.LOW);
+  curve(L.SHORT, -C.HARD, -H.LOW);
+  curve(L.SHORT, C.HARD);
+  curve(L.MEDIUM, -C.HARD, H.MEDIUM);
+  curve(L.MEDIUM, C.HARD, -H.MEDIUM);
+  curve(L.MEDIUM, C.HARD);
+}
+// 트랙 5: 한밤중 트랙 (멀리 안 보임 + 급커브·언덕 최다 + 가장 빠른 상대)
+function layoutTrack5() {
+  straight(L.SHORT);
+  curve(L.SHORT, C.HARD, H.MEDIUM);
+  curve(L.SHORT, -C.HARD, -H.MEDIUM);
+  curve(L.SHORT, C.HARD, H.HIGH);
+  curve(L.SHORT, -C.HARD, -H.LOW);
+  curve(L.MEDIUM, C.HARD, -H.MEDIUM);
+  straight(L.SHORT, H.MEDIUM);
+  curve(L.SHORT, -C.HARD, -H.HIGH);
+  curve(L.SHORT, C.HARD, H.LOW);
+  curve(L.MEDIUM, C.HARD, H.MEDIUM);
+  curve(L.SHORT, -C.HARD, -H.MEDIUM);
+  curve(L.SHORT, C.HARD);
+  curve(L.SHORT, -C.MEDIUM, H.MEDIUM);
+  curve(L.MEDIUM, C.HARD, -H.LOW);
+  curve(L.SHORT, -C.HARD, H.LOW);
+  curve(L.SHORT, C.HARD, -H.MEDIUM);
+  curve(L.MEDIUM, C.HARD);
+  curve(L.MEDIUM, C.MEDIUM);
+}
+// 트랙 정보: 이름·그림·색·상대 차 빠르기(최고 속도의 몇 %)·미끄러움·보이는 거리
 const TRACKS = [
-  { name: '초원 트랙', layout: layoutTrack1, sky: ['#5aa9e6', '#bfe3ff'], hills: ['#7fb77e', '#5e9e5d'], opp: [0.80, 0.15] },
-  { name: '구불구불 트랙', layout: layoutTrack2, sky: ['#ff8a5c', '#ffd6a5'], hills: ['#c98a5a', '#9a6440'], opp: [0.84, 0.13] },
+  { name: '초원 트랙', icon: '🌿', layout: layoutTrack1, sky: ['#5aa9e6', '#bfe3ff'], hills: ['#7fb77e', '#5e9e5d'],
+    grass: ['#5cb85c', '#4caa4c'], road: ['#6b6b6b', '#646464'], rumble: '#d62828', props: ['tree', 'bush'], opp: [0.80, 0.15], slip: 1, view: DRAW },
+  { name: '구불구불 트랙', icon: '🌀', layout: layoutTrack2, sky: ['#ff8a5c', '#ffd6a5'], hills: ['#c98a5a', '#9a6440'],
+    grass: ['#5cb85c', '#4caa4c'], road: ['#6b6b6b', '#646464'], rumble: '#d62828', props: ['tree', 'bush'], opp: [0.84, 0.13], slip: 1, view: DRAW },
+  { name: '모래사막 트랙', icon: '🏜️', layout: layoutTrack3, sky: ['#4ea8de', '#fdf0c2'], hills: ['#d9a86c', '#c08a4f'],
+    grass: ['#e9c46a', '#dfb75c'], road: ['#7a6f62', '#72685b'], rumble: '#e76f51', props: ['cactus', 'rock'], opp: [0.86, 0.12], slip: 1, view: DRAW },
+  { name: '눈꽃 트랙', icon: '❄️', layout: layoutTrack4, sky: ['#8fa9c4', '#e6eef5'], hills: ['#eef4f8', '#d5e1ea'],
+    grass: ['#f4f8fb', '#e2ecf3'], road: ['#5f6a72', '#58636b'], rumble: '#1e88e5', props: ['pine', 'snowbush'], opp: [0.84, 0.10], slip: 1.2, view: DRAW },
+  { name: '한밤중 트랙', icon: '🌙', layout: layoutTrack5, sky: ['#070b1f', '#2b2f5e'], hills: ['#1c2340', '#141a33'],
+    grass: ['#1d4a2a', '#183f24'], road: ['#3c3c44', '#36363e'], rumble: '#f1c40f', props: ['tree', 'lamp'], opp: [0.93, 0.06], slip: 1.35, view: 70, night: true },
 ];
 let trackNo = 0;
+const FOG_COLOR = '#0b0f24';   // 밤 어둠 색
 
 function buildTrack(no) {
   trackNo = no;
+  PAL = makePalette(TRACKS[no]);
   segments = [];
   TRACKS[no].layout();
   // 출발선 높이로 되돌아오기
@@ -256,14 +336,20 @@ function buildTrack(no) {
 
   // 출발·결승선 (흰색)
   const startIdx = Math.floor(PLAYER_Z / SEG) + 2;
-  segments[startIdx].color = COLORS.start;
-  segments[startIdx + 1].color = COLORS.start;
+  segments[startIdx].color = PAL.start;
+  segments[startIdx + 1].color = PAL.start;
 
-  // 길가의 나무와 덤불 (초원 느낌)
+  // 길가 장식 (트랙마다 다름: 나무·덤불 / 선인장·바위 / 눈 덮인 나무 / 가로등)
+  const [big, small] = TRACKS[no].props;
   for (let n = 10; n < segments.length; n += 4) {
     const side = (n / 4) % 2 ? 1 : -1;
-    segments[n].sprites.push({ kind: Math.random() < 0.6 ? 'tree' : 'bush', offset: side * (1.5 + Math.random() * 2.2) });
-    if (Math.random() < 0.35) segments[n].sprites.push({ kind: 'bush', offset: -side * (1.4 + Math.random()) });
+    if (big === 'lamp') {
+      if (n % 12 === 10) segments[n].sprites.push({ kind: 'lamp', offset: side * 1.35 });
+      else segments[n].sprites.push({ kind: 'tree', offset: side * (1.6 + Math.random() * 2) });
+      continue;
+    }
+    segments[n].sprites.push({ kind: Math.random() < 0.6 ? big : small, offset: side * (1.5 + Math.random() * 2.2) });
+    if (Math.random() < 0.35) segments[n].sprites.push({ kind: small, offset: -side * (1.4 + Math.random()) });
   }
   trackLength = segments.length * SEG;
 }
@@ -364,6 +450,18 @@ function drawBackground(h) {
   const th = TRACKS[trackNo];
   g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, h);
+  if (th.night) {
+    // 별과 달
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 60; i++) {
+      const sx = ((i * 137.5 + bgOffset * 40 * W) % W + W) % W, sy = (i * 53.3) % (h * 0.42);
+      ctx.fillRect(sx, sy, i % 7 === 0 ? 3 : 2, i % 7 === 0 ? 3 : 2);
+    }
+    ctx.fillStyle = '#fdf6c3';
+    ctx.beginPath(); ctx.arc(W * 0.8, h * 0.13, h * 0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = th.sky[0];
+    ctx.beginPath(); ctx.arc(W * 0.8 + h * 0.025, h * 0.12, h * 0.055, 0, Math.PI * 2); ctx.fill();
+  }
   const hill = (base, amp, len, speedK, color) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, h);
     for (let x = 0; x <= W; x += 8) {
@@ -400,9 +498,49 @@ function drawTree(x, y, w) {
   ctx.fillStyle = '#388e3c';
   ctx.beginPath(); ctx.arc(x - w * 0.18, y - w * 1.12, w * 0.3, 0, Math.PI * 2); ctx.fill();
 }
-function drawBush(x, y, w) {
-  ctx.fillStyle = '#3d8b3d';
+function drawBush(x, y, w, color = '#3d8b3d') {
+  ctx.fillStyle = color;
   ctx.beginPath(); ctx.ellipse(x, y - w * 0.22, w * 0.5, w * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+}
+function drawCactus(x, y, w) {
+  ctx.fillStyle = '#2d6a4f';
+  const t = w * 0.16;
+  ctx.fillRect(x - t / 2, y - w * 1.1, t, w * 1.1);                          // 가운데 줄기
+  ctx.fillRect(x - w * 0.32, y - w * 0.75, t, w * 0.35);                     // 왼팔
+  ctx.fillRect(x - w * 0.32, y - w * 0.5, w * 0.32, t * 0.8);
+  ctx.fillRect(x + w * 0.16, y - w * 0.9, t, w * 0.35);                      // 오른팔
+  ctx.fillRect(x, y - w * 0.62, w * 0.24, t * 0.8);
+}
+function drawRock(x, y, w) {
+  ctx.fillStyle = '#a0785a';
+  ctx.beginPath(); ctx.moveTo(x - w * 0.45, y); ctx.lineTo(x - w * 0.3, y - w * 0.35); ctx.lineTo(x + w * 0.05, y - w * 0.45);
+  ctx.lineTo(x + w * 0.4, y - w * 0.25); ctx.lineTo(x + w * 0.5, y); ctx.closePath(); ctx.fill();
+}
+function drawPine(x, y, w) {
+  ctx.fillStyle = '#6d4c41'; ctx.fillRect(x - w * 0.07, y - w * 0.3, w * 0.14, w * 0.3);
+  for (let i = 0; i < 3; i++) {
+    const by = y - w * (0.25 + i * 0.35), hw = w * (0.5 - i * 0.12);
+    ctx.fillStyle = '#1b5e20';
+    ctx.beginPath(); ctx.moveTo(x - hw, by); ctx.lineTo(x, by - w * 0.5); ctx.lineTo(x + hw, by); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';   // 눈 덮인 끝
+    ctx.beginPath(); ctx.moveTo(x - hw * 0.35, by - w * 0.33); ctx.lineTo(x, by - w * 0.5); ctx.lineTo(x + hw * 0.35, by - w * 0.33); ctx.closePath(); ctx.fill();
+  }
+}
+function drawLamp(x, y, w) {
+  ctx.fillStyle = '#555'; ctx.fillRect(x - w * 0.03, y - w * 1.6, w * 0.06, w * 1.6);
+  ctx.fillStyle = 'rgba(255,230,120,0.25)';
+  ctx.beginPath(); ctx.arc(x, y - w * 1.6, w * 0.45, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff3b0';
+  ctx.beginPath(); ctx.arc(x, y - w * 1.6, w * 0.12, 0, Math.PI * 2); ctx.fill();
+}
+function drawProp(kind, x, y, w) {
+  if (kind === 'tree') drawTree(x, y, w);
+  else if (kind === 'bush') drawBush(x, y, w * 0.8);
+  else if (kind === 'cactus') drawCactus(x, y, w * 0.8);
+  else if (kind === 'rock') drawRock(x, y, w * 0.7);
+  else if (kind === 'pine') drawPine(x, y, w);
+  else if (kind === 'snowbush') drawBush(x, y, w * 0.8, '#ffffff');
+  else if (kind === 'lamp') drawLamp(x, y, w);
 }
 
 // ================= 운전석 (보닛 + 계기판) =================
@@ -509,9 +647,12 @@ function render() {
   const playerY = pSeg.p1.world.y + (pSeg.p2.world.y - pSeg.p1.world.y) * pPct;
   let maxy = Hh, x = 0, dx = -(baseSeg.curve * basePct);
 
-  ctx.fillStyle = COLORS.light.grass;
+  const th = TRACKS[trackNo];
+  const view = th.view;                 // 밤에는 멀리까지 안 보여요
+  const fog = n => th.night ? Math.min(1, Math.pow(n / view, 1.4)) : 0;
+  ctx.fillStyle = th.night ? FOG_COLOR : PAL.light.grass;
   ctx.fillRect(0, h * 0.5, W, Hh - h * 0.5);
-  for (let n = 0; n < DRAW; n++) {
+  for (let n = 0; n < view; n++) {
     const s = segments[(baseSeg.index + n) % segments.length];
     const looped = s.index < baseSeg.index;
     s.clip = maxy;
@@ -520,19 +661,25 @@ function render() {
     x += dx; dx += s.curve;
     if (s.p1.camera.z <= CAM_D || s.p2.screen.y >= s.p1.screen.y || s.p2.screen.y >= maxy) continue;
     drawSegment(s.p1.screen.x, s.p1.screen.y, s.p1.screen.w, s.p2.screen.x, s.p2.screen.y, s.p2.screen.w, s.color);
+    if (th.night) {   // 멀수록 어둠에 묻혀요
+      ctx.fillStyle = FOG_COLOR; ctx.globalAlpha = fog(n);
+      ctx.fillRect(0, s.p2.screen.y, W, s.p1.screen.y - s.p2.screen.y + 1.5);
+      ctx.globalAlpha = 1;
+    }
     maxy = s.p2.screen.y;
   }
   // 멀리 있는 것부터 나무·자동차 그리기
-  for (let n = DRAW - 1; n > 0; n--) {
+  for (let n = view - 1; n > 0; n--) {
     const s = segments[(baseSeg.index + n) % segments.length];
     if (!s.p1.screen.scale || s.p1.camera.z <= CAM_D) continue;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, s.clip); ctx.clip();
+    ctx.globalAlpha = 1 - fog(n);
     s.sprites.forEach(sp => {
       const sc = s.p1.screen.scale;
       const sx = s.p1.screen.x + sc * sp.offset * ROAD_W * W / 2;
       const sw = sc * 900 * W / 2;
       if (sw < 1.5) return;
-      sp.kind === 'tree' ? drawTree(sx, s.p1.screen.y, sw) : drawBush(sx, s.p1.screen.y, sw * 0.8);
+      drawProp(sp.kind, sx, s.p1.screen.y, sw);
     });
     s.cars.forEach(car => {
       const pct = (car.z % SEG) / SEG;
@@ -679,7 +826,7 @@ function update(dt) {
 
     const dx = dt * 2 * pct * (drift.on ? DRIFT_TURN : 1);
     if (left) playerX -= dx; else if (right) playerX += dx;
-    playerX -= dx * pct * pSeg.curve * CENTRIFUGAL * (drift.on ? DRIFT_GRIP : 1);
+    playerX -= dx * pct * pSeg.curve * CENTRIFUGAL * TRACKS[trackNo].slip * (drift.on ? DRIFT_GRIP : 1);   // 눈길은 더 미끄러워요
     if (drift.on) playerX = Math.max(-DRIFT_EDGE, Math.min(DRIFT_EDGE, playerX));   // 드리프트 중엔 길 밖으로 안 나가요
     if (drift.on) speed += (gas ? DRIFT_DECEL_GAS : DRIFT_DECEL) * dt;   // 드리프트 중엔 천천히만 느려짐
     else if (boost.t > 0 && !brake) speed += ACCEL * 2 * dt;          // 부스터: 액셀 안 밟아도 쭉쭉
@@ -786,12 +933,15 @@ function finishRace() {
   document.getElementById('endMsg').textContent = last ? '꼴찌로 들어와서 졌어요. 다시 도전!' : (finishRank === 1 ? '1등! 최고의 레이서!' : '꼴찌가 아니니까 이겼어요!');
   const m = Math.floor(raceT / 60), s = (raceT % 60).toFixed(1);
   document.getElementById('endTime').textContent = `${TRACKS[trackNo].name} · 걸린 시간 ${m}분 ${s}초`;
-  // 트랙 1에서 1등 3번 → 트랙 2 열기
+  // 1등 3번 → 다음 트랙 열기
   let unlockMsg = '';
-  if (trackNo === 0 && finishRank === 1) {
-    save.wins1++;
-    if (save.unlocked < 2 && save.wins1 >= WINS_TO_UNLOCK) { save.unlocked = 2; unlockMsg = '🎉 트랙 2 「구불구불 트랙」이 열렸어요!'; }
-    else if (save.unlocked < 2) unlockMsg = `트랙 1 1등 ${save.wins1}/${WINS_TO_UNLOCK}번 — ${WINS_TO_UNLOCK - save.wins1}번만 더 하면 트랙 2가 열려요!`;
+  if (finishRank === 1) {
+    save.wins[trackNo]++;
+    const n = trackNo + 1, next = n + 1, w = save.wins[trackNo];
+    const isNewest = save.unlocked === n && n < TRACK_COUNT;   // 지금 열린 마지막 트랙에서만 다음 트랙이 열림
+    if (isNewest && w >= WINS_TO_UNLOCK) { save.unlocked = next; unlockMsg = `🎉 트랙 ${next} 「${TRACKS[next - 1].name}」이 열렸어요!`; }
+    else if (isNewest) unlockMsg = `트랙 ${n} 1등 ${w}/${WINS_TO_UNLOCK}번 — ${WINS_TO_UNLOCK - w}번만 더 하면 트랙 ${next}${iGa(next)} 열려요!`;
+    else if (n === TRACK_COUNT) unlockMsg = `🏆 마지막 트랙 1등! (한밤중 1등 ${w}번)`;
     saveGame();
   }
   document.getElementById('endUnlock').textContent = unlockMsg;
@@ -819,21 +969,38 @@ function tickCountdown(dt) {
   else if (after !== before) bigMsg.textContent = String(after);
 }
 // 트랙 고르기 화면: 잠긴 트랙은 회색 + 자물쇠
+// 트랙 버튼 5개 만들기
+const trackList = document.getElementById('trackList');
+TRACKS.forEach((t, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'bigBtn trackBtn';
+  btn.dataset.track = i;
+  if (i === 0) btn.id = 'startBtn';
+  btn.innerHTML = `${t.icon} 트랙 ${i + 1}<small></small>`;
+  btn.addEventListener('click', () => {
+    if (i + 1 > save.unlocked) {
+      const prev = i;   // 바로 앞 트랙 번호
+      const w = save.wins[prev - 1] || 0;
+      document.getElementById('lockHint').textContent = (i + 1 === save.unlocked + 1)
+        ? `트랙 ${prev}에서 1등을 ${WINS_TO_UNLOCK}번 하면 열려요! (지금 ${Math.min(w, WINS_TO_UNLOCK)}번)`
+        : `트랙 ${save.unlocked + 1}부터 차례로 열어야 해요!`;
+      return;
+    }
+    startCountdown(i);
+  });
+  trackList.appendChild(btn);
+});
 function refreshTracks() {
-  const open = save.unlocked >= 2;
-  const b2 = document.getElementById('track2Btn');
-  b2.classList.toggle('locked', !open);
-  document.getElementById('track2Info').textContent = open ? '구불구불 트랙' : `🔒 트랙 1에서 1등 ${Math.min(save.wins1, WINS_TO_UNLOCK)}/${WINS_TO_UNLOCK}번`;
+  trackList.querySelectorAll('.trackBtn').forEach((btn, i) => {
+    const open = i + 1 <= save.unlocked;
+    btn.classList.toggle('locked', !open);
+    const w = save.wins[i - 1] || 0;
+    btn.querySelector('small').textContent = open
+      ? TRACKS[i].name + (save.wins[i] ? ` · 1등 ${save.wins[i]}번` : '')
+      : (i === save.unlocked ? `🔒 트랙 ${i} 1등 ${Math.min(w, WINS_TO_UNLOCK)}/${WINS_TO_UNLOCK}` : '🔒 잠김');
+  });
   document.getElementById('lockHint').textContent = '';
 }
-document.querySelectorAll('.trackBtn').forEach(btn => btn.addEventListener('click', () => {
-  const no = Number(btn.dataset.track);
-  if (no === 1 && save.unlocked < 2) {
-    document.getElementById('lockHint').textContent = `트랙 1에서 1등을 ${WINS_TO_UNLOCK}번 하면 열려요! (지금 ${save.wins1}번)`;
-    return;
-  }
-  startCountdown(no);
-}));
 document.getElementById('againBtn').addEventListener('click', () => startCountdown(trackNo));
 document.getElementById('menuBtn').addEventListener('click', () => {
   document.getElementById('endPanel').classList.add('hidden');
