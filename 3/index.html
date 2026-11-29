@@ -1064,7 +1064,7 @@ function drawCockpit() {
   // 내 자동차 보닛 (타는 차·색칠에 따라 색과 줄무늬가 달라요)
   const car = myCar(), look = myLook();
   const top = d.dashY - Hh * 0.07;
-  if (car.shape === 'formula') { drawFormulaFront(top, look); drawDash(d, car.dash || 'old'); return; }
+  if (car.shape === 'formula') { drawFormulaFront(top, look); drawDash(d, car.dash || 'old'); drawHeadUp(d); return; }
   ctx.fillStyle = look.color;
   ctx.beginPath();
   ctx.moveTo(-10, Hh); ctx.lineTo(-10, top + Hh * 0.16);
@@ -1089,6 +1089,11 @@ function drawCockpit() {
     }
   }
   drawDash(d, car.dash || 'old');
+  if (car.dash === 'pro') drawHeadUp(d);
+  else {   // 계기판 오른쪽 빈자리에 휴대폰 내비
+    const pw = d.dashW * 0.15;
+    drawPhoneNavi(d.dashX + d.dashW * 0.835 + d.dashW * 0.008, d.dashY + d.dashH, pw);
+  }
 }
 
 
@@ -1145,7 +1150,7 @@ function drawFriendMap() {
 }
 
 // ================= 계기판·내비 (차마다 달라요) =================
-const DASH_NAME = { old: '구식 계기판', new: '신식 계기판', pro: '신식 계기판+내비', wheel: '경주 운전대 화면' };
+const DASH_NAME = { old: '구식 계기판+휴대폰 내비', new: '신식 계기판+휴대폰 내비', pro: '신식 계기판+내비+HUD', wheel: '경주 운전대 화면+HUD' };
 const SPEED_DIAL_MAX = 160;     // 구식 속도계 눈금 끝(km/h)
 const NAVI_LOOK = 200;          // 신식 내비가 미리 살피는 거리(도로 칸 수, 120km/h로 약 3초)
 const SEG_M = TOP_KMH / 3.6 / 60;   // 도로 한 칸 = 몇 m
@@ -1341,9 +1346,15 @@ function drawNewNavi(x, y, w, h) {
   const nc = nextCurve();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const near = nc && nc.n < 60;
-  const col = !nc ? '#69f0ae' : nc.hard ? '#ff5252' : '#ffd740';
-  const s = Math.min(arrowW * 0.34, h * 0.26) * (near ? 1.15 : 1);
-  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = near ? 12 : 4;
+  drawTurnArrow(ax, ay, Math.min(arrowW * 0.34, h * 0.26) * (near ? 1.15 : 1), nc, near ? 12 : 4);
+  ctx.fillStyle = '#e3f2fd'; ctx.font = `800 ${Math.max(8, Math.round(h * 0.17))}px sans-serif`;
+  ctx.fillText(curveLabel(nc), ax, y + h * 0.86);
+}
+const curveLabel = nc => { if (!nc) return '곧은 길'; if (nc.n === 0) return nc.hard ? '급커브!' : '커브 중'; const m = Math.round(nc.n * SEG_M / 5) * 5; return m ? `${m}m` : (nc.hard ? '곧 급커브!' : '곧 커브'); };
+const curveColor = nc => !nc ? '#69f0ae' : nc.hard ? '#ff5252' : '#ffd740';
+// 커브 화살표: 곧은 길은 ↑, 커브는 그쪽으로 꺾인 화살표 (초록 곧은 길 · 노랑 커브 · 빨강 급커브)
+function drawTurnArrow(ax, ay, s, nc, glow, col = curveColor(nc)) {
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = glow;
   ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = Math.max(3, s * 0.32); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath();
   if (!nc) {   // 곧은 길
@@ -1355,9 +1366,67 @@ function drawNewNavi(x, y, w, h) {
     ctx.beginPath(); ctx.moveTo(ax + dx * s * 0.25, ay - s * 0.75); ctx.lineTo(ax + dx * s * 1.0, ay - s * 0.2); ctx.lineTo(ax + dx * s * 0.25, ay + s * 0.35); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
-  ctx.fillStyle = '#e3f2fd'; ctx.font = `800 ${Math.max(8, Math.round(h * 0.17))}px sans-serif`;
-  const label = !nc ? '곧은 길' : nc.n === 0 ? (nc.hard ? '급커브!' : '커브 중') : `${Math.round(nc.n * SEG_M / 5) * 5}m`;
-  ctx.fillText(label, ax, y + h * 0.86);
+}
+// 휴대폰 내비 (빨강이~천둥호): 계기판 오른쪽 거치대에 세운 휴대폰 — 위에 커브 안내, 아래에 지도
+function drawPhoneNavi(x, bottom, w) {
+  const h = w * 1.85, y = bottom - h, r = w * 0.16, bz = Math.max(3, w * 0.06);
+  ctx.fillStyle = '#2b2b2b'; roundRect(x + w * 0.3, bottom - h * 0.06, w * 0.4, h * 0.1, 4); ctx.fill();   // 거치대 집게
+  ctx.fillStyle = '#111'; roundRect(x, y, w, h, r); ctx.fill();                                          // 휴대폰 몸통
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.stroke();
+  const sx = x + bz, sy = y + bz * 1.6, sw = w - bz * 2, sh = h - bz * 3.2;
+  ctx.save(); roundRect(sx, sy, sw, sh, r * 0.6); ctx.clip();
+  // 지도 화면 (밝은 바탕 + 파란 길)
+  ctx.fillStyle = '#eef3ea'; ctx.fillRect(sx, sy, sw, sh);
+  const bh = sh * 0.36;
+  drawMiniMap(sx + sw * 0.08, sy + bh + sh * 0.05, sw * 0.84, sh - bh - sh * 0.16, '#4285f4');
+  // 위쪽 초록 안내 띠: 화살표 + 거리
+  const nc = nextCurve();
+  ctx.fillStyle = '#0f7b4a'; ctx.fillRect(sx, sy, sw, bh);
+  drawTurnArrow(sx + sw * 0.5, sy + bh * 0.4, Math.min(sw * 0.2, bh * 0.26), nc, 0, '#ffffff');
+  ctx.fillStyle = nc && nc.hard ? '#ffd2d2' : '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `800 ${Math.max(8, Math.round(sw * 0.17))}px sans-serif`;
+  ctx.fillText(curveLabel(nc), sx + sw / 2, sy + bh * 0.84);
+  // 아래 속도
+  const kmh = Math.round(speed / MAX_SPEED * TOP_KMH);
+  ctx.fillStyle = '#333'; ctx.font = `800 ${Math.max(7, Math.round(sw * 0.14))}px sans-serif`;
+  ctx.fillText(`${kmh} km/h`, sx + sw / 2, sy + sh - sh * 0.06);
+  ctx.restore();
+  ctx.fillStyle = '#333'; roundRect(x + w * 0.38, y + bz * 0.5, w * 0.24, bz * 0.6, 2); ctx.fill();   // 위쪽 카메라 홈
+}
+// 헤드업 디스플레이(HUD, 로켓호~S1): 앞 유리에 비치는 빛나는 글씨 — 속도·기어·커브 화살표
+function drawHeadUp(d) {
+  const kmh = Math.round(speed / MAX_SPEED * TOP_KMH), gear = gearOf(kmh), nc = nextCurve();
+  const u = Math.max(9, Math.min(Hh * 0.06, W * 0.04));   // 글씨 크기 기준
+  const cx = W / 2, cy = d.dashY - Hh * (Hh < 500 ? 0.15 : 0.19);   // 휴대폰처럼 낮은 화면은 조금 아래로
+  const col = '#5ff3ff';
+  ctx.save();
+  ctx.globalAlpha = 0.88; ctx.shadowColor = col; ctx.shadowBlur = u * 0.6;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // 가운데 속도
+  ctx.fillStyle = col; ctx.font = `900 ${Math.round(u * 1.5)}px sans-serif`;
+  ctx.fillText(kmh, cx, cy);
+  ctx.font = `800 ${Math.round(u * 0.5)}px sans-serif`;
+  ctx.fillText('km/h', cx, cy + u * 0.95);
+  // 오른쪽 기어
+  ctx.font = `900 ${Math.round(u * 1.05)}px sans-serif`;
+  ctx.fillText(gear, cx + u * 3.1, cy);
+  ctx.font = `800 ${Math.round(u * 0.42)}px sans-serif`;
+  ctx.fillText('단', cx + u * 3.1, cy + u * 0.9);
+  // 테두리 꺾쇠
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.globalAlpha = 0.55;
+  const bw = u * 4.4, bh = u * 1.5;
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+    const px = cx + sx * bw, py = cy + u * 0.15 + sy * bh;
+    ctx.beginPath(); ctx.moveTo(px - sx * u * 0.6, py); ctx.lineTo(px, py); ctx.lineTo(px, py - sy * u * 0.5); ctx.stroke();
+  });
+  ctx.restore();
+  // 왼쪽 커브 화살표 + 거리 (색은 초록·노랑·빨강)
+  ctx.save(); ctx.globalAlpha = 0.9;
+  drawTurnArrow(cx - u * 3.1, cy - u * 0.15, u * 0.62, nc, u * 0.6);
+  ctx.fillStyle = curveColor(nc); ctx.shadowColor = curveColor(nc); ctx.shadowBlur = u * 0.4;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${Math.round(u * 0.42)}px sans-serif`;
+  ctx.fillText(curveLabel(nc), cx - u * 3.1, cy + u * 0.9);
+  ctx.restore();
 }
 function gearOf(kmh) { return kmh < 20 ? 1 : kmh < 45 ? 2 : kmh < 70 ? 3 : kmh < 95 ? 4 : kmh < 125 ? 5 : kmh < 150 ? 6 : 7; }   // 6·7단은 아주 빠른 차만
 function rpmOf(kmh, g) {
