@@ -50,6 +50,7 @@
   #trackList { margin-top: 6px; }
   .trackBtn { margin: 6px 4px 0; width: 160px; padding: 9px 6px; font-size: clamp(16px, 2.6vw, 21px); vertical-align: top; }
   .trackBtn small { display: block; font-size: clamp(11px, 1.6vw, 13px); font-weight: 700; opacity: .92; margin-top: 2px; }
+  .trackBtn.carTrack { background: #1d3557; }
   .trackBtn.locked { background: #9e9e9e; }
   .hint { color: #c0392b !important; font-weight: 800; min-height: 1.2em; }
   .unlock { color: #2e7d32 !important; font-weight: 900; }
@@ -405,7 +406,7 @@ const PAINTS = [
 // 경주 보상: 등수별(1~10등) 돈·명성 × 트랙 배수
 const MONEY_BY_RANK = [500, 400, 320, 260, 210, 170, 130, 100, 80, 50];
 const FAME_BY_RANK  = [100, 80, 60, 45, 35, 25, 18, 12, 8, 0];
-const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5, 1.6];   // 6 = 용수철 트랙(같이 달리기)
+const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5, 1.6, 3, 3.5];   // 6 = 용수철 트랙(같이 달리기) · 7 = S4 전용 · 8 = S1 전용
 // 딜러샵 자동차 10종 (이름은 임시 — 게임 주인이 다시 지어도 됨)
 // top = 최고 속도(km/h), grip = 커브에서 밀리는 정도(작을수록 덜 밀림), accel = 출발(빨리 빨라짐), boost = 부스터 추가 시간(초)
 // shape = 모양, stripe = 보닛 무늬
@@ -426,6 +427,7 @@ const CARS = [
   { key: 's1',      name: 'S1',          color: '#d90429', stripeColor: '#ffffff', shape: 'formula', stripe: 'single', top: 170, grip: 0.7,  accel: 1.45, boost: 1.0, dash: 'wheel', price: 40000 },
 ];
 const myCar = () => CARS.find(c => c.key === save.car) || CARS[0];
+const carName = key => (CARS.find(c => c.key === key) || {}).name || key;
 const myPaint = () => PAINTS.find(p => p.key === save.paint) || PAINTS[0];
 // 보닛 색: 색칠했으면 그 색, 아니면 차 원래 색
 const myLook = () => { const c = myCar(), p = myPaint(); return p.color ? { color: p.color, stripe: p.stripe } : { color: c.color, stripe: c.stripeColor }; };
@@ -638,6 +640,44 @@ function layoutTrack6() {
   }
   for (let k = 0; k < n; k++) addSegment(d.curves[k], y[(k + 1) % n]);
 }
+// 트랙 7: S4 전용 밤 도시 경주장 (긴 직선 + 직각 급커브, 불빛 도시)
+function layoutTrack7() {
+  straight(L.LONG);
+  curve(L.SHORT, C.HARD);
+  straight(L.MEDIUM);
+  curve(L.SHORT, C.HARD);
+  straight(L.LONG, H.LOW);
+  curve(L.SHORT, -C.HARD);
+  curve(L.SHORT, C.HARD, -H.LOW);
+  straight(L.LONG);
+  curve(L.SHORT, C.HARD);
+  straight(L.MEDIUM, H.LOW);
+  curve(L.MEDIUM, C.MEDIUM, -H.LOW);
+  straight(L.LONG);
+  curve(L.SHORT, C.HARD);
+  curve(L.SHORT, -C.MEDIUM);
+  curve(L.SHORT, C.HARD);
+}
+// 트랙 8: S1 전용 진짜 경주장 (아주 긴 출발 직선 · 지그재그 · 고속 커브 · 머리핀 커브, 관중석)
+function layoutTrack8() {
+  straight(L.LONG);
+  straight(L.LONG);
+  curve(L.SHORT, C.HARD);
+  curve(L.SHORT, -C.MEDIUM);
+  straight(L.MEDIUM, H.LOW);
+  curve(L.MEDIUM, C.MEDIUM, -H.LOW);
+  curve(L.SHORT, -C.HARD);
+  curve(L.SHORT, C.HARD);
+  straight(L.LONG, H.MEDIUM);
+  curve(L.LONG, C.EASY, -H.MEDIUM);
+  curve(L.SHORT, C.HARD);
+  curve(L.SHORT, C.HARD);
+  straight(L.LONG);
+  curve(L.MEDIUM, -C.MEDIUM);
+  curve(L.MEDIUM, C.HARD);
+  straight(L.MEDIUM);
+  curve(L.MEDIUM, C.MEDIUM);
+}
 // 트랙 정보: 이름·그림·색·상대 차 빠르기(최고 속도의 몇 %)·미끄러움·보이는 거리
 const TRACKS = [
   { name: '초원 트랙', icon: '🌿', layout: layoutTrack1, sky: ['#5aa9e6', '#bfe3ff'], hills: ['#7fb77e', '#5e9e5d'],
@@ -654,6 +694,13 @@ const TRACKS = [
   { name: '용수철 트랙', icon: '🏙️', layout: layoutTrack6, drawn: true, multiOnly: true, laps: 2, curveSlow: true, city: true,
     sky: ['#7fb3e0', '#e3eef8'], hills: ['#9aa5b8', '#76819a'],
     grass: ['#a7a7ad', '#9c9ca3'], road: ['#55555c', '#4f4f56'], rumble: '#ff7043', props: ['building', 'lamp'], opp: [0.82, 0.12], slip: 1, view: DRAW },
+  // 자동차 전용 트랙: 그 차를 사면 열리고, 그 차로만 달려요 · 상대 차도 아주 빨라요
+  { name: '밤 도시 경주장', icon: '🌃', layout: layoutTrack7, needCar: 's4', curveSlow: true, city: true, night: true,
+    sky: ['#050816', '#1f2a5a'], hills: ['#151b38', '#0e1330'],
+    grass: ['#2b2b33', '#26262d'], road: ['#3a3a42', '#34343c'], rumble: '#1e63d6', props: ['building', 'lamp'], opp: [1.2, 0.08], slip: 1.1, view: 90 },
+  { name: '진짜 경주장', icon: '🏁', layout: layoutTrack8, needCar: 's1', curveSlow: true,
+    sky: ['#3b8fd9', '#cfe8ff'], hills: ['#6fae6a', '#4f9150'],
+    grass: ['#4fae4f', '#45a245'], road: ['#55555c', '#4f4f56'], rumble: '#e10600', props: ['stand', 'tires'], opp: [1.28, 0.08], slip: 1.1, view: DRAW },
 ];
 let trackNo = 0;
 const FOG_COLOR = '#0b0f24';   // 밤 어둠 색
@@ -680,6 +727,11 @@ function buildTrack(no) {
     if (big === 'building') {   // 도시: 길가에 건물, 사이사이 가로등
       if (n % 12 === 10) segments[n].sprites.push({ kind: 'lamp', offset: side * 1.3 });
       segments[n].sprites.push({ kind: 'building' + (n % 5), offset: side * (2.0 + Math.random() * 1.6) });
+      continue;
+    }
+    if (big === 'stand') {   // 진짜 경주장: 길가에 타이어 벽, 군데군데 관중석
+      if (n % 8 === 2) segments[n].sprites.push({ kind: 'tires', offset: side * 1.25 });
+      if (n % 24 < 12) segments[n].sprites.push({ kind: 'stand', offset: side * 2.3 });
       continue;
     }
     if (big === 'lamp') {
@@ -891,17 +943,44 @@ function drawLamp(x, y, w) {
   ctx.beginPath(); ctx.arc(x, y - w * 1.6, w * 0.12, 0, Math.PI * 2); ctx.fill();
 }
 const BUILDING_COLORS = ['#e07a5f', '#3d5a80', '#81b29a', '#f2cc8f', '#9c89b8'];
+const BUILDING_NIGHT = ['#2a2f4f', '#1f2b45', '#2e2540', '#23324a', '#30283f'];
 function drawBuilding(x, y, w, k) {
+  const night = TRACKS[trackNo].night;
   const bw = w * 1.1, bh = w * (1.8 + (k % 3) * 0.5);
-  ctx.fillStyle = BUILDING_COLORS[k]; ctx.fillRect(x - bw / 2, y - bh, bw, bh);
+  ctx.fillStyle = (night ? BUILDING_NIGHT : BUILDING_COLORS)[k]; ctx.fillRect(x - bw / 2, y - bh, bw, bh);
   ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x - bw / 2, y - bh, bw, w * 0.08);   // 지붕 테두리
   if (w < 14) return;
-  ctx.fillStyle = '#dff3ff';   // 창문
+  ctx.fillStyle = night ? '#ffd86b' : '#dff3ff';   // 창문 (밤엔 노란 불빛)
   const cols = 3, rows = Math.floor(bh / (w * 0.32)) - 1, cw = bw / (cols * 2 + 1), rh = w * 0.16;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
     ctx.fillRect(x - bw / 2 + cw * (1 + c * 2), y - bh + w * 0.2 + r * w * 0.32, cw, rh);
 }
+const CROWD = ['#e63946', '#ffd166', '#06d6a0', '#118ab2', '#ffffff', '#f77f00'];
+function drawStand(x, y, w) {   // 관중석: 계단 3줄 + 알록달록 관중 + 지붕
+  const sw = w * 1.6, sh = w * 0.9;
+  ctx.fillStyle = '#8d99ae'; ctx.fillRect(x - sw / 2, y - sh, sw, sh);
+  ctx.fillStyle = '#d90429'; ctx.fillRect(x - sw / 2 - w * 0.05, y - sh - w * 0.16, sw + w * 0.1, w * 0.1);   // 빨간 지붕
+  ctx.fillStyle = '#5c677d'; ctx.fillRect(x - sw / 2, y - sh - w * 0.06, w * 0.04, w * 0.06); ctx.fillRect(x + sw / 2 - w * 0.04, y - sh - w * 0.06, w * 0.04, w * 0.06);
+  if (w < 10) return;
+  const r = w * 0.055;
+  for (let row = 0; row < 3; row++) {
+    const ry = y - sh + w * 0.14 + row * w * 0.26;
+    ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(x - sw / 2, ry + r * 1.4, sw, w * 0.03);
+    for (let c = 0, cx = x - sw / 2 + r * 1.6; cx < x + sw / 2 - r; c++, cx += r * 2.6) {
+      ctx.fillStyle = CROWD[(c * 7 + row * 3) % CROWD.length];
+      ctx.beginPath(); ctx.arc(cx, ry, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+function drawTires(x, y, w) {   // 타이어 벽: 검은 타이어 위에 빨강·하양 띠
+  const tw = w * 0.5, th = w * 0.22;
+  ctx.fillStyle = '#1a1a1a'; ctx.fillRect(x - tw / 2, y - th, tw, th);
+  ctx.fillStyle = '#e10600'; ctx.fillRect(x - tw / 2, y - th * 0.62, tw / 2, th * 0.26);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y - th * 0.62, tw / 2, th * 0.26);
+}
 function drawProp(kind, x, y, w) {
+  if (kind === 'stand') { drawStand(x, y, w); return; }
+  if (kind === 'tires') { drawTires(x, y, w); return; }
   if (kind.startsWith('building')) { drawBuilding(x, y, w, +kind.slice(8)); return; }
   if (kind === 'tree') drawTree(x, y, w);
   else if (kind === 'bush') drawBush(x, y, w * 0.8);
@@ -1863,7 +1942,8 @@ function renderDealer() {
       if (owned) { hint.textContent = '이미 가진 차예요. 차고에서 골라 탈 수 있어요!'; return; }
       if (save.money < c.price) { hint.textContent = `돈이 ${won(c.price - save.money)}원 모자라요. 경주에서 더 벌어 와요!`; return; }
       save.money -= c.price; save.cars.push(c.key); save.car = c.key; saveGame();
-      hint.textContent = `🎉 ${eulReul(c.name)} 샀어요! 바로 타고 달릴 수 있어요.`;
+      const own = TRACKS.find(t => t.needCar === c.key);
+      hint.textContent = `🎉 ${eulReul(c.name)} 샀어요! 바로 타고 달릴 수 있어요.` + (own ? ` 🛣️ ${c.name} 전용 「${own.name}」도 열렸어요!` : '');
       renderDealer(); refreshWallet();
     });
     list.appendChild(d);
@@ -1885,8 +1965,16 @@ TRACKS.forEach((t, i) => {
   btn.className = 'bigBtn trackBtn';
   btn.dataset.track = i;
   if (i === 0) btn.id = 'startBtn';
-  btn.innerHTML = `${t.icon} 트랙 ${i + 1}<small></small>`;
+  btn.innerHTML = t.needCar ? `${t.icon} ${carName(t.needCar)} 전용<small></small>` : `${t.icon} 트랙 ${i + 1}<small></small>`;
+  if (t.needCar) btn.classList.add('carTrack');
   btn.addEventListener('click', () => {
+    if (t.needCar) {   // 그 차를 사야 열리고, 그 차로만 달려요
+      const nm = carName(t.needCar), hint = document.getElementById('lockHint');
+      if (!save.cars.includes(t.needCar)) { hint.textContent = `딜러샵에서 ${eulReul(nm)} 사면 열려요!`; return; }
+      if (save.car !== t.needCar) { hint.textContent = `${nm} 전용 트랙이에요! 차고에서 ${euroRo(nm)} 바꿔 타요.`; return; }
+      startCountdown(i);
+      return;
+    }
     if (i + 1 > save.unlocked) {
       const prev = i;   // 바로 앞 트랙 번호
       const w = save.wins[prev - 1] || 0;
@@ -1900,7 +1988,14 @@ TRACKS.forEach((t, i) => {
   trackList.appendChild(btn);
 });
 function refreshTracks() {
-  trackList.querySelectorAll('.trackBtn').forEach((btn, i) => {
+  trackList.querySelectorAll('.trackBtn').forEach(btn => {
+    const i = +btn.dataset.track, t = TRACKS[i];
+    if (t.needCar) {
+      const nm = carName(t.needCar), have = save.cars.includes(t.needCar);
+      btn.classList.toggle('locked', !have || save.car !== t.needCar);
+      btn.querySelector('small').textContent = !have ? `🔒 ${eulReul(nm)} 사면 열려요` : (save.car === t.needCar ? t.name : `🔄 ${euroRo(nm)} 바꿔 타요`);
+      return;
+    }
     const open = i + 1 <= save.unlocked;
     btn.classList.toggle('locked', !open);
     const w = save.wins[i - 1] || 0;
@@ -2296,7 +2391,7 @@ function renderLobby() {
   tl.innerHTML = '';
   if (host) {
     TRACKS.forEach((t, i) => {
-      if (!t.multiOnly && i + 1 > save.unlocked) return;
+      if (t.needCar || (!t.multiOnly && i + 1 > save.unlocked)) return;   // 자동차 전용 트랙은 혼자 달리기에서만
       const b = document.createElement('button');
       b.className = 'bigBtn trackBtn' + (i === net.track ? ' pick' : '');
       b.innerHTML = `${t.icon} 트랙 ${i + 1}<small>${t.name}</small>`;
