@@ -81,7 +81,7 @@
   .navRow .bigBtn { margin-top: 4px; }
   .paint .bigBtn { white-space: nowrap; }
   #tuneCv { width: min(260px, 52vh); height: min(260px, 52vh); display: block; margin: 4px auto; touch-action: none; }
-  .tuneMsg { font-weight: 900; min-height: 1.4em; }
+  .tuneMsg { font-weight: 900; min-height: 2.8em; }   /* 결과 글이 길어져도 버튼이 안 밀리게 두 줄 자리 */
   .row .warn { color: #c0392b; font-weight: 900; }
   .carGrid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .carCard { width: 150px; padding: 6px; border: 2px solid #ddd; border-radius: 12px; font-size: 12px; color: #333; text-align: center; }
@@ -752,6 +752,7 @@ function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; Hh = window.innerHeight;
   cv.width = W * DPR; cv.height = Hh * DPR;
+  cv.style.width = W + 'px'; cv.style.height = Hh + 'px';   // 사파리 주소창이 보여도 보이는 화면 크기에 딱 맞게
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 window.addEventListener('resize', resize);
@@ -1271,7 +1272,7 @@ const myRear = () => position + MY_FRONT - CAR_LEN;
 function moveCar(car, dz) {
   const old = findSeg(car.z);
   car.z = wrap(car.z + dz, trackLength);
-  if (state === 'race' || state === 'end' || dz < 0) car.dist += dz;
+  if (state === 'race' || state === 'end' || dz < 0 || roomStillRacing()) car.dist += dz;
   const now = findSeg(car.z);
   if (old !== now) { old.cars.splice(old.cars.indexOf(car), 1); now.cars.push(car); }
 }
@@ -1419,7 +1420,7 @@ function update(dt) {
     if (traveled >= lapsNow() * trackLength) finishRace();
   } else {
     if (state === 'end') { speed = Math.max(0, speed + BRAKE * 0.5 * dt); position = wrap(position + dt * speed, trackLength); traveled += dt * speed; }
-    if (state === 'end') updateCars(dt);   // 출발 전(카운트다운)에는 모두 멈춰 있기
+    if (state === 'end' || roomStillRacing()) updateCars(dt);   // 출발 전(카운트다운)에는 모두 멈춰 있기. 먼저 들어와 방으로 가도 친구들이 달리는 동안은 계속
     else if (state === 'count') followNet(dt);
   }
   if (state !== 'race') drift.on = false;
@@ -1500,6 +1501,7 @@ function updateHud() {
 function finishRace() {
   finishRank = currentRank();
   state = 'end';
+  boost.t = 0;   // 부스터 중에 들어와도 결과 화면에 불꽃이 남지 않게
   if (net.on) netSend({ t: 'finish', time: +raceT.toFixed(2), place: finishRank });
   const last = finishRank === cars.length + 1;
   document.getElementById('endTitle').textContent = last ? '아쉽다!' : '결승! 🏁';
@@ -1633,7 +1635,7 @@ function renderGarage() {
 const tuneCv = document.getElementById('tuneCv'), tctx = tuneCv.getContext('2d');
 const tune = { on: false, part: null, retune: false, level: 1, angle: 0, zoneStart: 0, zone: 70, speed: 200, stopped: false, last: 0 };
 function startTune(p, retune) {
-  tuneJustStopped = false;
+  tuneClosePress = false;
   const level = retune ? save.levels[p.key] : save.levels[p.key] + 1;   // 이번에 튜닝하는 단계
   Object.assign(tune, { on: true, part: p, retune, level, angle: Math.random() * 360, zone: TUNE_ZONE_DEG(level),
     speed: TUNE_SPEED_DEG(level), stopped: false, last: performance.now() });
@@ -1694,11 +1696,16 @@ function stopTune(e) {
   renderGarage(); refreshWallet();
 }
 function closeTune() { tune.on = false; document.getElementById('tunePanel').classList.add('hidden'); }
-// 「멈춰!」는 손가락이 닿는 순간(pointerdown) 멈춰요. 「확인」(닫기)은 손을 뗄 때(click) — 닫힌 뒤 아래 버튼이 눌리지 않게
+// 「멈춰!」는 손가락이 닿는 순간(pointerdown) 멈춰요.
+// 「확인」(닫기)은 결과가 나온 뒤 새로 눌렀다 뗄 때만 — 멈춘 손가락을 떼는 것으로는 안 닫혀요
 const tuneStopBtn = document.getElementById('tuneStop');
-let tuneJustStopped = false;
-tuneStopBtn.addEventListener('pointerdown', e => { if (tune.on && !tune.stopped) { stopTune(e); tuneJustStopped = true; } });
-tuneStopBtn.addEventListener('click', () => { if (tuneJustStopped) { tuneJustStopped = false; return; } if (tune.stopped) closeTune(); });
+let tuneClosePress = false;
+tuneStopBtn.addEventListener('pointerdown', e => {
+  if (!tune.on) return;
+  if (!tune.stopped) { stopTune(e); tuneClosePress = false; } else tuneClosePress = true;
+});
+tuneStopBtn.addEventListener('pointerup', () => { if (tuneClosePress && tune.on && tune.stopped) { tuneClosePress = false; closeTune(); } });
+tuneStopBtn.addEventListener('pointercancel', () => { tuneClosePress = false; });
 tuneCv.addEventListener('pointerdown', e => { e.preventDefault(); if (tune.on && !tune.stopped) stopTune(e); });
 window.addEventListener('keydown', e => { if (tune.on && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) stopTune(e); } });
 
@@ -1935,19 +1942,61 @@ async function api(path, opt = {}) {
 }
 // ----- 기록을 서버에 올리기 (조금 모아서 한 번에) -----
 let pushTimer = 0, pushDirty = false;
+// ----- 두 기기 기록 맞추기 -----
+// syncBase = 서버와 마지막으로 똑같았던 기록. 올릴 때 그 시각(base)을 같이 보내서,
+// 그 사이 다른 기기가 먼저 올렸으면 서버가 거절(409) → 두 기록을 합쳐서 다시 올려요 (덮어써서 잃어버리지 않게)
+let syncBase = null;
+const baseKey = () => saveKey() + ':base';
+const copyOf = o => JSON.parse(JSON.stringify(o));
+function setBase(s) { syncBase = s ? copyOf(s) : null; try { localStorage.setItem(baseKey(), JSON.stringify(syncBase)); } catch (_) {} }
+function loadBase() { try { syncBase = JSON.parse(localStorage.getItem(baseKey()) || 'null'); } catch (_) { syncBase = null; } }
+const baseStamp = () => syncBase ? (syncBase.updatedAt || 0) : 0;
+// 합치기: 돈·명성·재료·1등 횟수는 "두 기기에서 각각 늘어난 만큼" 더하고, 차·색칠은 모두 갖고, 단계는 높은 쪽.
+// 공통 출발점(base)을 모르면 더하지 않고 큰 쪽을 써요 (두 번 더해지는 것 막기)
+function mergeSaves(base, mine, theirs) {
+  const out = copyOf(theirs);
+  const num = (t, m, b) => Math.max(0, base ? (t || 0) + (m || 0) - (b || 0) : Math.max(t || 0, m || 0));
+  out.money = num(theirs.money, mine.money, base && base.money);
+  out.fame = num(theirs.fame, mine.fame, base && base.fame);
+  out.parts = {}; out.levels = {}; out.tuneFail = {};
+  ['engine', 'tire', 'nitro'].forEach(k => {
+    const tp = (theirs.parts || {})[k], mp = (mine.parts || {})[k], tl = (theirs.levels || {})[k] || 0, ml = (mine.levels || {})[k] || 0;
+    out.parts[k] = num(tp, mp, base && (base.parts || {})[k]);
+    out.levels[k] = Math.max(tl, ml);
+    out.tuneFail[k] = !!(ml >= tl ? (mine.tuneFail || {})[k] : (theirs.tuneFail || {})[k]);
+  });
+  const tw = theirs.wins || [], mw = mine.wins || [], bw = (base && base.wins) || [];
+  out.wins = [0, 1, 2, 3, 4].map(i => num(tw[i], mw[i], base && bw[i]));
+  out.unlocked = Math.max(theirs.unlocked || 1, mine.unlocked || 1);
+  out.cars = [...new Set([...(theirs.cars || []), ...(mine.cars || [])])];
+  out.paints = [...new Set([...(theirs.paints || []), ...(mine.paints || [])])];
+  out.car = mine.car; out.paint = mine.paint; out.sound = mine.sound;   // 지금 이 기기에서 고른 것
+  out.updatedAt = Date.now();
+  return out;
+}
+function useSave(s) { applySave(s); try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (_) {} refreshAll(); }
 function queuePush() { pushDirty = true; clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1200); refreshSync(); }
 async function pushNow(keepalive) {
   if (!account || !pushDirty) return;
   pushDirty = false; clearTimeout(pushTimer);
+  const sent = copyOf(save);
   try {
-    const j = await api('/save', { method: 'PUT', body: JSON.stringify({ save }), keepalive: !!keepalive });
+    const j = await api('/save', { method: 'PUT', body: JSON.stringify({ save: sent, base: baseStamp() }), keepalive: !!keepalive });
     if (j.status === 401) { sessionExpired(); return; }
-    if (!j.ok) pushDirty = true;
+    if (j.status === 409 && j.save) {   // 다른 기기가 먼저 올렸어요 → 합쳐서 다시
+      const merged = mergeSaves(syncBase, save, j.save);
+      setBase(j.save); useSave(merged); pushDirty = true; refreshSync(); setTimeout(pushNow, 300);
+      return;
+    }
+    if (j.ok) setBase(sent); else pushDirty = true;
   } catch (_) { pushDirty = true; }
   refreshSync();
 }
 window.addEventListener('online', () => { if (pushDirty) pushNow(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && pushDirty) pushNow(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (pushDirty) pushNow(true); }
+  else syncOnStart();   // 다시 켰을 때(홈 화면에서 돌아옴) 다른 기기 기록 받아 오기
+});
 function refreshSync() {
   const el = $('accSync'); if (!el) return;
   el.textContent = !account ? '' : pushDirty ? '☁️ 저장하는 중… (인터넷이 없으면 나중에 올려요)' : '☁️ 서버에 저장됐어요';
@@ -1994,7 +2043,9 @@ async function doLogin(create, keep) {
   let local = null; try { local = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (_) {}
   let use = j.save;
   if (local && (!use || (local.updatedAt || 0) > (use.updatedAt || 0))) use = local;
-  applySave(use); saveGame();
+  setBase(j.save || { ...SAVE_DEFAULT(), updatedAt: 0 });   // 서버에 있는 기록 = 맞추기 출발점 (비어 있으면 0원짜리 빈 기록)
+  applySave(use);
+  if (use !== j.save) saveGame(); else { try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (_) {} }
   $('accPin').value = ''; hint.textContent = '';
   refreshAll();
   showPanel('startPanel');
@@ -2008,17 +2059,25 @@ async function doLogout() {
   applySave(guestSave()); refreshAll();
   showPanel('startPanel');
 }
-// 켤 때: 서버에 더 새 기록이 있으면 받아 오기
+// 켤 때·다시 돌아왔을 때: 서버 기록과 맞추기
+let pulling = false;
 async function syncOnStart() {
-  if (!account) return;
+  if (!account || pulling) return;
+  pulling = true;
   try {
+    loadBase();
     const j = await api('/save');
     if (j.status === 401) { sessionExpired(); return; }
     if (!j.ok) return;
-    if (j.save && (j.save.updatedAt || 0) > (save.updatedAt || 0)) {
-      if (state === 'title') { applySave(j.save); try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (_) {} refreshAll(); }
-    } else if (!j.save || (save.updatedAt || 0) > (j.save.updatedAt || 0)) queuePush();
-  } catch (_) {}
+    const srv = j.save, mineChanged = !syncBase || (save.updatedAt || 0) !== baseStamp();
+    if (!srv) { queuePush(); return; }
+    if (syncBase && (srv.updatedAt || 0) === baseStamp()) { if (mineChanged) queuePush(); return; }   // 서버는 그대로
+    // 다른 기기가 바꿨어요: 이 기기에서 바뀐 게 없으면 서버 것 그대로, 있으면 합치기
+    let next = mineChanged ? mergeSaves(syncBase, save, srv) : copyOf(srv);
+    if (state === 'race' || state === 'count') { next.car = save.car; next.paint = save.paint; }   // 달리는 중엔 차 그대로
+    setBase(srv); useSave(next);
+    if (mineChanged) queuePush();
+  } catch (_) {} finally { pulling = false; }
 }
 $('whoBtn').addEventListener('click', () => showPanel('accountPanel'));
 $('accLoginBtn').addEventListener('click', () => doLogin(false));
@@ -2082,7 +2141,7 @@ function onNet(m, mode) {
     const wasHost = amHost();
     Object.assign(net, { host: m.host, phase: m.phase, track: m.track, players: m.players, code: m.code || net.code });
     // 방장이 나가서 내가 방장이 되면, 컴퓨터 차를 내 기기가 맡아요
-    if (!wasHost && amHost() && (state === 'race' || state === 'end')) cars.forEach(c => { if (c.netAI) { c.netAI = false; c.v = c.net ? c.net.v : c.v; } });
+    if (!wasHost && amHost() && net.race) cars.forEach(c => { if (c.netAI) { c.netAI = false; c.v = c.net ? c.net.v : c.v; } });
     renderLobby(); renderResults();
     return;
   }
@@ -2155,7 +2214,7 @@ function renderLobby() {
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function startMultiRace(m) {
   net.race = { seed: m.seed, players: m.players };
-  net.results = []; net.host = m.host;
+  net.results = []; net.host = m.host; net.phase = 'race';   // 출발 신호 = 방이 경주 중 (방 소식이 오기 전이라도)
   $('endPanel').classList.add('hidden');
   startCountdown(m.track);
   renderResults();
@@ -2207,8 +2266,11 @@ function followNet(dt) {
     c.offset += (c.net.x - c.offset) * Math.min(1, dt * 12);
   });
 }
+// 내가 먼저 들어와 방(로비)으로 돌아갔지만 친구들은 아직 달리는 중인지
+// → 방장이면 컴퓨터 차를 계속 움직이고 위치를 보내야 친구들 화면에서 차가 멈추지 않아요
+function roomStillRacing() { return state === 'title' && net.on && !!net.race && net.phase === 'race'; }
 function netTick() {
-  if (!net.on || !(state === 'count' || state === 'race' || state === 'end')) return;
+  if (!net.on || !(state === 'count' || state === 'race' || state === 'end' || roomStillRacing())) return;
   const now = performance.now();
   if (now - net.lastSend < NET_SEND_MS) return;
   net.lastSend = now;
