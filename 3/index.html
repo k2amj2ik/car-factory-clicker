@@ -49,6 +49,24 @@
   .bigBtn.trialBtn { background: #7b2cbf; margin-top: 6px; }
   .trialInfo { margin: 6px 0 4px; font-size: clamp(13px, 2vw, 16px); font-weight: 700; color: #5a189a; }
   .trialInfo.off { color: #888; }
+  /* 일시정지 버튼: 소리 버튼 왼쪽 */
+  #pauseBtn { position: fixed; top: max(8px, env(safe-area-inset-top)); left: calc(50% - 76px); width: 44px; height: 38px; border: 0; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; line-height: 38px; padding: 0; z-index: 7; touch-action: manipulation; }
+  #pauseBtn.hidden { display: none; }
+  /* 수동 기어 ▲▼: 브레이크 왼쪽에 위아래로 */
+  .gearBtn { right: calc(max(2vw, env(safe-area-inset-right)) + min(9vw, 80px) + min(15vw, 130px) + 3vw); width: min(9vw, 70px); height: min(12.4vh, 51px); border: 3px solid rgba(255,255,255,.85); border-radius: 12px; background: rgba(30,40,80,.6); font-size: clamp(16px, 3vw, 24px); line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gearBtn small { font-size: clamp(9px, 1.4vw, 12px); font-weight: 800; }
+  .gearBtn.hidden { display: none; }
+  .gearBtn.on { background: rgba(255,209,102,.85); color: #222; }
+  .gearBtn.nudge { animation: nudge .5s infinite alternate; }
+  @keyframes nudge { from { background: rgba(30,40,80,.6); } to { background: rgba(255,82,82,.9); } }
+  #btnGearUp { bottom: calc(max(3vh, env(safe-area-inset-bottom)) + min(13.6vh, 57px)); }
+  #btnGearDown { bottom: max(3vh, env(safe-area-inset-bottom)); }
+  #gearMsg { position: fixed; left: 0; right: 0; top: 30%; text-align: center; color: #ffd166; font-size: clamp(28px, 6vw, 56px); font-weight: 900; text-shadow: 0 3px 8px rgba(0,0,0,.6); z-index: 6; pointer-events: none; opacity: 0; }
+  #gearMsg.show { animation: gearPop .7s ease-out; }
+  @keyframes gearPop { 0% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(1); } }
+  .gearPick { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 2px; font-weight: 800; }
+  .gearPick .bigBtn { margin: 0; padding: 6px 18px; background: #9e9e9e; }
+  .gearPick .bigBtn.sel { background: #2a9d8f; outline: 3px solid #ffd166; }
   #soundBtn { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 44px; height: 38px; border: 0; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; line-height: 38px; padding: 0; z-index: 7; touch-action: manipulation; }
   #driftMsg { position: fixed; left: 0; right: 0; top: 12%; text-align: center; color: #ffd166; font-size: clamp(28px, 6vw, 56px); font-weight: 900; font-style: italic; text-shadow: 0 3px 0 #b5179e, 0 5px 14px rgba(0,0,0,.5); z-index: 6; pointer-events: none; }
   .ctl.on { filter: brightness(1.35); transform: scale(.96); }
@@ -159,12 +177,29 @@
 <div id="bigMsg"></div>
 <div id="driftMsg" class="hidden">드리프트!</div>
 <button id="soundBtn" aria-label="소리 켜기·끄기">🔊</button>
+<button id="pauseBtn" class="hidden" aria-label="일시정지">⏸</button>
+<div id="gearMsg"></div>
 <div id="trialTag" class="hidden"></div>
 
 <div class="ctl arrow" id="btnLeft">◀</div>
 <div class="ctl arrow" id="btnRight">▶</div>
 <div class="ctl pedal" id="btnBrake"><span>브레이크</span></div>
 <div class="ctl pedal" id="btnGas"><span>액셀</span></div>
+<div class="ctl gearBtn hidden" id="btnGearUp">▲<small>기어</small></div>
+<div class="ctl gearBtn hidden" id="btnGearDown">▼<small>기어</small></div>
+
+<div class="panel hidden" id="pausePanel">
+  <div class="card">
+    <h1>⏸ 일시정지</h1>
+    <p id="pauseNote"></p>
+    <div class="gearPick"><span>⚙️ 기어</span><button class="bigBtn gearOpt" data-manual="0">자동</button><button class="bigBtn gearOpt" data-manual="1">수동</button></div>
+    <div class="navRow">
+      <button class="bigBtn" id="resumeBtn">▶ 계속하기</button>
+      <button class="bigBtn" id="restartBtn">🔄 다시 하기</button>
+      <button class="bigBtn gray" id="quitBtn">🚪 나가기</button>
+    </div>
+  </div>
+</div>
 
 <div class="panel" id="startPanel">
   <div class="card">
@@ -192,6 +227,8 @@
     <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span><span>⭐ 명성 <b class="fameTxt">0</b> / 10,000</span></div>
     <h2>내 자동차 (눌러서 골라 타기)</h2>
     <div id="myCarList" class="carGrid"></div>
+    <div class="gearPick"><span>⚙️ 기어</span><button class="bigBtn gearOpt" data-manual="0">자동</button><button class="bigBtn gearOpt" data-manual="1">수동</button></div>
+    <p class="hint gearInfo">수동: 달릴 때 페달 옆 ▲▼ 버튼(키보드 X 올리기 · Z 내리기)으로 기어를 바꿔요. 딱 맞게 바꾸면 자동보다 조금 더 빨라요!</p>
     <h2>업그레이드 (모든 차에 같이 적용)</h2>
     <div id="upgradeList"></div>
     <p class="hint" id="garageHint"></p>
@@ -373,6 +410,7 @@ const SAVE_DEFAULT = () => ({
   paints: ['original', 'red'], paint: 'original',     // 산 색칠, 지금 색 ('original' = 차 원래 색)
   cars: ['starter'], car: 'starter',                  // 산 자동차, 지금 타는 차
   sound: true,                                        // 소리 켜짐/꺼짐
+  manual: false,                                      // 기어: false 자동 / true 수동
   trialUsed: false,                                   // 모든 차 체험을 이미 했는지 (딱 1번)
   updatedAt: 0,                                       // 마지막으로 저장한 때 (기기·서버 중 새것 고르기)
 });
@@ -399,6 +437,7 @@ function applySave(s) {
     if (Array.isArray(s.cars)) save.cars = s.cars;
     if (typeof s.car === 'string') save.car = s.car;
     if (typeof s.sound === 'boolean') save.sound = s.sound;
+    if (typeof s.manual === 'boolean') save.manual = s.manual;
     if (s.trialUsed === true) save.trialUsed = true;
     if (typeof s.updatedAt === 'number') save.updatedAt = s.updatedAt;
     if (!save.paints.includes('original')) save.paints.unshift('original');
@@ -466,6 +505,12 @@ const TUNE_FAIL_PENALTY = 2;
 const effLevel = k => save.levels[k] - (save.tuneFail[k] ? TUNE_FAIL_PENALTY : 0);
 const myMax = () => MAX_SPEED * (myCar().top + effLevel('engine') * 4) / 120;   // 엔진: 1단계마다 +4km/h
 const myBoostMax = () => myMax() * 1.25;
+// 수동 기어에서 빨라지는 힘: 딱 맞는 기어면 ×1.1, 속도에 비해 기어가 너무 높으면 약해요 (자동은 늘 ×1)
+function gearPull(kmh) {
+  if (!save.manual) return 1;
+  const lo = GEAR_LO[mGear];
+  return kmh >= lo ? MANUAL_GOOD_ACCEL : Math.max(0.3, 0.3 + 0.7 * kmh / lo);
+}
 const tireGrip = () => myCar().grip * (1 - effLevel('tire') * 0.08);            // 타이어: 1단계마다 밀림 8% 줄어듦
 const myBoostTime = () => BOOST_TIME + myCar().boost * BOOST_EXTRA + effLevel('nitro') * NITRO_PER_LV;
 // 튜닝 게임 숫자 메모지: 단계(1~5)가 높을수록 초록 칸이 작고 선이 빨라요
@@ -809,7 +854,8 @@ let mapAspect = 1;
 // ================= 게임 상태 =================
 let position = 0, speed = 0, playerX = 0, traveled = 0;
 let cars = [];
-let state = 'title';   // title → count → race → end
+let state = 'title';
+let paused = false;   // 혼자 달리기 일시정지 (같이 달리기는 멈추지 않아요)   // title → count → race → end
 let countT = 0, raceT = 0, finishRank = 0;
 let bgOffset = 0;
 const keys = { left: false, right: false, gas: false, brake: false };
@@ -819,6 +865,7 @@ const findSeg = z => segments[Math.floor(z / SEG) % segments.length];
 const wrap = (v, max) => { while (v >= max) v -= max; while (v < 0) v += max; return v; };
 
 function resetRace() {
+  mGear = 1;
   position = 0; speed = 0; playerX = 0; traveled = 0; raceT = 0; finishRank = 0;
   drift.on = false; drift.tilt = 0; drift.charge = 0; drift.noDirT = 0; drift.brakeHeld = false; drift.brakeT = 9; boost.t = 0; smoke = [];
   if (net.on && net.race) { setupMultiGrid(); return; }   // 같이 달리기: 친구 자리 + 남은 자리에 컴퓨터 차
@@ -1182,7 +1229,7 @@ const NAVI_LOOK = 200;          // 신식 내비가 미리 살피는 거리(도�
 const SEG_M = TOP_KMH / 3.6 / 60;   // 도로 한 칸 = 몇 m
 function drawDash(d, style) {
   const kmh = Math.round(speed / MAX_SPEED * TOP_KMH);
-  const gear = gearOf(kmh), rpm = rpmOf(kmh, gear);
+  const gear = curGear(kmh), rpm = rpmOf(kmh, gear);
   const pad = 6;
   if (style === 'wheel') { drawWheelDash(d, kmh, gear, rpm); return; }
   // 내비가 없는 차는 계기판 상자가 조금 좁아요
@@ -1421,7 +1468,7 @@ function drawPhoneNavi(x, bottom, w) {
 }
 // 헤드업 디스플레이(HUD, 로켓호~S1): 앞 유리에 비치는 빛나는 글씨 — 속도·기어·커브 화살표
 function drawHeadUp(d) {
-  const kmh = Math.round(speed / MAX_SPEED * TOP_KMH), gear = gearOf(kmh), nc = nextCurve();
+  const kmh = Math.round(speed / MAX_SPEED * TOP_KMH), gear = curGear(kmh), nc = nextCurve();
   const u = Math.max(9, Math.min(Hh * 0.06, W * 0.04));   // 글씨 크기 기준
   const cx = W / 2, cy = d.dashY - Hh * (Hh < 500 ? 0.15 : 0.19);   // 휴대폰처럼 낮은 화면은 조금 아래로
   const col = '#5ff3ff';
@@ -1454,11 +1501,27 @@ function drawHeadUp(d) {
   ctx.fillText(curveLabel(nc), cx - u * 3.1, cy + u * 0.9);
   ctx.restore();
 }
+// ===== 수동 기어 (차고·일시정지 창에서 자동/수동 고르기) =====
+// 기어마다 낼 수 있는 속도: 1단 ~20 · 2단 ~45 · 3단 ~70 · 4단 ~95 · 5단 ~125 · 6단 ~150 · 7단 ~175km/h
+// 낮은 기어는 그 속도에서 더 안 올라가고(엔진이 끝까지 돎), 너무 높은 기어로 출발하면 느리게 빨라져요.
+// 딱 맞는 기어면 자동보다 조금 더 빨라요: 빨라지는 힘 ×1.1, 맨 위 기어에선 최고 속도 +3%
+const GEAR_LO = [0, 0, 20, 45, 70, 95, 125, 150], GEAR_HI = [0, 20, 45, 70, 95, 125, 150, 175];
+const MANUAL_GOOD_ACCEL = 1.1, MANUAL_TOP_BONUS = 1.03;
+let mGear = 1;
+const topGear = () => gearOf(myMax() / MAX_SPEED * TOP_KMH - 1);   // 이 차가 쓰는 맨 위 기어
+const curGear = kmh => save.manual ? mGear : gearOf(kmh);
+function shiftGear(d) {
+  if (!save.manual || state !== 'race' || paused) return;
+  const g = Math.max(1, Math.min(topGear(), mGear + d));
+  if (g === mGear) return;
+  mGear = g;
+  document.getElementById('gearMsg').textContent = `${g}단`;
+}
 function gearOf(kmh) { return kmh < 20 ? 1 : kmh < 45 ? 2 : kmh < 70 ? 3 : kmh < 95 ? 4 : kmh < 125 ? 5 : kmh < 150 ? 6 : 7; }   // 6·7단은 아주 빠른 차만
 function rpmOf(kmh, g) {
   const lo = [0, 0, 20, 45, 70, 95, 125, 150][g], hi = [0, 20, 45, 70, 95, 125, 150, 175][g];
   if (speed < 1) return 900;
-  return Math.min(8000, Math.round((1500 + (kmh - lo) / (hi - lo) * 5500) / 100) * 100);
+  return Math.max(900, Math.min(8000, Math.round((1500 + (kmh - lo) / (hi - lo) * 5500) / 100) * 100));
 }
 function drawMiniMap(x, y, w, h, lineColor = '#9be7a0') {
   // 비율 지키며 가운데 맞추기
@@ -1690,14 +1753,17 @@ function update(dt) {
     if (drift.on) playerX = Math.max(-DRIFT_EDGE, Math.min(DRIFT_EDGE, playerX));   // 드리프트 중엔 길 밖으로 안 나가요
     if (drift.on) speed += (gas ? DRIFT_DECEL_GAS : DRIFT_DECEL) * dt;   // 드리프트 중엔 천천히만 느려짐
     else if (boost.t > 0 && !brake) speed += ACCEL * 2 * dt;          // 부스터: 액셀 안 밟아도 쭉쭉
-    else if (gas) speed += myAccel() * dt; else if (brake) { speed += BRAKE * dt; boost.t = 0; } else speed += COAST * dt;
+    else if (gas) speed += myAccel() * gearPull(kmh) * dt; else if (brake) { speed += BRAKE * dt; boost.t = 0; } else speed += COAST * dt;
     // 풀밭에서는 느려지기만 해요 (지지는 않음)
     if ((playerX < -1 || playerX > 1) && speed > OFFROAD_LIMIT) speed += OFFROAD_DECEL * dt;
     playerX = Math.max(-2.5, Math.min(2.5, playerX));
     // 최고 속도: 평소 120, 부스터 중 150. 부스터가 끝나면 120까지 천천히 내려와요
-    const cap = boost.t > 0 ? myBoostMax() : myMax();   // 엔진 업그레이드만큼 더 빨라요
+    let cap = boost.t > 0 ? myBoostMax() : myMax();   // 엔진 업그레이드만큼 더 빨라요
+    if (save.manual) {   // 수동: 기어가 낼 수 있는 속도까지만 (맨 위 기어는 조금 더)
+      cap = mGear >= topGear() ? cap * MANUAL_TOP_BONUS : Math.min(cap, GEAR_HI[mGear] / TOP_KMH * MAX_SPEED);
+    }
     if (speed > cap) speed = Math.max(cap, speed - MAX_SPEED * 0.4 * dt);
-    speed = Math.max(0, Math.min(myBoostMax(), speed));
+    speed = Math.max(0, Math.min(myBoostMax() * MANUAL_TOP_BONUS, speed));
 
     position = wrap(position + dt * speed, trackLength);
     traveled += dt * speed;
@@ -1847,7 +1913,8 @@ const bigMsg = document.getElementById('bigMsg');
 function startCountdown(no) {
   if (typeof no !== 'number') no = trackNo;
   if (no !== trackNo || segments.length === 0) { buildTrack(no); buildMap(); }
-  panels.concat(['endPanel']).forEach(p => document.getElementById(p).classList.add('hidden'));
+  panels.concat(['endPanel', 'pausePanel']).forEach(p => document.getElementById(p).classList.add('hidden'));
+  paused = false;
   if (!net.on) net.race = null;
   if (trial.car && trial.used.includes(trial.car)) trial.car = null;   // 체험 차는 경주 1번만 → 다음은 내 차
   if (trial.car) trial.used.push(trial.car);
@@ -1913,7 +1980,7 @@ function showPanel(id) {
   panels.forEach(p => document.getElementById(p).classList.toggle('hidden', p !== id));
   ['garageHint', 'shopHint', 'dealerHint'].forEach(h => document.getElementById(h).textContent = '');
   refreshWallet();
-  if (id === 'garagePanel') renderGarage();
+  if (id === 'garagePanel') { renderGarage(); refreshGearPick(); }
   if (id === 'shopPanel') renderShop();
   if (id === 'dealerPanel') renderDealer();
   if (id === 'startPanel') { refreshTracks(); refreshWho(); }
@@ -2217,6 +2284,68 @@ window.addEventListener('keyup', e => { if (keyMap[e.key]) { keys[keyMap[e.key]]
   el.addEventListener('contextmenu', e => e.preventDefault());
 });
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+// 수동 기어 ▲▼ (누를 때마다 한 단)
+[['btnGearUp', 1], ['btnGearDown', -1]].forEach(([id, d]) => {
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('on'); shiftGear(d); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, () => el.classList.remove('on')));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+});
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.repeat) return;
+  if (e.code === 'KeyX') shiftGear(1);           // 한글 자판이어도 같은 자리 키
+  else if (e.code === 'KeyZ') shiftGear(-1);
+  else if (e.code === 'Escape' || e.code === 'KeyP') { if (paused || !document.getElementById('pausePanel').classList.contains('hidden')) resumeRace(); else openPause(); }
+});
+// 기어 글씨 깜빡 · 엔진이 끝까지 돌면 ▲ 버튼이 빨갛게 (기어 올릴 때)
+let lastGearShown = 1;
+function refreshDriveButtons() {
+  const racing = state === 'race' || state === 'count';
+  const man = save.manual && racing;
+  document.getElementById('btnGearUp').classList.toggle('hidden', !man);
+  document.getElementById('btnGearDown').classList.toggle('hidden', !man);
+  document.getElementById('pauseBtn').classList.toggle('hidden', !racing);
+  if (man) {
+    const kmh = speed / MAX_SPEED * TOP_KMH;
+    document.getElementById('btnGearUp').classList.toggle('nudge', state === 'race' && mGear < topGear() && kmh >= GEAR_HI[mGear] - 3);
+  }
+  if (mGear !== lastGearShown) {
+    lastGearShown = mGear;
+    const m = document.getElementById('gearMsg'); m.classList.remove('show'); void m.offsetWidth; if (save.manual && state === 'race') m.classList.add('show');
+  }
+}
+// 자동/수동 고르기 (차고 · 일시정지 창)
+function refreshGearPick() {
+  document.querySelectorAll('.gearOpt').forEach(b => b.classList.toggle('sel', (b.dataset.manual === '1') === !!save.manual));
+}
+document.querySelectorAll('.gearOpt').forEach(b => b.addEventListener('click', () => {
+  const m = b.dataset.manual === '1';
+  if (m && !save.manual) mGear = Math.max(1, Math.min(topGear(), gearOf(speed / MAX_SPEED * TOP_KMH)));   // 달리다 바꾸면 지금 속도에 맞는 기어부터
+  save.manual = m; saveGame(); refreshGearPick();
+}));
+refreshGearPick();
+// 일시정지: 혼자 달리기는 멈추고, 같이 달리기는 친구들이 달리고 있어서 멈추지 않아요
+function openPause() {
+  if (state !== 'race' && state !== 'count') return;
+  Object.keys(touch).forEach(k => touch[k] = false); Object.keys(keys).forEach(k => keys[k] = false);
+  document.querySelectorAll('.ctl.on').forEach(el => el.classList.remove('on'));
+  if (!net.on) paused = true;
+  document.getElementById('pauseNote').textContent = net.on ? '같이 달리기 중이라 멈추지 않아요. 차는 계속 달려요!' : '';
+  document.getElementById('restartBtn').classList.toggle('hidden', net.on);
+  refreshGearPick();
+  document.getElementById('pausePanel').classList.remove('hidden');
+}
+function resumeRace() { paused = false; document.getElementById('pausePanel').classList.add('hidden'); }
+document.getElementById('pauseBtn').addEventListener('click', openPause);
+document.getElementById('resumeBtn').addEventListener('click', resumeRace);
+document.getElementById('restartBtn').addEventListener('click', () => { if (!net.on) startCountdown(trackNo); });
+document.getElementById('quitBtn').addEventListener('click', () => {   // 나가기: 보상 없이 처음 화면으로
+  paused = false; document.getElementById('pausePanel').classList.add('hidden');
+  if (net.on) leaveRoom();
+  state = 'title'; speed = 0; bigMsg.textContent = '';
+  showPanel('startPanel');
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && !net.on && (state === 'race' || state === 'count')) openPause(); });   // 다른 앱으로 가면 저절로 일시정지
 
 // ================= 소리 (소리 파일 없이 브라우저가 직접 만들어요) =================
 // 엔진 부릉부릉: 엔진 회전수(rpm)에 맞춰 소리가 높아지고, 기어가 바뀌면 살짝 내려가요
@@ -2278,7 +2407,7 @@ function updateSound(dt) {
   const kmh = speed / MAX_SPEED * TOP_KMH;
   // 엔진 회전수: 달릴 땐 계기판과 같은 숫자, 출발 전엔 액셀로 부릉부릉 공회전
   let target = 900;
-  if (state === 'race' || state === 'end') target = rpmOf(kmh, gearOf(kmh));
+  if (state === 'race' || state === 'end') target = rpmOf(kmh, curGear(kmh));
   else if (state === 'count' && gas) target = 5200;
   if (boost.t > 0) target = Math.min(8500, target + 900);
   snd.rpm += (target - snd.rpm) * Math.min(1, dt * (target > snd.rpm ? 7 : 12));
@@ -2287,7 +2416,7 @@ function updateSound(dt) {
   snd.o2.frequency.setTargetAtTime(f / 2, t, 0.03);
   const pushing = gas || boost.t > 0;
   snd.filt.frequency.setTargetAtTime(350 + snd.rpm * (pushing ? 0.22 : 0.12), t, 0.05);
-  const playing = state === 'race' || state === 'count' || (state === 'end' && speed > 1);
+  const playing = !paused && (state === 'race' || state === 'count' || (state === 'end' && speed > 1));
   snd.eng.gain.setTargetAtTime(playing ? (pushing ? 0.32 : 0.18) : 0, t, 0.08);
   // 드리프트 끼익 (바퀴 소리가 살짝 떨려요)
   snd.drg.gain.setTargetAtTime(drift.on ? 0.22 : 0, t, drift.on ? 0.03 : 0.08);
@@ -2354,7 +2483,7 @@ function mergeSaves(base, mine, theirs) {
   out.unlocked = Math.max(theirs.unlocked || 1, mine.unlocked || 1);
   out.cars = [...new Set([...(theirs.cars || []), ...(mine.cars || [])])];
   out.paints = [...new Set([...(theirs.paints || []), ...(mine.paints || [])])];
-  out.car = mine.car; out.paint = mine.paint; out.sound = mine.sound;   // 지금 이 기기에서 고른 것
+  out.car = mine.car; out.paint = mine.paint; out.sound = mine.sound; out.manual = !!mine.manual;   // 지금 이 기기에서 고른 것
   out.trialUsed = !!(theirs.trialUsed || mine.trialUsed);
   out.updatedAt = Date.now();
   return out;
@@ -2700,8 +2829,10 @@ let lastT = performance.now();
 function frame(t) {
   let dt = (t - lastT) / 1000; lastT = t;
   if (dt > 0.05) dt = 0.05;   // 잠깐 멈췄다 돌아와도 순간이동하지 않게
+  if (paused) dt = 0;          // 일시정지: 그림만 그대로
   tickCountdown(dt);
   update(dt);
+  refreshDriveButtons();
   netTick();
   updateSound(dt);
   render();
