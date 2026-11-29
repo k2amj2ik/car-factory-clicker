@@ -310,7 +310,8 @@ const COAST = -MAX_SPEED / 5;
 const OFFROAD_DECEL = -MAX_SPEED / 2;
 const OFFROAD_LIMIT = MAX_SPEED / 4;  // 풀밭에서는 이 속도까지만
 const CENTRIFUGAL = 0.3;
-const LAPS = 3;
+const LAPS_DEFAULT = 3;   // 보통 3바퀴 (그림 트랙은 laps에 적힌 만큼)
+const lapsNow = () => TRACKS[trackNo].laps || LAPS_DEFAULT;
 const OPPONENTS = 9;
 const CAR_W = 0.32;           // 자동차 그림 크기 값 (실제 차 폭 = 0.64, 도로 반쪽 = 1)
 // 부딪힘(관통 방지) 숫자 메모지
@@ -404,7 +405,7 @@ const PAINTS = [
 // 경주 보상: 등수별(1~10등) 돈·명성 × 트랙 배수
 const MONEY_BY_RANK = [500, 400, 320, 260, 210, 170, 130, 100, 80, 50];
 const FAME_BY_RANK  = [100, 80, 60, 45, 35, 25, 18, 12, 8, 0];
-const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5];
+const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5, 1.6];   // 6 = 용수철 트랙(같이 달리기)
 // 딜러샵 자동차 10종 (이름은 임시 — 게임 주인이 다시 지어도 됨)
 // top = 최고 속도(km/h), grip = 커브에서 밀리는 정도(작을수록 덜 밀림), accel = 출발(빨리 빨라짐), boost = 부스터 추가 시간(초)
 // shape = 모양, stripe = 보닛 무늬
@@ -584,6 +585,56 @@ function layoutTrack5() {
   curve(L.MEDIUM, C.HARD);
   curve(L.MEDIUM, C.MEDIUM);
 }
+// 트랙 6: 용수철 트랙 (같이 달리기 전용 그림 트랙)
+// 종이에 그린 길을 사진 위에서 출발선부터 달리는 순서대로 점(가로, 세로)으로 옮긴 것.
+// 부드럽게 다듬고 → 같은 간격 조각으로 나누고 → 방향이 바뀐 만큼 커브로 바꿔요. 작은 지도는 그림 모양 그대로.
+const DRAWN6 = [265,175,330,180,420,200,520,215,600,222,680,232,728,246,748,268,742,295,720,318,714,345,735,362,765,375,772,395,752,412,734,430,742,447,767,447,790,426,800,390,806,330,814,292,835,279,900,277,1000,286,1100,298,1200,305,1300,303,1387,305,1450,317,1503,330,1530,342,1548,367,1553,397,1545,425,1523,443,1493,450,1467,453,1440,460,1410,478,1400,502,1413,525,1433,532,1457,520,1468,490,1468,462,1458,442,1437,423,1407,398,1370,375,1352,350,1362,320,1390,295,1440,272,1475,265,1490,277,1500,302,1502,330,1470,358,1410,393,1380,410,1180,510,1140,532,1112,535,1090,580,1072,640,1062,682,1130,678,1230,668,1310,655,1320,625,1295,570,1260,530,1205,535,1150,540,1190,565,1245,600,1295,630,1315,652,1255,665,1180,669,1090,671,1020,671,980,645,965,625,905,645,845,668,800,685,803,698,783,733,773,745,763,748,753,752,745,758,737,763,731,770,726,777,722,785,720,792,719,800,720,808,722,816,726,823,731,830,737,836,744,841,753,846,761,850,771,853,781,854,790,855,800,855,809,854,818,852,826,849,833,845,839,841,843,836,847,830,849,825,849,819,848,813,846,807,842,802,837,797,831,792,824,788,816,785,807,783,798,782,788,781,779,782,769,783,760,786,751,789,742,793,735,798,728,804,723,810,719,817,716,824,714,832,714,839,715,846,718,853,721,860,726,866,732,872,739,877,746,881,755,884,763,886,772,888,780,888,789,888,797,887,804,884,811,881,817,878,822,874,825,869,828,864,829,859,829,853,828,848,825,843,822,838,817,834,811,830,804,826,797,824,789,822,781,821,772,821,763,822,755,824,747,827,739,830,732,834,726,839,720,845,716,851,712,857,710,864,709,871,709,877,711,884,713,891,717,897,722,902,727,907,733,911,740,915,747,918,754,920,762,921,769,921,777,921,783,919,790,917,795,914,800,911,804,907,807,902,809,898,809,893,809,888,807,883,805,879,801,875,797,871,791,868,785,865,779,863,771,862,764,861,757,861,749,863,742,865,735,867,728,871,722,875,717,880,712,885,709,891,706,897,705,903,704,909,705,916,706,922,709,927,712,933,716,938,721,942,727,946,732,949,739,952,745,953,751,954,758,954,764,953,769,952,775,950,779,947,783,944,786,940,788,936,789,932,789,928,789,923,787,919,698,977,692,995,660,1028,605,1050,535,1042,482,1020,430,960,370,880,300,780,230,680,170,580,130,480,110,380,100,285,105,215,125,192,170,184,220,179];
+const DRAWN_SEGS = 1500, DRAWN_K = 300, DRAWN_MAXC = 6;   // 조각 수 · 굽은 각도→커브 배율 · 가장 센 커브(트랙 2·5의 급커브와 같음)
+let drawnMap = null;
+function drawnTrack(flat, N) {
+  let pts = [];
+  for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
+  for (let k = 0; k < 3; k++) {   // 모서리 깎아 부드럽게
+    const q = [];
+    pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length];
+      q.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]); });
+    pts = q;
+  }
+  let i0 = 0, best = Infinity;   // 출발선에서 가장 가까운 점부터
+  pts.forEach((p, i) => { const d = (p[0] - flat[0]) ** 2 + (p[1] - flat[1]) ** 2; if (d < best) { best = d; i0 = i; } });
+  pts = pts.slice(i0).concat(pts.slice(0, i0));
+  const L = [0];
+  pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; L.push(L[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); });
+  const total = L[L.length - 1], R = [];
+  for (let k = 0, j = 0; k < N; k++) {
+    const d = total * k / N;
+    while (L[j + 1] < d) j++;
+    const a = pts[j], b = pts[(j + 1) % pts.length], t = (d - L[j]) / ((L[j + 1] - L[j]) || 1);
+    R.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  }
+  const head = R.map((p, i) => { const q = R[(i + 1) % N]; return Math.atan2(q[1] - p[1], q[0] - p[0]); });
+  const turn = head.map((h, i) => { let d = h - head[(i - 1 + N) % N]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; });
+  const W6 = 6, curves = [];
+  for (let i = 0; i < N; i++) {
+    let sum = 0; for (let o = -W6; o <= W6; o++) sum += turn[(i + o + N) % N];
+    curves.push(Math.max(-DRAWN_MAXC, Math.min(DRAWN_MAXC, DRAWN_K * sum / (2 * W6 + 1))));
+  }
+  const xs = R.map(p => p[0]), ys = R.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  return { curves, map: R.map(p => ({ x: (p[0] - minX) / (maxX - minX), y: (p[1] - minY) / (maxY - minY) })), aspect: (maxX - minX) / (maxY - minY) };
+}
+function layoutTrack6() {
+  const d = drawnMap || (drawnMap = drawnTrack(DRAWN6, DRAWN_SEGS));
+  const n = d.curves.length, y = new Array(n).fill(0);
+  // 언덕: 커브가 약한 긴 직선(60조각 이상)마다 오르막 → 내리막
+  for (let i = 0; i < n;) {
+    if (Math.abs(d.curves[i]) >= 1) { i++; continue; }
+    let j = i; while (j < n && Math.abs(d.curves[j]) < 1) j++;
+    if (j - i >= 60) for (let k = i; k < j; k++) y[k] = H.MEDIUM * SEG * (1 - Math.cos(2 * Math.PI * (k - i) / (j - i))) / 2;
+    i = j;
+  }
+  for (let k = 0; k < n; k++) addSegment(d.curves[k], y[(k + 1) % n]);
+}
 // 트랙 정보: 이름·그림·색·상대 차 빠르기(최고 속도의 몇 %)·미끄러움·보이는 거리
 const TRACKS = [
   { name: '초원 트랙', icon: '🌿', layout: layoutTrack1, sky: ['#5aa9e6', '#bfe3ff'], hills: ['#7fb77e', '#5e9e5d'],
@@ -596,6 +647,10 @@ const TRACKS = [
     grass: ['#f4f8fb', '#e2ecf3'], road: ['#5f6a72', '#58636b'], rumble: '#1e88e5', props: ['pine', 'snowbush'], opp: [0.84, 0.10], slip: 1.2, view: DRAW },
   { name: '한밤중 트랙', icon: '🌙', layout: layoutTrack5, sky: ['#070b1f', '#2b2f5e'], hills: ['#1c2340', '#141a33'],
     grass: ['#1d4a2a', '#183f24'], road: ['#3c3c44', '#36363e'], rumble: '#f1c40f', props: ['tree', 'lamp'], opp: [0.93, 0.06], slip: 1.35, view: 70, night: true },
+  // 같이 달리기 전용: 그림 트랙 · 2바퀴 · 도시 · 상대 차도 커브에서 느려져요
+  { name: '용수철 트랙', icon: '🏙️', layout: layoutTrack6, drawn: true, multiOnly: true, laps: 2, curveSlow: true, city: true,
+    sky: ['#7fb3e0', '#e3eef8'], hills: ['#9aa5b8', '#76819a'],
+    grass: ['#a7a7ad', '#9c9ca3'], road: ['#55555c', '#4f4f56'], rumble: '#ff7043', props: ['building', 'lamp'], opp: [0.82, 0.12], slip: 1, view: DRAW },
 ];
 let trackNo = 0;
 const FOG_COLOR = '#0b0f24';   // 밤 어둠 색
@@ -605,9 +660,10 @@ function buildTrack(no) {
   PAL = makePalette(TRACKS[no]);
   segments = [];
   TRACKS[no].layout();
-  // 출발선 높이로 되돌아오기
-  addRoad(L.SHORT, L.SHORT, L.SHORT, 0, -lastY() / SEG);
-  straight(L.SHORT);
+  if (!TRACKS[no].drawn) {   // 출발선 높이로 되돌아오기 (그림 트랙은 이미 맞춰져 있어요)
+    addRoad(L.SHORT, L.SHORT, L.SHORT, 0, -lastY() / SEG);
+    straight(L.SHORT);
+  }
 
   // 출발·결승선 (흰색)
   const startIdx = Math.floor(PLAYER_Z / SEG) + 2;
@@ -618,6 +674,11 @@ function buildTrack(no) {
   const [big, small] = TRACKS[no].props;
   for (let n = 10; n < segments.length; n += 4) {
     const side = (n / 4) % 2 ? 1 : -1;
+    if (big === 'building') {   // 도시: 길가에 건물, 사이사이 가로등
+      if (n % 12 === 10) segments[n].sprites.push({ kind: 'lamp', offset: side * 1.3 });
+      segments[n].sprites.push({ kind: 'building' + (n % 5), offset: side * (2.0 + Math.random() * 1.6) });
+      continue;
+    }
     if (big === 'lamp') {
       if (n % 12 === 10) segments[n].sprites.push({ kind: 'lamp', offset: side * 1.35 });
       else segments[n].sprites.push({ kind: 'tree', offset: side * (1.6 + Math.random() * 2) });
@@ -632,6 +693,7 @@ function buildTrack(no) {
 // 작은 지도(네비게이션)용 트랙 모양
 let mapPts = [];
 function buildMap() {
+  if (TRACKS[trackNo].drawn && drawnMap) { mapPts = drawnMap.map; mapAspect = drawnMap.aspect; return; }
   let sum = 0;
   segments.forEach(s => sum += s.curve);
   const k = (2 * Math.PI) / sum;  // 한 바퀴를 돌면 딱 원래 방향
@@ -746,6 +808,21 @@ function drawBackground(h) {
     }
     ctx.lineTo(W, h); ctx.closePath(); ctx.fill();
   };
+  if (th.city) {   // 도시: 언덕 대신 멀리 보이는 건물들
+    const rnd = i => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
+    const skyline = (base, bw, tall, speedK, color, lit) => {
+      const s = bgOffset * speedK * W * 3, i0 = Math.floor(s / bw);
+      for (let i = i0 - 1; (i - i0) * bw < W + bw; i++) {
+        const x = i * bw - s, hh = h * (0.05 + tall * rnd(i * 3 + speedK));
+        ctx.fillStyle = color; ctx.fillRect(x, base - hh, bw * 0.92, h - base + hh);
+        if (lit) { ctx.fillStyle = 'rgba(255,240,190,0.55)';
+          for (let wy = base - hh + 6; wy < base - 6; wy += 10) for (let wx = x + 5; wx < x + bw * 0.92 - 6; wx += 9) if (rnd(i * 31 + wx - x + wy * 7) > 0.45) ctx.fillRect(wx, wy, 4, 5); }
+      }
+    };
+    skyline(h * 0.49, Math.max(26, W * 0.035), 0.16, 0.5, th.hills[0], false);
+    skyline(h * 0.51, Math.max(40, W * 0.06), 0.10, 1, th.hills[1], true);
+    return;
+  }
   hill(h * 0.47, h * 0.07, 7, 0.5, th.hills[0]);
   hill(h * 0.50, h * 0.05, 11, 1, th.hills[1]);
 }
@@ -809,7 +886,19 @@ function drawLamp(x, y, w) {
   ctx.fillStyle = '#fff3b0';
   ctx.beginPath(); ctx.arc(x, y - w * 1.6, w * 0.12, 0, Math.PI * 2); ctx.fill();
 }
+const BUILDING_COLORS = ['#e07a5f', '#3d5a80', '#81b29a', '#f2cc8f', '#9c89b8'];
+function drawBuilding(x, y, w, k) {
+  const bw = w * 1.1, bh = w * (1.8 + (k % 3) * 0.5);
+  ctx.fillStyle = BUILDING_COLORS[k]; ctx.fillRect(x - bw / 2, y - bh, bw, bh);
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x - bw / 2, y - bh, bw, w * 0.08);   // 지붕 테두리
+  if (w < 14) return;
+  ctx.fillStyle = '#dff3ff';   // 창문
+  const cols = 3, rows = Math.floor(bh / (w * 0.32)) - 1, cw = bw / (cols * 2 + 1), rh = w * 0.16;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+    ctx.fillRect(x - bw / 2 + cw * (1 + c * 2), y - bh + w * 0.2 + r * w * 0.32, cw, rh);
+}
 function drawProp(kind, x, y, w) {
+  if (kind.startsWith('building')) { drawBuilding(x, y, w, +kind.slice(8)); return; }
   if (kind === 'tree') drawTree(x, y, w);
   else if (kind === 'bush') drawBush(x, y, w * 0.8);
   else if (kind === 'cactus') drawCactus(x, y, w * 0.8);
@@ -1212,7 +1301,9 @@ function updateCars(dt) {
   cars.forEach(car => {
     if (car.remote || car.netAI) return;
     car.prevOffset = car.offset;
-    car.v = Math.min(car.speed, car.v + ACCEL * 0.9 * dt);   // 상대 차도 천천히 빨라져요
+    let top = car.speed;
+    if (TRACKS[trackNo].curveSlow) top *= Math.min(1, 1.2 - 0.09 * Math.abs(findSeg(car.z).curve));   // 용수철 트랙: 급커브에선 상대도 느려져요
+    car.v = car.v > top ? Math.max(top, car.v - MAX_SPEED * 0.6 * dt) : Math.min(top, car.v + ACCEL * 0.9 * dt);   // 상대 차도 천천히 빨라져요
     const list = others(car);
     const block = aheadIn(car, car.home, list);
     if (block && block.gap < SEG * 6 && block.v < car.v) {
@@ -1325,7 +1416,7 @@ function update(dt) {
     updateCars(dt);
     // 부딪히면 밀어내기 (관통 방지) — 밀린 차가 또 다른 차와 겹칠 수 있어 몇 번 반복
     for (let k = 0; k < 3; k++) { resolvePlayerHits(prevX); separateCars(); }
-    if (traveled >= LAPS * trackLength) finishRace();
+    if (traveled >= lapsNow() * trackLength) finishRace();
   } else {
     if (state === 'end') { speed = Math.max(0, speed + BRAKE * 0.5 * dt); position = wrap(position + dt * speed, trackLength); traveled += dt * speed; }
     if (state === 'end') updateCars(dt);   // 출발 전(카운트다운)에는 모두 멈춰 있기
@@ -1397,12 +1488,12 @@ function currentRank() {
 }
 let lastHud = '';
 function updateHud() {
-  const lap = Math.min(LAPS, Math.floor(traveled / trackLength) + 1);
+  const lap = Math.min(lapsNow(), Math.floor(traveled / trackLength) + 1);
   const rank = state === 'end' ? finishRank : currentRank();
   const txt = lap + '/' + rank;
   if (txt === lastHud) return;
   lastHud = txt;
-  document.getElementById('hudLap').textContent = `바퀴 ${lap}/${LAPS}`;
+  document.getElementById('hudLap').textContent = `바퀴 ${lap}/${lapsNow()}`;
   document.getElementById('hudRank').textContent = `순위 ${rank}/${cars.length + 1}`;
 }
 
@@ -1418,7 +1509,7 @@ function finishRace() {
   document.getElementById('endTime').textContent = `${TRACKS[trackNo].name} · 걸린 시간 ${m}분 ${s}초`;
   // 1등 3번 → 다음 트랙 열기
   let unlockMsg = '';
-  if (finishRank === 1) {
+  if (finishRank === 1 && trackNo < TRACK_COUNT) {
     save.wins[trackNo]++;
     const n = trackNo + 1, next = n + 1, w = save.wins[trackNo];
     const isNewest = save.unlocked === n && n < TRACK_COUNT;   // 지금 열린 마지막 트랙에서만 다음 트랙이 열림
@@ -1673,6 +1764,7 @@ document.querySelectorAll('.backBtn').forEach(b => b.addEventListener('click', (
 // 트랙 버튼 5개 만들기
 const trackList = document.getElementById('trackList');
 TRACKS.forEach((t, i) => {
+  if (t.multiOnly) return;   // 그림 트랙은 같이 달리기에서만
   const btn = document.createElement('button');
   btn.className = 'bigBtn trackBtn';
   btn.dataset.track = i;
@@ -2036,7 +2128,7 @@ function renderLobby() {
   tl.innerHTML = '';
   if (host) {
     TRACKS.forEach((t, i) => {
-      if (i + 1 > save.unlocked) return;
+      if (!t.multiOnly && i + 1 > save.unlocked) return;
       const b = document.createElement('button');
       b.className = 'bigBtn trackBtn' + (i === net.track ? ' pick' : '');
       b.innerHTML = `${t.icon} 트랙 ${i + 1}<small>${t.name}</small>`;
