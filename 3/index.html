@@ -35,6 +35,12 @@
   #btnGas { right: max(2vw, env(safe-area-inset-right)); width: min(9vw, 80px); height: min(26vh, 108px); }
   #btnBrake { right: calc(max(2vw, env(safe-area-inset-right)) + min(9vw, 80px) + 1.5vw); width: min(15vw, 130px); height: min(20vh, 82px); }
   /* 드리프트 글씨 */
+  #trialTag { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 44px); left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 12px; background: rgba(123,44,191,.9); color: #fff; font-weight: 800; font-size: clamp(13px, 2vw, 17px); white-space: nowrap; z-index: 7; pointer-events: none; }
+  #trialTag.hidden { display: none; }
+  .bigBtn.trialStart { background: #7b2cbf; margin-top: 8px; }
+  .bigBtn.trialBtn { background: #7b2cbf; margin-top: 6px; }
+  .trialInfo { margin: 6px 0 4px; font-size: clamp(13px, 2vw, 16px); font-weight: 700; color: #5a189a; }
+  .trialInfo.off { color: #888; }
   #soundBtn { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 44px; height: 38px; border: 0; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; line-height: 38px; padding: 0; z-index: 7; touch-action: manipulation; }
   #driftMsg { position: fixed; left: 0; right: 0; top: 12%; text-align: center; color: #ffd166; font-size: clamp(28px, 6vw, 56px); font-weight: 900; font-style: italic; text-shadow: 0 3px 0 #b5179e, 0 5px 14px rgba(0,0,0,.5); z-index: 6; pointer-events: none; }
   .ctl.on { filter: brightness(1.35); transform: scale(.96); }
@@ -144,6 +150,7 @@
 <div id="bigMsg"></div>
 <div id="driftMsg" class="hidden">드리프트!</div>
 <button id="soundBtn" aria-label="소리 켜기·끄기">🔊</button>
+<div id="trialTag" class="hidden"></div>
 
 <div class="ctl arrow" id="btnLeft">◀</div>
 <div class="ctl arrow" id="btnRight">▶</div>
@@ -215,6 +222,7 @@
   <div class="card wide">
     <h1>🚗 딜러샵</h1>
     <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span></div>
+    <div id="trialBox"></div>
     <div id="dealerList" class="carGrid"></div>
     <p class="hint" id="dealerHint"></p>
     <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button>
@@ -354,6 +362,7 @@ const SAVE_DEFAULT = () => ({
   paints: ['original', 'red'], paint: 'original',     // 산 색칠, 지금 색 ('original' = 차 원래 색)
   cars: ['starter'], car: 'starter',                  // 산 자동차, 지금 타는 차
   sound: true,                                        // 소리 켜짐/꺼짐
+  trialUsed: false,                                   // 모든 차 체험을 이미 했는지 (딱 1번)
   updatedAt: 0,                                       // 마지막으로 저장한 때 (기기·서버 중 새것 고르기)
 });
 let save = SAVE_DEFAULT();
@@ -378,6 +387,7 @@ function applySave(s) {
     if (Array.isArray(s.cars)) save.cars = s.cars;
     if (typeof s.car === 'string') save.car = s.car;
     if (typeof s.sound === 'boolean') save.sound = s.sound;
+    if (s.trialUsed === true) save.trialUsed = true;
     if (typeof s.updatedAt === 'number') save.updatedAt = s.updatedAt;
     if (!save.paints.includes('original')) save.paints.unshift('original');
   }
@@ -426,11 +436,18 @@ const CARS = [
   { key: 's4',      name: 'S4',          color: '#1e63d6', stripeColor: '#ffffff', shape: 'formula', stripe: 'single', top: 158, grip: 0.75, accel: 1.35, boost: 0.8, dash: 'wheel', price: 25000 },
   { key: 's1',      name: 'S1',          color: '#d90429', stripeColor: '#ffffff', shape: 'formula', stripe: 'single', top: 170, grip: 0.7,  accel: 1.45, boost: 1.0, dash: 'wheel', price: 40000 },
 ];
-const myCar = () => CARS.find(c => c.key === save.car) || CARS[0];
+// ===== 모든 차 체험 (딜러샵 · 딱 1번 · 3분 동안 안 산 차도 경주 1번씩 · 체험 경주는 돈·명성 없음) =====
+const TRIAL_SEC = 180;
+const trial = { end: 0, car: null, used: [] };   // end = 끝나는 시각, car = 지금 체험하는 차, used = 이미 타 본 차
+const trialOn = () => trial.end > 0;
+let raceTrial = false;   // 이번 경주가 체험 중에 시작했는지
+const curCarKey = () => trial.car || save.car;
+const hasCar = k => save.cars.includes(k) || trial.car === k;
+const myCar = () => CARS.find(c => c.key === curCarKey()) || CARS[0];
 const carName = key => (CARS.find(c => c.key === key) || {}).name || key;
 const myPaint = () => PAINTS.find(p => p.key === save.paint) || PAINTS[0];
 // 보닛 색: 색칠했으면 그 색, 아니면 차 원래 색
-const myLook = () => { const c = myCar(), p = myPaint(); return p.color ? { color: p.color, stripe: p.stripe } : { color: c.color, stripe: c.stripeColor }; };
+const myLook = () => { const c = myCar(), p = trial.car ? {} : myPaint(); return p.color ? { color: p.color, stripe: p.stripe } : { color: c.color, stripe: c.stripeColor }; };
 // 업그레이드 효과 (모든 차에 같이 적용) + 차마다 다른 성능
 // 튜닝 실패면 업그레이드 전보다 한 단계 더 나쁨 (예: 3단계 실패 → 1단계 성능)
 const TUNE_FAIL_PENALTY = 2;
@@ -1677,7 +1694,7 @@ function finishRace() {
   document.getElementById('endTime').textContent = `${TRACKS[trackNo].name} · 걸린 시간 ${m}분 ${s}초`;
   // 1등 3번 → 다음 트랙 열기
   let unlockMsg = '';
-  if (finishRank === 1 && trackNo < TRACK_COUNT) {
+  if (finishRank === 1 && trackNo < TRACK_COUNT && !raceTrial) {
     save.wins[trackNo]++;
     const n = trackNo + 1, next = n + 1, w = save.wins[trackNo];
     const isNewest = save.unlocked === n && n < TRACK_COUNT;   // 지금 열린 마지막 트랙에서만 다음 트랙이 열림
@@ -1688,10 +1705,14 @@ function finishRace() {
   }
   document.getElementById('endUnlock').textContent = unlockMsg;
   // 경주 보상: 등수·트랙에 따라 돈과 명성
-  const gotMoney = Math.round(MONEY_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
-  const gotFame = Math.round(FAME_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
-  save.money += gotMoney; save.fame += gotFame; saveGame();
-  document.getElementById('endReward').textContent = `💰 +${won(gotMoney)}원 · ⭐ 명성 +${won(gotFame)} (명성 ${won(save.fame)} / ${won(FAME_GOAL)})`;
+  if (raceTrial) {
+    document.getElementById('endReward').textContent = `🎁 ${myCar().name} 체험 경주라 돈·명성은 없어요`;
+  } else {
+    const gotMoney = Math.round(MONEY_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
+    const gotFame = Math.round(FAME_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
+    save.money += gotMoney; save.fame += gotFame; saveGame();
+    document.getElementById('endReward').textContent = `💰 +${won(gotMoney)}원 · ⭐ 명성 +${won(gotFame)} (명성 ${won(save.fame)} / ${won(FAME_GOAL)})`;
+  }
   setTimeout(() => document.getElementById('endPanel').classList.remove('hidden'), 1200);
 }
 
@@ -1702,6 +1723,9 @@ function startCountdown(no) {
   if (no !== trackNo || segments.length === 0) { buildTrack(no); buildMap(); }
   panels.concat(['endPanel']).forEach(p => document.getElementById(p).classList.add('hidden'));
   if (!net.on) net.race = null;
+  if (trial.car && trial.used.includes(trial.car)) trial.car = null;   // 체험 차는 경주 1번만 → 다음은 내 차
+  if (trial.car) trial.used.push(trial.car);
+  raceTrial = trialOn();
   resetRace();
   refreshEndButtons();
   state = 'count'; countT = 3;
@@ -1776,12 +1800,12 @@ function renderGarage() {
   const list = document.getElementById('myCarList');
   list.innerHTML = '';
   CARS.filter(c => save.cars.includes(c.key)).forEach(c => {
-    const now = c.key === save.car;
+    const now = c.key === save.car && !trial.car;
     const d = document.createElement('div');
     d.className = 'carCard' + (now ? ' now' : '');
     d.innerHTML = `${carSVG(c, now ? myLook() : null)}<b>${c.name}</b><div class="stat">${carStats(c)}</div>` +
       `<button class="bigBtn ${now ? 'off' : ''}">${now ? '✅ 타는 중' : '이 차 타기'}</button>`;
-    d.querySelector('button').addEventListener('click', () => { if (now) return; save.car = c.key; saveGame(); renderGarage(); });
+    d.querySelector('button').addEventListener('click', () => { if (now && !trial.car) return; save.car = c.key; trial.car = null; saveGame(); renderGarage(); });
     list.appendChild(d);
   });
   // 업그레이드
@@ -1929,6 +1953,7 @@ function renderShop() {
 }
 
 function renderDealer() {
+  renderTrialBox();
   const list = document.getElementById('dealerList');
   list.innerHTML = '';
   CARS.forEach(c => {
@@ -1937,11 +1962,24 @@ function renderDealer() {
     d.className = 'carCard' + (owned ? ' now' : '');
     d.innerHTML = `${carSVG(c)}<b>${c.name}</b><div class="stat">${carStats(c)}</div>` +
       `<button class="bigBtn ${owned || save.money < c.price ? 'off' : ''}">${owned ? '✅ 가진 차' : won(c.price) + '원 사기'}</button>`;
+    if (trialOn() && !owned) {   // 체험 중: 안 산 차마다 「체험 타기」
+      const used = trial.used.includes(c.key), ready = trial.car === c.key;
+      const tb = document.createElement('button');
+      tb.className = 'bigBtn trialBtn' + (used ? ' off' : '');
+      tb.textContent = used ? '체험 끝' : (ready ? '🎁 체험 준비됨' : '🎁 체험 타기');
+      tb.addEventListener('click', () => {
+        if (used) { document.getElementById('dealerHint').textContent = `${c.name} 체험은 이미 했어요. 다른 차를 골라 봐요!`; return; }
+        trial.car = c.key;
+        showPanel('startPanel');
+        document.getElementById('lockHint').textContent = `🎁 ${c.name} 체험! 트랙을 골라 한 번 달려 봐요.`;
+      });
+      d.appendChild(tb);
+    }
     d.querySelector('button').addEventListener('click', () => {
       const hint = document.getElementById('dealerHint');
       if (owned) { hint.textContent = '이미 가진 차예요. 차고에서 골라 탈 수 있어요!'; return; }
       if (save.money < c.price) { hint.textContent = `돈이 ${won(c.price - save.money)}원 모자라요. 경주에서 더 벌어 와요!`; return; }
-      save.money -= c.price; save.cars.push(c.key); save.car = c.key; saveGame();
+      save.money -= c.price; save.cars.push(c.key); save.car = c.key; trial.car = null; saveGame();
       const own = TRACKS.find(t => t.needCar === c.key);
       hint.textContent = `🎉 ${eulReul(c.name)} 샀어요! 바로 타고 달릴 수 있어요.` + (own ? ` 🛣️ ${c.name} 전용 「${own.name}」도 열렸어요!` : '');
       renderDealer(); refreshWallet();
@@ -1949,6 +1987,38 @@ function renderDealer() {
     list.appendChild(d);
   });
 }
+const mmss = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+const trialLeft = () => Math.max(0, Math.ceil((trial.end - Date.now()) / 1000));
+let trialAsk = false;   // 시작 버튼 한 번 더 누르기 (실수로 누르지 않게)
+function renderTrialBox() {
+  const box = document.getElementById('trialBox');
+  if (trialOn()) { box.innerHTML = `<p class="trialInfo">🎁 모든 차 체험 중 · <b class="trialLeft">${mmss(trialLeft())}</b> 남음<br>안 산 차의 「🎁 체험 타기」를 누르면 그 차로 경주 1번!</p>`; return; }
+  if (save.trialUsed) { box.innerHTML = `<p class="trialInfo off">🎁 모든 차 체험은 이미 했어요</p>`; return; }
+  box.innerHTML = `<button class="bigBtn trialStart">${trialAsk ? '정말 시작할까요? 한 번 더 누르면 3분 시작!' : '🎁 모든 차 체험 (3분 · 딱 1번)'}</button>` +
+    `<p class="trialInfo">3분 동안 안 산 차도 경주 1번씩 타 볼 수 있어요 (체험 경주는 돈·명성 없음)</p>`;
+  box.querySelector('button').addEventListener('click', () => {
+    if (!trialAsk) { trialAsk = true; renderTrialBox(); return; }
+    trialAsk = false; trial.end = Date.now() + TRIAL_SEC * 1000; trial.used = []; trial.car = null;
+    save.trialUsed = true; saveGame();
+    renderDealer();
+  });
+}
+function endTrial() {
+  trial.end = 0; trial.car = null;
+  const tag = document.getElementById('trialTag'); tag.textContent = '🎁 체험 시간이 끝났어요! 다시 내 차로 달려요'; tag.classList.remove('hidden');
+  setTimeout(() => { if (!trialOn()) tag.classList.add('hidden'); }, 4000);
+  if (!document.getElementById('dealerPanel').classList.contains('hidden')) renderDealer();
+  if (!document.getElementById('garagePanel').classList.contains('hidden')) renderGarage();
+  refreshTracks();
+}
+setInterval(() => {   // 남은 시간 보여 주기 · 3분이 지나면 (달리는 중이면 결승 뒤에) 끝
+  if (!trialOn()) return;
+  const left = trialLeft(), tag = document.getElementById('trialTag');
+  if (left <= 0 && state !== 'race' && state !== 'count') { endTrial(); return; }
+  tag.classList.remove('hidden');
+  tag.textContent = left > 0 ? `🎁 체험 ${mmss(left)}${trial.car ? ' · ' + myCar().name : ''}` : '🎁 체험 시간 끝! 이번 경주까지만';
+  document.querySelectorAll('.trialLeft').forEach(b => b.textContent = mmss(left));
+}, 250);
 document.getElementById('garageBtn').addEventListener('click', () => showPanel('garagePanel'));
 document.getElementById('shopBtn').addEventListener('click', () => showPanel('shopPanel'));
 document.getElementById('dealerBtn').addEventListener('click', () => showPanel('dealerPanel'));
@@ -1970,8 +2040,8 @@ TRACKS.forEach((t, i) => {
   btn.addEventListener('click', () => {
     if (t.needCar) {   // 그 차를 사야 열리고, 그 차로만 달려요
       const nm = carName(t.needCar), hint = document.getElementById('lockHint');
-      if (!save.cars.includes(t.needCar)) { hint.textContent = `딜러샵에서 ${eulReul(nm)} 사면 열려요!`; return; }
-      if (save.car !== t.needCar) { hint.textContent = `${nm} 전용 트랙이에요! 차고에서 ${euroRo(nm)} 바꿔 타요.`; return; }
+      if (!hasCar(t.needCar)) { hint.textContent = `딜러샵에서 ${eulReul(nm)} 사면 열려요!`; return; }
+      if (curCarKey() !== t.needCar) { hint.textContent = `${nm} 전용 트랙이에요! 차고에서 ${euroRo(nm)} 바꿔 타요.`; return; }
       startCountdown(i);
       return;
     }
@@ -1991,9 +2061,9 @@ function refreshTracks() {
   trackList.querySelectorAll('.trackBtn').forEach(btn => {
     const i = +btn.dataset.track, t = TRACKS[i];
     if (t.needCar) {
-      const nm = carName(t.needCar), have = save.cars.includes(t.needCar);
-      btn.classList.toggle('locked', !have || save.car !== t.needCar);
-      btn.querySelector('small').textContent = !have ? `🔒 ${eulReul(nm)} 사면 열려요` : (save.car === t.needCar ? t.name : `🔄 ${euroRo(nm)} 바꿔 타요`);
+      const nm = carName(t.needCar), have = hasCar(t.needCar), riding = curCarKey() === t.needCar;
+      btn.classList.toggle('locked', !have || !riding);
+      btn.querySelector('small').textContent = !have ? `🔒 ${eulReul(nm)} 사면 열려요` : (riding ? t.name : `🔄 ${euroRo(nm)} 바꿔 타요`);
       return;
     }
     const open = i + 1 <= save.unlocked;
@@ -2171,6 +2241,7 @@ function mergeSaves(base, mine, theirs) {
   out.cars = [...new Set([...(theirs.cars || []), ...(mine.cars || [])])];
   out.paints = [...new Set([...(theirs.paints || []), ...(mine.paints || [])])];
   out.car = mine.car; out.paint = mine.paint; out.sound = mine.sound;   // 지금 이 기기에서 고른 것
+  out.trialUsed = !!(theirs.trialUsed || mine.trialUsed);
   out.updatedAt = Date.now();
   return out;
 }
