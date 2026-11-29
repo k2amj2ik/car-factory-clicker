@@ -360,8 +360,8 @@ const BOOST_MAX = MAX_SPEED * 1.25;   // 부스터 중 최고 속도 (150km/h)
 const boost = { t: 0 };
 // 트랙 열기 숫자 메모지
 const WINS_TO_UNLOCK = 3;             // 한 트랙에서 1등을 이만큼 하면 다음 트랙이 열림
-// 차례로 열리는 트랙: 1→2→3→4→5→7→8 (트랙 6 용수철은 처음부터 열림). 앞 트랙에서 1등 3번이면 다음 트랙
-const CHAIN = [0, 1, 2, 3, 4, 6, 7];
+// 차례로 열리는 트랙: 1→2→3→4→5→6→7→8. 앞 트랙에서 1등 3번이면 다음 트랙 (트랙 6 용수철도 트랙 5를 3번 이겨야 열려요)
+const CHAIN = [0, 1, 2, 3, 4, 5, 6, 7];
 const WIN_SLOTS = 8;   // 트랙마다 1등 횟수 칸 (트랙 번호 - 1 자리)
 const SAVE_KEY = 'shukssaeng-racing-v1';
 const SAVE_DEFAULT = () => ({
@@ -388,7 +388,7 @@ function applySave(s) {
     if (Array.isArray(s.wins)) save.wins = s.wins.concat(Array(WIN_SLOTS).fill(0)).slice(0, WIN_SLOTS);
     else if (typeof s.wins1 === 'number') save.wins[0] = s.wins1;      // 예전 저장(트랙 2개 시절) 이어받기
     if (typeof s.unlocked === 'number') save.unlocked = Math.min(CHAIN.length, Math.max(1, s.unlocked));
-    if (save.unlocked === 5 && save.wins[4] >= 3) save.unlocked = 6;   // 트랙 5에서 이미 1등 3번 했으면 트랙 7도 열어 줘요
+    if (save.unlocked === 5 && save.wins[4] >= 3) save.unlocked = 6;   // 트랙 5에서 이미 1등 3번 했으면 다음 트랙(6)을 열어 줘요
     if (typeof s.money === 'number') save.money = s.money;
     if (typeof s.fame === 'number') save.fame = s.fame;
     if (s.parts) Object.assign(save.parts, s.parts);
@@ -731,11 +731,11 @@ const TRACKS = [
     grass: ['#f4f8fb', '#e2ecf3'], road: ['#5f6a72', '#58636b'], rumble: '#1e88e5', props: ['pine', 'snowbush'], opp: [0.84, 0.10], slip: 1.2, view: DRAW },
   { name: '한밤중 트랙', icon: '🌙', layout: layoutTrack5, sky: ['#070b1f', '#2b2f5e'], hills: ['#1c2340', '#141a33'],
     grass: ['#1d4a2a', '#183f24'], road: ['#3c3c44', '#36363e'], rumble: '#f1c40f', props: ['tree', 'lamp'], opp: [0.93, 0.06], slip: 1.35, view: 70, night: true },
-  // 그림 트랙(혼자·같이 달리기 둘 다, 처음부터 열림) · 2바퀴 · 도시 · 상대 차도 커브에서 느려져요
-  { name: '용수철 트랙', icon: '🏙️', layout: layoutTrack6, drawn: true, alwaysOpen: true, laps: 2, curveSlow: true, city: true,
+  // 그림 트랙(혼자·같이 달리기 둘 다, 트랙 5에서 1등 3번이면 열림) · 2바퀴 · 도시 · 상대 차도 커브에서 느려져요
+  { name: '용수철 트랙', icon: '🏙️', layout: layoutTrack6, drawn: true, laps: 2, curveSlow: true, city: true,
     sky: ['#7fb3e0', '#e3eef8'], hills: ['#9aa5b8', '#76819a'],
     grass: ['#a7a7ad', '#9c9ca3'], road: ['#55555c', '#4f4f56'], rumble: '#ff7043', props: ['building', 'lamp'], opp: [0.74, 0.12], slip: 1, view: DRAW },
-  // 트랙 7·8: 트랙 5 다음 차례로 열려요 · 아무 차나 달릴 수 있지만 S4·S1이 잘 맞아요(tip) · 상대 차가 아주 빨라요
+  // 트랙 7·8: 트랙 6 다음 차례로 열려요 · 아무 차나 달릴 수 있지만 S4·S1이 잘 맞아요(tip) · 상대 차가 아주 빨라요
   { name: '밤 도시 경주장', icon: '🌃', layout: layoutTrack7, tip: 'S4가 더 좋아요', curveSlow: true, city: true, night: true,
     sky: ['#050816', '#1f2a5a'], hills: ['#151b38', '#0e1330'],
     grass: ['#2b2b33', '#26262d'], road: ['#3a3a42', '#34343c'], rumble: '#1e63d6', props: ['building', 'lamp'], opp: [1.2, 0.08], slip: 1.1, view: 90 },
@@ -2155,7 +2155,7 @@ document.querySelectorAll('.backBtn').forEach(b => b.addEventListener('click', (
 
 // 트랙 버튼 5개 만들기
 const trackList = document.getElementById('trackList');
-const isOpen = i => TRACKS[i].alwaysOpen || (CHAIN.indexOf(i) >= 0 && CHAIN.indexOf(i) < save.unlocked);
+const isOpen = i => CHAIN.indexOf(i) >= 0 && CHAIN.indexOf(i) < save.unlocked;
 const lockText = i => {   // 잠긴 트랙 설명: 바로 앞 트랙에서 1등 몇 번 했는지
   const c = CHAIN.indexOf(i), prev = CHAIN[c - 1], w = save.wins[prev] || 0;
   return c === save.unlocked ? `🔒 트랙 ${prev + 1} 1등 ${Math.min(w, WINS_TO_UNLOCK)}/${WINS_TO_UNLOCK}` : '🔒 잠김';
