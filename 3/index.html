@@ -2049,6 +2049,12 @@ function startSound() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // 아이패드 무음 모드에서도 들리게
+  try {   // 휴대폰·아이패드 '지금 재생 중' 칸에 주소 대신 이 이름이 보이게
+    if ('mediaSession' in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: '자동차 레이싱 효과음', artist: '슉쌩 레이싱',
+        artwork: [{ src: new URL('icon-180.png', location.href).href, sizes: '180x180', type: 'image/png' }] });
+    }
+  } catch (_) {}
   const ctx = new AC(); snd.ctx = ctx;
   const master = ctx.createGain(); master.gain.value = save.sound ? SOUND_VOL : 0; master.connect(ctx.destination); snd.master = master;
   // 엔진: 톱니 소리 + 한 단계 낮은 네모 소리 → 먹먹하게 거르기
