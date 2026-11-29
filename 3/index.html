@@ -1633,6 +1633,7 @@ function renderGarage() {
 const tuneCv = document.getElementById('tuneCv'), tctx = tuneCv.getContext('2d');
 const tune = { on: false, part: null, retune: false, level: 1, angle: 0, zoneStart: 0, zone: 70, speed: 200, stopped: false, last: 0 };
 function startTune(p, retune) {
+  tuneJustStopped = false;
   const level = retune ? save.levels[p.key] : save.levels[p.key] + 1;   // 이번에 튜닝하는 단계
   Object.assign(tune, { on: true, part: p, retune, level, angle: Math.random() * 360, zone: TUNE_ZONE_DEG(level),
     speed: TUNE_SPEED_DEG(level), stopped: false, last: performance.now() });
@@ -1670,10 +1671,15 @@ function tuneFrame(t) {
   drawTune();
   requestAnimationFrame(tuneFrame);
 }
-function stopTune() {
+function stopTune(e) {
   if (!tune.on) return;
   if (tune.stopped) { closeTune(); return; }   // 결과 본 뒤 한 번 더 누르면 닫기
   tune.stopped = true;
+  // 손가락이 닿은 그 순간의 자리로 되돌려요 (화면이 그 사이 조금 더 돌았어도)
+  if (e && e.timeStamp) {
+    const late = Math.max(0, Math.min(0.12, (performance.now() - e.timeStamp) / 1000));
+    tune.angle = ((tune.angle - tune.speed * late) % 360 + 360) % 360;
+  }
   const p = tune.part, ok = inZone(tune.angle);
   // 재료 쓰고 장착 (성공이든 실패든 장착돼요)
   save.parts[p.key] -= tune.retune ? RETUNE_COST : tune.level;
@@ -1688,9 +1694,13 @@ function stopTune() {
   renderGarage(); refreshWallet();
 }
 function closeTune() { tune.on = false; document.getElementById('tunePanel').classList.add('hidden'); }
-document.getElementById('tuneStop').addEventListener('click', stopTune);
-tuneCv.addEventListener('pointerdown', e => { e.preventDefault(); stopTune(); });
-window.addEventListener('keydown', e => { if (tune.on && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); stopTune(); } });
+// 「멈춰!」는 손가락이 닿는 순간(pointerdown) 멈춰요. 「확인」(닫기)은 손을 뗄 때(click) — 닫힌 뒤 아래 버튼이 눌리지 않게
+const tuneStopBtn = document.getElementById('tuneStop');
+let tuneJustStopped = false;
+tuneStopBtn.addEventListener('pointerdown', e => { if (tune.on && !tune.stopped) { stopTune(e); tuneJustStopped = true; } });
+tuneStopBtn.addEventListener('click', () => { if (tuneJustStopped) { tuneJustStopped = false; return; } if (tune.stopped) closeTune(); });
+tuneCv.addEventListener('pointerdown', e => { e.preventDefault(); if (tune.on && !tune.stopped) stopTune(e); });
+window.addEventListener('keydown', e => { if (tune.on && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) stopTune(e); } });
 
 function renderShop() {
   const parts = document.getElementById('partList');
