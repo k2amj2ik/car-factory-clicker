@@ -63,7 +63,7 @@
   .bigBtn.gray { background: #6c757d; }
   #trackList { margin-top: 6px; }
   .trackBtn { margin: 6px 4px 0; width: 160px; padding: 9px 6px; font-size: clamp(16px, 2.6vw, 21px); vertical-align: top; }
-  .trackBtn small { display: block; font-size: clamp(11px, 1.6vw, 13px); font-weight: 700; opacity: .92; margin-top: 2px; }
+  .trackBtn small { display: block; font-size: clamp(11px, 1.6vw, 13px); font-weight: 700; opacity: .92; margin-top: 2px; white-space: pre-line; }
   .trackBtn.carTrack { background: #1d3557; }
   .trackBtn.locked { background: #9e9e9e; }
   .hint { color: #c0392b !important; font-weight: 800; min-height: 1.2em; }
@@ -360,10 +360,12 @@ const BOOST_MAX = MAX_SPEED * 1.25;   // 부스터 중 최고 속도 (150km/h)
 const boost = { t: 0 };
 // 트랙 열기 숫자 메모지
 const WINS_TO_UNLOCK = 3;             // 한 트랙에서 1등을 이만큼 하면 다음 트랙이 열림
-const TRACK_COUNT = 5;
+// 차례로 열리는 트랙: 1→2→3→4→5→7→8 (트랙 6 용수철은 처음부터 열림). 앞 트랙에서 1등 3번이면 다음 트랙
+const CHAIN = [0, 1, 2, 3, 4, 6, 7];
+const WIN_SLOTS = 8;   // 트랙마다 1등 횟수 칸 (트랙 번호 - 1 자리)
 const SAVE_KEY = 'shukssaeng-racing-v1';
 const SAVE_DEFAULT = () => ({
-  wins: [0, 0, 0, 0, 0], unlocked: 1,
+  wins: [0, 0, 0, 0, 0, 0, 0, 0], unlocked: 1,   // unlocked = CHAIN에서 몇 개가 열렸는지
   money: 0, fame: 0,                                  // 돈·명성
   parts: { engine: 0, tire: 0, nitro: 0 },            // 가진 재료 개수
   levels: { engine: 0, tire: 0, nitro: 0 },           // 업그레이드 단계 (0~5)
@@ -383,9 +385,10 @@ const saveKey = () => account ? SAVE_KEY + ':' + account.nick.toLowerCase() : SA
 function applySave(s) {
   save = SAVE_DEFAULT();
   if (s) {
-    if (Array.isArray(s.wins)) save.wins = s.wins.concat([0, 0, 0, 0, 0]).slice(0, TRACK_COUNT);
+    if (Array.isArray(s.wins)) save.wins = s.wins.concat(Array(WIN_SLOTS).fill(0)).slice(0, WIN_SLOTS);
     else if (typeof s.wins1 === 'number') save.wins[0] = s.wins1;      // 예전 저장(트랙 2개 시절) 이어받기
-    if (typeof s.unlocked === 'number') save.unlocked = Math.min(TRACK_COUNT, Math.max(1, s.unlocked));
+    if (typeof s.unlocked === 'number') save.unlocked = Math.min(CHAIN.length, Math.max(1, s.unlocked));
+    if (save.unlocked === 5 && save.wins[4] >= 3) save.unlocked = 6;   // 트랙 5에서 이미 1등 3번 했으면 트랙 7도 열어 줘요
     if (typeof s.money === 'number') save.money = s.money;
     if (typeof s.fame === 'number') save.fame = s.fame;
     if (s.parts) Object.assign(save.parts, s.parts);
@@ -475,7 +478,7 @@ function saveGame() {
   try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (_) {}
   if (account) queuePush();   // 별명 계정이면 서버에도 올려요
 }
-const iGa = n => [2, 4, 5].includes(n) ? '가' : '이';   // 트랙 2가 / 트랙 3이
+const iGa = n => [2, 4, 5].includes(n) ? '가' : '이';   // 트랙 번호 끝소리: 2·4·5는 '가', 나머지(7·8 포함)는 '이'   // 트랙 2가 / 트랙 3이
 
 // 트랙마다 바뀌는 도로·풀밭 색 (buildTrack에서 정함)
 let PAL = null;
@@ -732,11 +735,11 @@ const TRACKS = [
   { name: '용수철 트랙', icon: '🏙️', layout: layoutTrack6, drawn: true, alwaysOpen: true, laps: 2, curveSlow: true, city: true,
     sky: ['#7fb3e0', '#e3eef8'], hills: ['#9aa5b8', '#76819a'],
     grass: ['#a7a7ad', '#9c9ca3'], road: ['#55555c', '#4f4f56'], rumble: '#ff7043', props: ['building', 'lamp'], opp: [0.74, 0.12], slip: 1, view: DRAW },
-  // 자동차 전용 트랙: 그 차를 사면 열리고, 그 차로만 달려요 · 상대 차도 아주 빨라요
-  { name: '밤 도시 경주장', icon: '🌃', layout: layoutTrack7, needCar: 's4', curveSlow: true, city: true, night: true,
+  // 트랙 7·8: 트랙 5 다음 차례로 열려요 · 아무 차나 달릴 수 있지만 S4·S1이 잘 맞아요(tip) · 상대 차가 아주 빨라요
+  { name: '밤 도시 경주장', icon: '🌃', layout: layoutTrack7, tip: 'S4가 더 좋아요', curveSlow: true, city: true, night: true,
     sky: ['#050816', '#1f2a5a'], hills: ['#151b38', '#0e1330'],
     grass: ['#2b2b33', '#26262d'], road: ['#3a3a42', '#34343c'], rumble: '#1e63d6', props: ['building', 'lamp'], opp: [1.2, 0.08], slip: 1.1, view: 90 },
-  { name: '진짜 경주장', icon: '🏁', layout: layoutTrack8, needCar: 's1', curveSlow: true,
+  { name: '진짜 경주장', icon: '🏁', layout: layoutTrack8, tip: 'S1이 딱 좋아요', curveSlow: true,
     sky: ['#3b8fd9', '#cfe8ff'], hills: ['#6fae6a', '#4f9150'],
     grass: ['#4fae4f', '#45a245'], road: ['#55555c', '#4f4f56'], rumble: '#e10600', props: ['stand', 'tires'], opp: [1.28, 0.08], slip: 1.1, view: DRAW },
 ];
@@ -1816,13 +1819,14 @@ function finishRace() {
   document.getElementById('endTime').textContent = `${TRACKS[trackNo].name} · 걸린 시간 ${m}분 ${s}초`;
   // 1등 3번 → 다음 트랙 열기
   let unlockMsg = '';
-  if (finishRank === 1 && trackNo < TRACK_COUNT && !raceTrial) {
+  const cpos = CHAIN.indexOf(trackNo);
+  if (finishRank === 1 && cpos >= 0 && !raceTrial) {
     save.wins[trackNo]++;
-    const n = trackNo + 1, next = n + 1, w = save.wins[trackNo];
-    const isNewest = save.unlocked === n && n < TRACK_COUNT;   // 지금 열린 마지막 트랙에서만 다음 트랙이 열림
-    if (isNewest && w >= WINS_TO_UNLOCK) { save.unlocked = next; unlockMsg = `🎉 트랙 ${next} 「${TRACKS[next - 1].name}」이 열렸어요!`; }
+    const n = trackNo + 1, w = save.wins[trackNo], hasNext = cpos + 1 < CHAIN.length, next = hasNext ? CHAIN[cpos + 1] + 1 : 0;
+    const isNewest = save.unlocked === cpos + 1 && hasNext;   // 지금 열린 마지막 트랙에서만 다음 트랙이 열림
+    if (isNewest && w >= WINS_TO_UNLOCK) { save.unlocked = cpos + 2; unlockMsg = `🎉 트랙 ${next} 「${TRACKS[next - 1].name}」이 열렸어요!`; }
     else if (isNewest) unlockMsg = `트랙 ${n} 1등 ${w}/${WINS_TO_UNLOCK}번 — ${WINS_TO_UNLOCK - w}번만 더 하면 트랙 ${next}${iGa(next)} 열려요!`;
-    else if (n === TRACK_COUNT) unlockMsg = `🏆 마지막 트랙 1등! (한밤중 1등 ${w}번)`;
+    else if (!hasNext) unlockMsg = `🏆 마지막 트랙 1등! (${TRACKS[trackNo].name} 1등 ${w}번)`;
     saveGame();
   }
   document.getElementById('endUnlock').textContent = unlockMsg;
@@ -2102,8 +2106,8 @@ function renderDealer() {
       if (owned) { hint.textContent = '이미 가진 차예요. 차고에서 골라 탈 수 있어요!'; return; }
       if (save.money < c.price) { hint.textContent = `돈이 ${won(c.price - save.money)}원 모자라요. 경주에서 더 벌어 와요!`; return; }
       save.money -= c.price; save.cars.push(c.key); save.car = c.key; trial.car = null; saveGame();
-      const own = TRACKS.find(t => t.needCar === c.key);
-      hint.textContent = `🎉 ${eulReul(c.name)} 샀어요! 바로 타고 달릴 수 있어요.` + (own ? ` 🛣️ ${c.name} 전용 「${own.name}」도 열렸어요!` : '');
+      const fit = TRACKS.findIndex(t => t.tip && t.tip.startsWith(c.name));
+      hint.textContent = `🎉 ${eulReul(c.name)} 샀어요! 바로 타고 달릴 수 있어요.` + (fit >= 0 ? ` 🛣️ 트랙 ${fit + 1} 「${TRACKS[fit].name}」에 딱 맞는 차예요!` : '');
       renderDealer(); refreshWallet();
     });
     list.appendChild(d);
@@ -2151,27 +2155,23 @@ document.querySelectorAll('.backBtn').forEach(b => b.addEventListener('click', (
 
 // 트랙 버튼 5개 만들기
 const trackList = document.getElementById('trackList');
+const isOpen = i => TRACKS[i].alwaysOpen || (CHAIN.indexOf(i) >= 0 && CHAIN.indexOf(i) < save.unlocked);
+const lockText = i => {   // 잠긴 트랙 설명: 바로 앞 트랙에서 1등 몇 번 했는지
+  const c = CHAIN.indexOf(i), prev = CHAIN[c - 1], w = save.wins[prev] || 0;
+  return c === save.unlocked ? `🔒 트랙 ${prev + 1} 1등 ${Math.min(w, WINS_TO_UNLOCK)}/${WINS_TO_UNLOCK}` : '🔒 잠김';
+};
 TRACKS.forEach((t, i) => {
   const btn = document.createElement('button');
   btn.className = 'bigBtn trackBtn';
   btn.dataset.track = i;
   if (i === 0) btn.id = 'startBtn';
-  btn.innerHTML = t.needCar ? `${t.icon} ${carName(t.needCar)} 전용<small></small>` : `${t.icon} 트랙 ${i + 1}<small></small>`;
-  if (t.needCar) btn.classList.add('carTrack');
+  btn.innerHTML = `${t.icon} 트랙 ${i + 1}<small></small>`;
   btn.addEventListener('click', () => {
-    if (t.needCar) {   // 그 차를 사야 열리고, 그 차로만 달려요
-      const nm = carName(t.needCar), hint = document.getElementById('lockHint');
-      if (!hasCar(t.needCar)) { hint.textContent = `딜러샵에서 ${eulReul(nm)} 사면 열려요!`; return; }
-      if (curCarKey() !== t.needCar) { hint.textContent = `${nm} 전용 트랙이에요! 차고에서 ${euroRo(nm)} 바꿔 타요.`; return; }
-      startCountdown(i);
-      return;
-    }
-    if (!t.alwaysOpen && i + 1 > save.unlocked) {   // 그림 트랙(용수철)은 처음부터 열려 있어요
-      const prev = i;   // 바로 앞 트랙 번호
-      const w = save.wins[prev - 1] || 0;
-      document.getElementById('lockHint').textContent = (i + 1 === save.unlocked + 1)
-        ? `트랙 ${prev}에서 1등을 ${WINS_TO_UNLOCK}번 하면 열려요! (지금 ${Math.min(w, WINS_TO_UNLOCK)}번)`
-        : `트랙 ${save.unlocked + 1}부터 차례로 열어야 해요!`;
+    if (!isOpen(i)) {   // 그림 트랙(용수철)은 처음부터 열려 있어요
+      const c = CHAIN.indexOf(i), prev = CHAIN[c - 1], w = save.wins[prev] || 0;
+      document.getElementById('lockHint').textContent = c === save.unlocked
+        ? `트랙 ${prev + 1}에서 1등을 ${WINS_TO_UNLOCK}번 하면 열려요! (지금 ${Math.min(w, WINS_TO_UNLOCK)}번)`
+        : `트랙 ${CHAIN[save.unlocked] + 1}부터 차례로 열어야 해요!`;
       return;
     }
     startCountdown(i);
@@ -2180,19 +2180,12 @@ TRACKS.forEach((t, i) => {
 });
 function refreshTracks() {
   trackList.querySelectorAll('.trackBtn').forEach(btn => {
-    const i = +btn.dataset.track, t = TRACKS[i];
-    if (t.needCar) {
-      const nm = carName(t.needCar), have = hasCar(t.needCar), riding = curCarKey() === t.needCar;
-      btn.classList.toggle('locked', !have || !riding);
-      btn.querySelector('small').textContent = !have ? `🔒 ${eulReul(nm)} 사면 열려요` : (riding ? t.name : `🔄 ${euroRo(nm)} 바꿔 타요`);
-      return;
-    }
-    const open = t.alwaysOpen || i + 1 <= save.unlocked;
+    const i = +btn.dataset.track, t = TRACKS[i], open = isOpen(i);
     btn.classList.toggle('locked', !open);
-    const w = save.wins[i - 1] || 0;
-    btn.querySelector('small').textContent = open
-      ? TRACKS[i].name + (save.wins[i] ? ` · 1등 ${save.wins[i]}번` : '')
-      : (i === save.unlocked ? `🔒 트랙 ${i} 1등 ${Math.min(w, WINS_TO_UNLOCK)}/${WINS_TO_UNLOCK}` : '🔒 잠김');
+    btn.querySelector('small').textContent = !open ? lockText(i)
+      : t.tip ? `${t.name}
+🚗 ${t.tip}`
+      : t.name + (save.wins[i] ? ` · 1등 ${save.wins[i]}번` : '');
   });
   document.getElementById('lockHint').textContent = '';
 }
@@ -2357,7 +2350,7 @@ function mergeSaves(base, mine, theirs) {
     out.tuneFail[k] = !!(ml >= tl ? (mine.tuneFail || {})[k] : (theirs.tuneFail || {})[k]);
   });
   const tw = theirs.wins || [], mw = mine.wins || [], bw = (base && base.wins) || [];
-  out.wins = [0, 1, 2, 3, 4].map(i => num(tw[i], mw[i], base && bw[i]));
+  out.wins = [...Array(WIN_SLOTS).keys()].map(i => num(tw[i], mw[i], base && bw[i]));
   out.unlocked = Math.max(theirs.unlocked || 1, mine.unlocked || 1);
   out.cars = [...new Set([...(theirs.cars || []), ...(mine.cars || [])])];
   out.paints = [...new Set([...(theirs.paints || []), ...(mine.paints || [])])];
@@ -2589,7 +2582,7 @@ function renderLobby() {
   tl.innerHTML = '';
   if (host) {
     TRACKS.forEach((t, i) => {
-      if (t.needCar || (!t.alwaysOpen && i + 1 > save.unlocked)) return;   // 자동차 전용 트랙은 혼자 달리기에서만
+      if (!isOpen(i)) return;   // 열린 트랙만
       const b = document.createElement('button');
       b.className = 'bigBtn trackBtn' + (i === net.track ? ' pick' : '');
       b.innerHTML = `${t.icon} 트랙 ${i + 1}<small>${t.name}</small>`;
