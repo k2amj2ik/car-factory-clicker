@@ -436,8 +436,8 @@ const CARS = [
   { key: 's4',      name: 'S4',          color: '#1e63d6', stripeColor: '#ffffff', shape: 'formula', stripe: 'single', top: 158, grip: 0.75, accel: 1.35, boost: 0.8, dash: 'wheel', price: 25000 },
   { key: 's1',      name: 'S1',          color: '#d90429', stripeColor: '#ffffff', shape: 'formula', stripe: 'single', top: 170, grip: 0.7,  accel: 1.45, boost: 1.0, dash: 'wheel', price: 40000 },
 ];
-// ===== 모든 차 체험 (딜러샵 · 딱 1번 · 3분 동안 안 산 차도 경주 1번씩 · 체험 경주는 돈·명성 없음) =====
-const TRIAL_SEC = 180;
+// ===== 모든 차 체험 (딜러샵 · 딱 1번 · 15분 동안 안 산 차도 경주 1번씩 · 체험 경주는 돈·명성 없음) =====
+const TRIAL_SEC = 900;   // 15분 (안 산 차 11대를 3바퀴씩 다 타 볼 수 있게)
 const trial = { end: 0, car: null, used: [] };   // end = 끝나는 시각, car = 지금 체험하는 차, used = 이미 타 본 차
 const trialOn = () => trial.end > 0;
 let raceTrial = false;   // 이번 경주가 체험 중에 시작했는지
@@ -1994,8 +1994,8 @@ function renderTrialBox() {
   const box = document.getElementById('trialBox');
   if (trialOn()) { box.innerHTML = `<p class="trialInfo">🎁 모든 차 체험 중 · <b class="trialLeft">${mmss(trialLeft())}</b> 남음<br>안 산 차의 「🎁 체험 타기」를 누르면 그 차로 경주 1번!</p>`; return; }
   if (save.trialUsed) { box.innerHTML = `<p class="trialInfo off">🎁 모든 차 체험은 이미 했어요</p>`; return; }
-  box.innerHTML = `<button class="bigBtn trialStart">${trialAsk ? '정말 시작할까요? 한 번 더 누르면 3분 시작!' : '🎁 모든 차 체험 (3분 · 딱 1번)'}</button>` +
-    `<p class="trialInfo">3분 동안 안 산 차도 경주 1번씩 타 볼 수 있어요 (체험 경주는 돈·명성 없음)</p>`;
+  box.innerHTML = `<button class="bigBtn trialStart">${trialAsk ? '정말 시작할까요? 한 번 더 누르면 15분 시작!' : '🎁 모든 차 체험 (15분 · 딱 1번)'}</button>` +
+    `<p class="trialInfo">15분 동안 안 산 차도 경주 1번씩 타 볼 수 있어요 (체험 경주는 돈·명성 없음)</p>`;
   box.querySelector('button').addEventListener('click', () => {
     if (!trialAsk) { trialAsk = true; renderTrialBox(); return; }
     trialAsk = false; trial.end = Date.now() + TRIAL_SEC * 1000; trial.used = []; trial.car = null;
@@ -2011,7 +2011,7 @@ function endTrial() {
   if (!document.getElementById('garagePanel').classList.contains('hidden')) renderGarage();
   refreshTracks();
 }
-setInterval(() => {   // 남은 시간 보여 주기 · 3분이 지나면 (달리는 중이면 결승 뒤에) 끝
+setInterval(() => {   // 남은 시간 보여 주기 · 체험 시간이 지나면 (달리는 중이면 결승 뒤에) 끝
   if (!trialOn()) return;
   const left = trialLeft(), tag = document.getElementById('trialTag');
   if (left <= 0 && state !== 'race' && state !== 'count') { endTrial(); return; }
