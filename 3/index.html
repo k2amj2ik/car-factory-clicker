@@ -64,6 +64,15 @@
   #gearMsg { position: fixed; left: 0; right: 0; top: 30%; text-align: center; color: #ffd166; font-size: clamp(28px, 6vw, 56px); font-weight: 900; text-shadow: 0 3px 8px rgba(0,0,0,.6); z-index: 6; pointer-events: none; opacity: 0; }
   #gearMsg.show { animation: gearPop .7s ease-out; }
   @keyframes gearPop { 0% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(1); } }
+  .manual { text-align: left; }
+  .manual h1 { text-align: center; }
+  .manual h2 { text-align: left; margin: 12px 0 2px; font-size: clamp(15px, 2.4vw, 19px); color: #d62828; }
+  .manual p { text-align: left; margin: 2px 0; font-size: clamp(13px, 2vw, 16px); line-height: 1.55; color: #333; }
+  #resetBox p { margin: 4px 0; font-size: clamp(13px, 2vw, 16px); font-weight: 700; color: #333; }
+  #resetBox .bigBtn { margin: 6px 4px 0; }
+  #resetBox .danger { background: #c1121f; }
+  #settingsPanel .gearPick span { min-width: 4.2em; text-align: right; }
+  #manualBtn { background: #1d3557; }
   .gearPick { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 2px; font-weight: 800; }
   .gearPick .bigBtn { margin: 0; padding: 6px 18px; background: #9e9e9e; }
   .gearPick .bigBtn.sel { background: #2a9d8f; outline: 3px solid #ffd166; }
@@ -215,12 +224,51 @@
     <button class="bigBtn menuBtn2" id="shopBtn">🛒 상점</button>
     <button class="bigBtn menuBtn2" id="dealerBtn">🚗 딜러샵</button>
     <button class="bigBtn menuBtn2" id="multiBtn">👥 같이 달리기</button>
+    <button class="bigBtn menuBtn2" id="settingsBtn">⚙️ 설정</button>
     <div id="trackList"></div>
     <p id="lockHint" class="hint"></p>
   </div>
 </div>
 
 <!-- 차고: 재료로 업그레이드 -->
+<div class="panel hidden" id="settingsPanel">
+  <div class="card wide">
+    <h1>⚙️ 설정</h1>
+    <div class="gearPick"><span>🔊 소리</span><button class="bigBtn sndOpt" data-on="1">켜기</button><button class="bigBtn sndOpt" data-on="0">끄기</button></div>
+    <div class="gearPick"><span>⚙️ 기어</span><button class="bigBtn gearOpt" data-manual="0">자동</button><button class="bigBtn gearOpt" data-manual="1">수동</button></div>
+    <div class="gearPick"><button class="bigBtn" id="manualBtn">📖 게임 설명서</button></div>
+    <h2>🗑️ 기록 지우기 (데이터 초기화)</h2>
+    <div id="resetBox"></div>
+    <p class="hint" id="settingsHint"></p>
+    <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button></div>
+  </div>
+</div>
+
+<div class="panel hidden" id="manualPanel">
+  <div class="card wide manual">
+    <h1>📖 게임 설명서</h1>
+    <h2>🏁 어떻게 하는 게임이에요?</h2>
+    <p>자동차 10대가 트랙을 달려요. 내 차는 맨 뒤에서 출발해요. <b>꼴찌만 아니면 이긴 거예요!</b> 1등을 하면 돈과 명성을 가장 많이 받아요.</p>
+    <h2>🎮 운전하는 법</h2>
+    <p>◀ ▶ 방향 버튼 · 액셀(빨라져요) · 브레이크(느려져요)<br>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크<br>풀밭으로 나가면 느려지니 길 위로 달려요.</p>
+    <h2>🔥 드리프트와 🚀 부스터</h2>
+    <p>100km/h보다 빠를 때 <b>방향 + 브레이크</b>를 같이 누르면 드리프트! 바퀴 불꽃이 <b>파란색</b>이 될 때까지 버티다가 손을 떼면 부스터가 슈웅 나가요.</p>
+    <h2>⚙️ 기어: 자동과 수동</h2>
+    <p><b>자동</b>은 기어가 저절로 바뀌어요. <b>수동</b>은 페달 옆 <b>▲▼ 버튼</b>(키보드 X 올리기 · Z 내리기)으로 직접 바꿔요.<br>▲ 버튼이 빨갛게 깜빡이면 기어를 올릴 때예요. 딱 맞게 바꾸면 자동보다 조금 더 빨라요!<br>차고 · 설정 · 일시정지 창에서 고를 수 있어요.</p>
+    <h2>🛣️ 트랙 여는 법</h2>
+    <p>트랙 1부터 8까지 차례로 열려요. <b>앞 트랙에서 1등을 3번</b> 하면 다음 트랙이 열려요.<br>트랙 6 용수철 트랙은 보상이 가장 커요(1등 2,000원). 트랙 7은 S4, 트랙 8은 S1로 달리면 더 좋아요.</p>
+    <h2>💰 돈 · ⭐ 명성 · 🚗 자동차</h2>
+    <p>경주가 끝나면 등수만큼 돈과 명성을 받아요(명성은 1등 50 ~ 10등 10).<br><b>상점</b>에서 재료를 사고 <b>차고</b>에서 엔진·타이어·니트로를 업그레이드해요(돌아가는 선 멈추기 튜닝 게임!).<br><b>딜러샵</b>에서 새 차를 사요. 「모든 차 체험」은 딱 1번, 15분 동안 안 산 차를 타 볼 수 있어요.<br>명성 10,000을 모으는 게 큰 목표예요.</p>
+    <h2>👥 같이 달리기</h2>
+    <p>별명으로 들어간 뒤 방을 만들면 방 번호 4자리가 나와요. 친구가 그 번호로 들어오면 같이 달릴 수 있어요. 진짜 이름 말고 <b>별명</b>을 써요.</p>
+    <h2>⏸ 일시정지</h2>
+    <p>달리는 중 위쪽 ⏸ 버튼(키보드 Esc)을 누르면 멈춰요. 계속하기 · 다시 하기 · 나가기를 고를 수 있어요. 같이 달리기에서는 친구들이 달리고 있어서 멈추지 않아요.</p>
+    <h2>⚙️ 설정</h2>
+    <p>처음 화면의 <b>⚙️ 설정</b>에서 바꿀 수 있어요.<br>🔊 <b>소리 켜기 / 끄기</b> — 달리는 중에는 위쪽 🔊 버튼으로도 바로 끌 수 있어요.<br>⚙️ <b>기어 자동 / 수동</b><br>🗑️ <b>기록 지우기(데이터 초기화)</b> — 돈 · 명성 · 자동차 · 업그레이드 · 열린 트랙이 모두 처음으로 돌아가요. <b>한 번 지우면 되돌릴 수 없어요!</b> 그래서 두 번 물어본 뒤에만 지워져요. 별명으로 들어와 있으면 그 별명의 기록이 지워지고, 별명은 그대로 남아요.</p>
+    <div class="navRow"><button class="bigBtn gray" id="manualBackBtn">← 설정으로</button></div>
+  </div>
+</div>
+
 <div class="panel hidden" id="garagePanel">
   <div class="card wide">
     <h1>🔧 차고</h1>
@@ -412,6 +460,7 @@ const SAVE_DEFAULT = () => ({
   sound: true,                                        // 소리 켜짐/꺼짐
   manual: false,                                      // 기어: false 자동 / true 수동
   trialUsed: false,                                   // 모든 차 체험을 이미 했는지 (딱 1번)
+  resetAt: 0,                                         // 마지막으로 기록을 지운 때 (다른 기기의 옛 기록이 되살아나지 않게)
   updatedAt: 0,                                       // 마지막으로 저장한 때 (기기·서버 중 새것 고르기)
 });
 let save = SAVE_DEFAULT();
@@ -440,6 +489,7 @@ function applySave(s) {
     if (typeof s.manual === 'boolean') save.manual = s.manual;
     if (s.trialUsed === true) save.trialUsed = true;
     if (typeof s.updatedAt === 'number') save.updatedAt = s.updatedAt;
+    if (typeof s.resetAt === 'number') save.resetAt = s.resetAt;
     if (!save.paints.includes('original')) save.paints.unshift('original');
   }
 }
@@ -1975,12 +2025,13 @@ function refreshWallet() {
   document.querySelectorAll('.fameTxt').forEach(e => e.textContent = won(save.fame));
   document.querySelectorAll('.fameFill').forEach(e => e.style.width = Math.min(100, save.fame / FAME_GOAL * 100) + '%');
 }
-const panels = ['startPanel', 'garagePanel', 'shopPanel', 'dealerPanel', 'accountPanel', 'multiPanel', 'lobbyPanel'];
+const panels = ['startPanel', 'garagePanel', 'shopPanel', 'dealerPanel', 'accountPanel', 'multiPanel', 'lobbyPanel', 'settingsPanel', 'manualPanel'];
 function showPanel(id) {
   panels.forEach(p => document.getElementById(p).classList.toggle('hidden', p !== id));
   ['garageHint', 'shopHint', 'dealerHint'].forEach(h => document.getElementById(h).textContent = '');
   refreshWallet();
   if (id === 'garagePanel') { renderGarage(); refreshGearPick(); }
+  if (id === 'settingsPanel') { refreshGearPick(); refreshSoundPick(); renderResetBox(0); document.getElementById('settingsHint').textContent = ''; }
   if (id === 'shopPanel') renderShop();
   if (id === 'dealerPanel') renderDealer();
   if (id === 'startPanel') { refreshTracks(); refreshWho(); }
@@ -2428,12 +2479,45 @@ function updateSound(dt) {
 // 소리 버튼 🔊/🔇 — 끈 상태는 다음에 열어도 기억해요
 const soundBtn = document.getElementById('soundBtn');
 function refreshSoundBtn() { soundBtn.textContent = save.sound ? '🔊' : '🔇'; }
-soundBtn.addEventListener('click', e => {
-  e.preventDefault();
-  save.sound = !save.sound; saveGame(); refreshSoundBtn();
+function setSound(on) {
+  save.sound = on; saveGame(); refreshSoundBtn(); refreshSoundPick();
   startSound();
   if (snd.master) snd.master.gain.setTargetAtTime(save.sound ? SOUND_VOL : 0, snd.ctx.currentTime, 0.05);
-});
+}
+soundBtn.addEventListener('click', e => { e.preventDefault(); setSound(!save.sound); });
+// 설정 창: 소리 켜기/끄기 · 설명서 · 기록 지우기
+function refreshSoundPick() { document.querySelectorAll('.sndOpt').forEach(b => b.classList.toggle('sel', (b.dataset.on === '1') === !!save.sound)); }
+document.querySelectorAll('.sndOpt').forEach(b => b.addEventListener('click', () => setSound(b.dataset.on === '1')));
+document.getElementById('settingsBtn').addEventListener('click', () => showPanel('settingsPanel'));
+document.getElementById('manualBtn').addEventListener('click', () => showPanel('manualPanel'));
+document.getElementById('manualBackBtn').addEventListener('click', () => showPanel('settingsPanel'));
+// 기록 지우기: 실수로 지우지 않게 두 번 물어봐요 (0 = 처음, 1 = 첫 번째 확인, 2 = 마지막 확인)
+function renderResetBox(step) {
+  const box = document.getElementById('resetBox');
+  const who = account ? `별명 「${escapeHtml(account.nick)}」의 기록` : '이 기기의 손님 기록';
+  if (step === 0) {
+    box.innerHTML = `<p>${who}을 처음 상태로 되돌려요.</p><button class="bigBtn danger">🗑️ 기록 지우기</button>`;
+    box.querySelector('button').addEventListener('click', () => renderResetBox(1));
+  } else if (step === 1) {
+    box.innerHTML = `<p>정말 지울까요? 돈 · 명성 · 자동차 · 업그레이드 · 열린 트랙이 <b>모두 처음으로</b> 돌아가요.</p>` +
+      `<button class="bigBtn gray">아니요, 그만둘래요</button><button class="bigBtn danger">네, 지울래요</button>`;
+    const [no, yes] = box.querySelectorAll('button');
+    no.addEventListener('click', () => renderResetBox(0)); yes.addEventListener('click', () => renderResetBox(2));
+  } else {
+    box.innerHTML = `<p>⚠️ 마지막 확인! <b>한 번 지우면 되돌릴 수 없어요.</b></p>` +
+      `<button class="bigBtn gray">그만두기</button><button class="bigBtn danger">지금 지우기</button>`;
+    const [no, yes] = box.querySelectorAll('button');
+    no.addEventListener('click', () => renderResetBox(0)); yes.addEventListener('click', resetData);
+  }
+}
+function resetData() {
+  const keep = { sound: save.sound, manual: save.manual };   // 소리·기어 고른 것은 그대로
+  save = { ...SAVE_DEFAULT(), ...keep, resetAt: Date.now() };
+  trial.end = 0; trial.car = null; trial.used = []; document.getElementById('trialTag').classList.add('hidden');
+  saveGame();              // 별명 계정이면 서버 기록도 처음으로
+  refreshAll(); renderResetBox(0);
+  document.getElementById('settingsHint').textContent = '🧹 기록을 지웠어요. 처음부터 다시 시작!';
+}
 refreshSoundBtn();
 // 아이패드·아이폰은 화면을 한 번 만져야 소리를 낼 수 있어요
 ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, startSound, { capture: true, passive: true }));
@@ -2467,6 +2551,13 @@ const baseStamp = () => syncBase ? (syncBase.updatedAt || 0) : 0;
 // 합치기: 돈·명성·재료·1등 횟수는 "두 기기에서 각각 늘어난 만큼" 더하고, 차·색칠은 모두 갖고, 단계는 높은 쪽.
 // 공통 출발점(base)을 모르면 더하지 않고 큰 쪽을 써요 (두 번 더해지는 것 막기)
 function mergeSaves(base, mine, theirs) {
+  // 한쪽에서 기록을 지웠으면(설정 → 기록 지우기) 더 나중에 지운 쪽 기록만 써요 (옛 기록과 섞지 않기)
+  const mr = mine.resetAt || 0, tr = theirs.resetAt || 0;
+  if (mr !== tr) {
+    const win = copyOf(mr > tr ? mine : theirs);
+    win.car = (win.cars || []).includes(mine.car) ? mine.car : win.car; win.sound = mine.sound; win.manual = !!mine.manual; win.updatedAt = Date.now();
+    return win;
+  }
   const out = copyOf(theirs);
   const num = (t, m, b) => Math.max(0, base ? (t || 0) + (m || 0) - (b || 0) : Math.max(t || 0, m || 0));
   out.money = num(theirs.money, mine.money, base && base.money);
@@ -2485,6 +2576,7 @@ function mergeSaves(base, mine, theirs) {
   out.paints = [...new Set([...(theirs.paints || []), ...(mine.paints || [])])];
   out.car = mine.car; out.paint = mine.paint; out.sound = mine.sound; out.manual = !!mine.manual;   // 지금 이 기기에서 고른 것
   out.trialUsed = !!(theirs.trialUsed || mine.trialUsed);
+  out.resetAt = mr;
   out.updatedAt = Date.now();
   return out;
 }
