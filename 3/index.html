@@ -256,7 +256,7 @@
     <h2>⚙️ 기어: 자동과 수동</h2>
     <p><b>자동</b>은 기어가 저절로 바뀌어요. <b>수동</b>은 페달 옆 <b>▲▼ 버튼</b>(키보드 X 올리기 · Z 내리기)으로 직접 바꿔요.<br>▲ 버튼이 빨갛게 깜빡이면 기어를 올릴 때예요. 딱 맞게 바꾸면 자동보다 조금 더 빨라요!<br>차고 · 설정 · 일시정지 창에서 고를 수 있어요.</p>
     <h2>🛣️ 트랙 여는 법</h2>
-    <p>트랙 1부터 8까지 차례로 열려요. <b>앞 트랙에서 1등을 3번</b> 하면 다음 트랙이 열려요.<br>트랙 6 용수철 트랙은 보상이 가장 커요(1등 2,000원). 트랙 7은 S4, 트랙 8은 S1로 달리면 더 좋아요.</p>
+    <p>트랙 1부터 8까지 차례로 열려요. <b>앞 트랙에서 1등을 3번</b> 하면 다음 트랙이 열려요. 트랙 5는 어려워서 <b>5등 안에 한 번만</b> 들어도 트랙 6이 열려요.<br>트랙 6 용수철 트랙은 보상이 가장 커요(1등 2,000원). 트랙 7은 S4, 트랙 8은 S1로 달리면 더 좋아요.</p>
     <h2>💰 돈 · ⭐ 명성 · 🚗 자동차</h2>
     <p>경주가 끝나면 등수만큼 돈과 명성을 받아요(명성은 1등 50 ~ 10등 10).<br><b>상점</b>에서 재료를 사고 <b>차고</b>에서 엔진·타이어·니트로를 업그레이드해요(돌아가는 선 멈추기 튜닝 게임!).<br><b>딜러샵</b>에서 새 차를 사요. 「모든 차 체험」은 딱 1번, 15분 동안 안 산 차를 타 볼 수 있어요.<br>명성 12,000을 모으는 게 큰 목표예요.</p>
     <h2>👥 같이 달리기</h2>
@@ -445,6 +445,7 @@ const BOOST_MAX = MAX_SPEED * 1.25;   // 부스터 중 최고 속도 (150km/h)
 const boost = { t: 0 };
 // 트랙 열기 숫자 메모지
 const WINS_TO_UNLOCK = 3;             // 한 트랙에서 1등을 이만큼 하면 다음 트랙이 열림
+const EASY_UNLOCK = { 4: 5 };         // 어려운 트랙은 쉽게: 트랙 5(번호 4)는 5등 안에 딱 한 번만 들어도 다음 트랙이 열림
 // 차례로 열리는 트랙: 1→2→3→4→5→6→7→8. 앞 트랙에서 1등 3번이면 다음 트랙 (트랙 6 용수철도 트랙 5를 3번 이겨야 열려요)
 const CHAIN = [0, 1, 2, 3, 4, 5, 6, 7];
 const WIN_SLOTS = 8;   // 트랙마다 1등 횟수 칸 (트랙 번호 - 1 자리)
@@ -1948,6 +1949,13 @@ function finishRace() {
     else if (!hasNext) unlockMsg = `🏆 마지막 트랙 1등! (${TRACKS[trackNo].name} 1등 ${w}번)`;
     saveGame();
   }
+  // 어려운 트랙(트랙 5): 5등 안에 한 번만 들어도 다음 트랙이 열려요
+  const easy = EASY_UNLOCK[trackNo];
+  if (easy && !raceTrial && cpos >= 0 && save.unlocked === cpos + 1 && cpos + 1 < CHAIN.length) {
+    const next = CHAIN[cpos + 1] + 1;
+    if (finishRank <= easy) { save.unlocked = cpos + 2; unlockMsg = `🎉 ${finishRank}등! 트랙 ${next} 「${TRACKS[next - 1].name}」이 열렸어요!`; saveGame(); }
+    else unlockMsg = `${easy}등 안에 한 번만 들면 트랙 ${next}${iGa(next)} 열려요!`;
+  }
   document.getElementById('endUnlock').textContent = unlockMsg;
   // 경주 보상: 등수·트랙에 따라 돈과 명성
   if (raceTrial) {
@@ -2279,6 +2287,7 @@ const trackList = document.getElementById('trackList');
 const isOpen = i => CHAIN.indexOf(i) >= 0 && CHAIN.indexOf(i) < save.unlocked;
 const lockText = i => {   // 잠긴 트랙 설명: 바로 앞 트랙에서 1등 몇 번 했는지
   const c = CHAIN.indexOf(i), prev = CHAIN[c - 1], w = save.wins[prev] || 0;
+  if (c === save.unlocked && EASY_UNLOCK[prev]) return `🔒 트랙 ${prev + 1} ${EASY_UNLOCK[prev]}등 안에 1번`;
   return c === save.unlocked ? `🔒 트랙 ${prev + 1} 1등 ${Math.min(w, WINS_TO_UNLOCK)}/${WINS_TO_UNLOCK}` : '🔒 잠김';
 };
 TRACKS.forEach((t, i) => {
@@ -2290,7 +2299,9 @@ TRACKS.forEach((t, i) => {
   btn.addEventListener('click', () => {
     if (!isOpen(i)) {   // 그림 트랙(용수철)은 처음부터 열려 있어요
       const c = CHAIN.indexOf(i), prev = CHAIN[c - 1], w = save.wins[prev] || 0;
-      document.getElementById('lockHint').textContent = c === save.unlocked
+      document.getElementById('lockHint').textContent = c === save.unlocked && EASY_UNLOCK[prev]
+        ? `트랙 ${prev + 1}에서 ${EASY_UNLOCK[prev]}등 안에 한 번만 들면 열려요!`
+        : c === save.unlocked
         ? `트랙 ${prev + 1}에서 1등을 ${WINS_TO_UNLOCK}번 하면 열려요! (지금 ${Math.min(w, WINS_TO_UNLOCK)}번)`
         : `트랙 ${CHAIN[save.unlocked] + 1}부터 차례로 열어야 해요!`;
       return;
