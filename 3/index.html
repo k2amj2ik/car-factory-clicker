@@ -218,7 +218,7 @@
     <p class="help">키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크</p>
     <p class="help">🔥 드리프트: 100km/h 넘게 달리다가 방향 + 브레이크를 같이!</p>
     <p class="help">💙 파란 불꽃이 될 때까지 버티다가 손을 떼면 🚀 부스터!</p>
-    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span><span>⭐ 명성 <b class="fameTxt">0</b> / 10,000</span></div>
+    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span><span>⭐ 명성 <b class="fameTxt">0</b> / 12,000</span></div>
     <div class="fameBar"><div class="fameFill"></div></div>
     <button class="bigBtn menuBtn2" id="garageBtn">🔧 차고</button>
     <button class="bigBtn menuBtn2" id="shopBtn">🛒 상점</button>
@@ -258,7 +258,7 @@
     <h2>🛣️ 트랙 여는 법</h2>
     <p>트랙 1부터 8까지 차례로 열려요. <b>앞 트랙에서 1등을 3번</b> 하면 다음 트랙이 열려요.<br>트랙 6 용수철 트랙은 보상이 가장 커요(1등 2,000원). 트랙 7은 S4, 트랙 8은 S1로 달리면 더 좋아요.</p>
     <h2>💰 돈 · ⭐ 명성 · 🚗 자동차</h2>
-    <p>경주가 끝나면 등수만큼 돈과 명성을 받아요(명성은 1등 50 ~ 10등 10).<br><b>상점</b>에서 재료를 사고 <b>차고</b>에서 엔진·타이어·니트로를 업그레이드해요(돌아가는 선 멈추기 튜닝 게임!).<br><b>딜러샵</b>에서 새 차를 사요. 「모든 차 체험」은 딱 1번, 15분 동안 안 산 차를 타 볼 수 있어요.<br>명성 10,000을 모으는 게 큰 목표예요.</p>
+    <p>경주가 끝나면 등수만큼 돈과 명성을 받아요(명성은 1등 50 ~ 10등 10).<br><b>상점</b>에서 재료를 사고 <b>차고</b>에서 엔진·타이어·니트로를 업그레이드해요(돌아가는 선 멈추기 튜닝 게임!).<br><b>딜러샵</b>에서 새 차를 사요. 「모든 차 체험」은 딱 1번, 15분 동안 안 산 차를 타 볼 수 있어요.<br>명성 12,000을 모으는 게 큰 목표예요.</p>
     <h2>👥 같이 달리기</h2>
     <p>별명으로 들어간 뒤 방을 만들면 방 번호 4자리가 나와요. 친구가 그 번호로 들어오면 같이 달릴 수 있어요. 진짜 이름 말고 <b>별명</b>을 써요.</p>
     <h2>⏸ 일시정지</h2>
@@ -272,7 +272,7 @@
 <div class="panel hidden" id="garagePanel">
   <div class="card wide">
     <h1>🔧 차고</h1>
-    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span><span>⭐ 명성 <b class="fameTxt">0</b> / 10,000</span></div>
+    <div class="wallet"><span>💰 <b class="moneyTxt">0</b>원</span><span>⭐ 명성 <b class="fameTxt">0</b> / 12,000</span></div>
     <h2>내 자동차 (눌러서 골라 타기)</h2>
     <div id="myCarList" class="carGrid"></div>
     <div class="gearPick"><span>⚙️ 기어</span><button class="bigBtn gearOpt" data-manual="0">자동</button><button class="bigBtn gearOpt" data-manual="1">수동</button></div>
@@ -496,7 +496,7 @@ function applySave(s) {
 try { applySave(JSON.parse(localStorage.getItem(saveKey()) || 'null')); } catch (_) {}
 
 // ===== 상점·차고 숫자 메모지 =====
-const FAME_GOAL = 10000;
+const FAME_GOAL = 12000;
 const MAX_LEVEL = 5;
 // 재료 (상점에서 사서, 차고에서 업그레이드에 씀). 단계를 올리려면 (다음 단계 숫자)개 필요: 1단계 1개, 2단계 2개 … 5단계 5개
 const PARTS = [
