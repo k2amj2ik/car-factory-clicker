@@ -536,6 +536,8 @@ const CARS = [
   // 포뮬러 경주차 (S4 = F4처럼 작은 경주차, S1 = F1처럼 가장 빠른 경주차) — 운전석에서 코와 앞바퀴가 보이고, 운전대 화면 계기판
   { key: 's4',      name: 'S4',          color: '#1e63d6', stripeColor: '#ffffff', shape: 'formula', stripe: 'single', top: 158, grip: 0.75, accel: 1.35, boost: 0.8, dash: 'wheel', price: 25000 },
   { key: 's1',      name: 'S1',          color: '#d90429', stripeColor: '#ffffff', shape: 'formula', stripe: 'single', top: 170, grip: 0.7,  accel: 1.45, boost: 1.0, dash: 'wheel', price: 40000 },
+  // GT: 가장 빠른 슈퍼카 · 계기판 없이 앞 유리 HUD만
+  { key: 'gt',      name: 'GT',          color: '#1e4fd6', stripeColor: '#ffffff', shape: 'super', stripe: 'double', top: 200, grip: 0.75, accel: 1.4,  boost: 0.8, dash: 'hud', price: 55000 },
 ];
 // ===== 모든 차 체험 (딜러샵 · 딱 1번 · 15분 동안 안 산 차도 경주 1번씩 · 체험 경주는 돈·명성 없음) =====
 const TRIAL_SEC = 900;   // 15분 (안 산 차 11대를 3바퀴씩 다 타 볼 수 있게)
@@ -1211,6 +1213,7 @@ function drawCockpit() {
       ctx.beginPath(); ctx.moveTo(bx - W * 0.03, Hh); ctx.lineTo(bx, Hh - Hh * (0.14 + (3 - Math.abs(i)) * 0.03)); ctx.lineTo(bx + W * 0.03, Hh); ctx.closePath(); ctx.fill();
     }
   }
+  if (car.dash === 'hud') { drawHeadUp(d); return; }   // GT: 계기판 없이 HUD만
   drawDash(d, car.dash || 'old');
   if (car.dash === 'pro') drawHeadUp(d);
   else {   // 계기판 오른쪽 빈자리에 휴대폰 내비
@@ -1273,7 +1276,7 @@ function drawFriendMap() {
 }
 
 // ================= 계기판·내비 (차마다 달라요) =================
-const DASH_NAME = { old: '구식 계기판+휴대폰 내비', new: '신식 계기판+휴대폰 내비', pro: '신식 계기판+내비+HUD', wheel: '경주 운전대 화면+HUD' };
+const DASH_NAME = { old: '구식 계기판+휴대폰 내비', new: '신식 계기판+휴대폰 내비', pro: '신식 계기판+내비+HUD', wheel: '경주 운전대 화면+HUD', hud: '계기판 없이 HUD만' };
 const SPEED_DIAL_MAX = 160;     // 구식 속도계 눈금 끝(km/h)
 const NAVI_LOOK = 200;          // 신식 내비가 미리 살피는 거리(도로 칸 수, 120km/h로 약 3초)
 const SEG_M = TOP_KMH / 3.6 / 60;   // 도로 한 칸 = 몇 m
