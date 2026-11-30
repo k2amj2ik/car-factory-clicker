@@ -2211,8 +2211,11 @@ function renderDealer() {
   renderTrialBox();
   const list = document.getElementById('dealerList');
   list.innerHTML = '';
-  CARS.forEach(c => {
+  // 내가 산 가장 좋은 차보다 앞에 있는 안 산 차는 숨겨요 (그 뒤의 안 산 차는 그대로 보여요). 「모든 차 체험」 중에는 다 보여요
+  const best = Math.max(...CARS.map((c, i) => save.cars.includes(c.key) ? i : -1));
+  CARS.forEach((c, idx) => {
     const owned = save.cars.includes(c.key);
+    if (!owned && idx < best && !trialOn()) return;
     const d = document.createElement('div');
     d.className = 'carCard' + (owned ? ' now' : '');
     d.innerHTML = `${carSVG(c)}<b>${c.name}</b><div class="stat">${carStats(c)}</div>` +
