@@ -81,6 +81,11 @@
   .ctl.on { filter: brightness(1.35); transform: scale(.96); }
 
   /* 시작·결과 창 */
+  #endingPanel { z-index: 30; background: rgba(40,10,70,.82); overflow: hidden; }
+  #endingPanel .card { position: relative; }
+  #confetti span { position: absolute; top: -12%; font-size: clamp(20px, 4vw, 34px); animation: confettiFall 3s linear infinite; pointer-events: none; }
+  @keyframes confettiFall { to { transform: translateY(125vh) rotate(360deg); } }
+  .trackBtn.hidden { display: none; }
   .panel { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(10,30,15,.72); }
   .card { background: #fff; border-radius: 22px; padding: 22px 34px; text-align: center; max-width: 90vw; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
   .card h1 { margin: 0 0 6px; font-size: clamp(30px, 6vw, 54px); color: #d62828; }
@@ -258,7 +263,9 @@
     <h2>🛣️ 트랙 여는 법</h2>
     <p>트랙 1부터 8까지 차례로 열려요. <b>앞 트랙에서 1등을 3번</b> 하면 다음 트랙이 열려요. 트랙 5는 어려워서 <b>5등 안에 한 번만</b> 들어도 트랙 6이 열려요.<br>트랙 6 용수철 트랙은 보상이 가장 커요(1등 2,000원). 트랙 7은 S4, 트랙 8은 S1로 달리면 더 좋아요.</p>
     <h2>💰 돈 · ⭐ 명성 · 🚗 자동차</h2>
-    <p>경주가 끝나면 등수만큼 돈과 명성을 받아요(명성은 1등 50 ~ 10등 10).<br><b>상점</b>에서 재료를 사고 <b>차고</b>에서 엔진·타이어·니트로를 업그레이드해요(돌아가는 선 멈추기 튜닝 게임!).<br><b>딜러샵</b>에서 새 차를 사요. 「모든 차 체험」은 딱 1번, 15분 동안 안 산 차를 타 볼 수 있어요.<br>명성 12,000을 모으는 게 큰 목표예요.</p>
+    <p>경주가 끝나면 등수만큼 돈과 명성을 받아요(명성은 1등 200 · 2등 45 ~ 10등 10).<br><b>상점</b>에서 재료를 사고 <b>차고</b>에서 엔진·타이어·니트로를 업그레이드해요(돌아가는 선 멈추기 튜닝 게임!).<br><b>딜러샵</b>에서 새 차를 사요. 「모든 차 체험」은 딱 1번, 15분 동안 안 산 차를 타 볼 수 있어요.<br>명성 12,000을 모으는 게 큰 목표예요.</p>
+    <h2>🤫 엔딩과 비밀 트랙</h2>
+    <p>명성 12,000을 다 모으면 <b>엔딩</b>이 나오고 <b>비밀 트랙</b>이 열려요. 비밀 트랙에서 1등 하면(깨면) 그때마다 <b>10,000원</b>을 받아요. 비밀 트랙은 혼자 달리기에서만 할 수 있어요.</p>
     <h2>👥 같이 달리기</h2>
     <p>별명으로 들어간 뒤 방을 만들면 방 번호 4자리가 나와요. 친구가 그 번호로 들어오면 같이 달릴 수 있어요. 진짜 이름 말고 <b>별명</b>을 써요.</p>
     <h2>⏸ 일시정지</h2>
@@ -321,6 +328,17 @@
     <p class="hint" id="dealerHint"></p>
     <div class="navRow"><button class="bigBtn gray backBtn">← 돌아가기</button>
     <button class="bigBtn" id="dealerToGarageBtn">🔧 차고 가기</button></div>
+  </div>
+</div>
+
+<div class="panel hidden" id="endingPanel">
+  <div id="confetti"></div>
+  <div class="card">
+    <h1>🏆 엔딩! 최고의 레이서!</h1>
+    <p><b>명성 12,000</b>을 모두 모았어요. 정말 대단해요!</p>
+    <p class="unlock">🤫 <b>비밀 트랙</b>이 열렸어요!<br>비밀 트랙에서 1등 하면 10,000원을 받아요.</p>
+    <p>게임은 계속 할 수 있어요.</p>
+    <button class="bigBtn" id="endingOkBtn">신난다! 계속하기</button>
   </div>
 </div>
 
@@ -460,6 +478,7 @@ const SAVE_DEFAULT = () => ({
   cars: ['starter'], car: 'starter',                  // 산 자동차, 지금 타는 차
   sound: true,                                        // 소리 켜짐/꺼짐
   manual: false,                                      // 기어: false 자동 / true 수동
+  ended: false,                                       // 명성을 다 모아 엔딩을 봤는지
   trialUsed: false,                                   // 모든 차 체험을 이미 했는지 (딱 1번)
   resetAt: 0,                                         // 마지막으로 기록을 지운 때 (다른 기기의 옛 기록이 되살아나지 않게)
   updatedAt: 0,                                       // 마지막으로 저장한 때 (기기·서버 중 새것 고르기)
@@ -489,6 +508,7 @@ function applySave(s) {
     if (typeof s.sound === 'boolean') save.sound = s.sound;
     if (typeof s.manual === 'boolean') save.manual = s.manual;
     if (s.trialUsed === true) save.trialUsed = true;
+    if (s.ended === true) save.ended = true;
     if (typeof s.updatedAt === 'number') save.updatedAt = s.updatedAt;
     if (typeof s.resetAt === 'number') save.resetAt = s.resetAt;
     if (!save.paints.includes('original')) save.paints.unshift('original');
@@ -517,8 +537,9 @@ const PAINTS = [
 ];
 // 경주 보상: 등수별(1~10등) 돈 × 트랙 배수, 명성은 등수만
 const MONEY_BY_RANK = [500, 400, 320, 260, 210, 170, 130, 100, 80, 50];
-const FAME_BY_RANK  = [50, 45, 40, 35, 30, 25, 20, 15, 12, 10];   // 명성은 트랙 상관없이 1등 50 ~ 꼴찌 10
-const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5, 4, 3, 3.5];   // 6 = 용수철 트랙(가장 어려워서 ×4, 1등 2,000원) · 7 = 밤 도시 경주장 · 8 = 진짜 경주장
+const FAME_BY_RANK  = [200, 45, 40, 35, 30, 25, 20, 15, 12, 10];   // 명성은 트랙 상관없이 1등 200 · 2등 45 ~ 꼴찌 10 (2026-11-30 1등만 50 → 200)
+const SECRET_PRIZE = 10000;           // 비밀 트랙에서 1등 하면(깨면) 받는 돈 — 깰 때마다 매번
+const TRACK_BONUS   = [1, 1.3, 1.6, 2, 2.5, 4, 3, 3.5, 3.5];   // 6 = 용수철 트랙(가장 어려워서 ×4, 1등 2,000원) · 7 = 밤 도시 경주장 · 8 = 진짜 경주장
 // 딜러샵 자동차 10종 (이름은 임시 — 게임 주인이 다시 지어도 됨)
 // top = 최고 속도(km/h), grip = 커브에서 밀리는 정도(작을수록 덜 밀림), accel = 출발(빨리 빨라짐), boost = 부스터 추가 시간(초)
 // shape = 모양, stripe = 보닛 무늬
@@ -817,6 +838,26 @@ function layoutTrack8() {
   straight(L.MEDIUM);
   curve(L.MEDIUM, C.MEDIUM);
 }
+// 비밀 트랙(임시 길): 명성을 다 모아 엔딩을 본 사람만 달릴 수 있어요. 그림을 받으면 용수철 트랙처럼 그 그림대로 바꿔요
+function layoutSecret() {
+  straight(L.LONG);
+  curve(L.MEDIUM, C.HARD, H.MEDIUM);
+  curve(L.SHORT, -C.HARD, -H.MEDIUM);
+  straight(L.MEDIUM, H.LOW);
+  curve(L.LONG, -C.MEDIUM, -H.LOW);
+  curve(L.SHORT, C.HARD);
+  curve(L.SHORT, -C.HARD);
+  curve(L.SHORT, C.HARD);
+  straight(L.LONG, H.MEDIUM);
+  curve(L.MEDIUM, C.HARD, -H.MEDIUM);
+  curve(L.MEDIUM, C.MEDIUM);
+  straight(L.MEDIUM);
+  curve(L.SHORT, -C.HARD);
+  curve(L.LONG, C.EASY);
+  curve(L.MEDIUM, C.HARD);
+  straight(L.LONG);
+  curve(L.MEDIUM, C.MEDIUM);
+}
 // 트랙 정보: 이름·그림·색·상대 차 빠르기(최고 속도의 몇 %)·미끄러움·보이는 거리
 const TRACKS = [
   { name: '초원 트랙', icon: '🌿', layout: layoutTrack1, sky: ['#5aa9e6', '#bfe3ff'], hills: ['#7fb77e', '#5e9e5d'],
@@ -840,6 +881,10 @@ const TRACKS = [
   { name: '진짜 경주장', icon: '🏁', layout: layoutTrack8, tip: 'S1이 딱 좋아요', curveSlow: true,
     sky: ['#3b8fd9', '#cfe8ff'], hills: ['#6fae6a', '#4f9150'],
     grass: ['#4fae4f', '#45a245'], road: ['#55555c', '#4f4f56'], rumble: '#e10600', props: ['stand', 'tires'], opp: [1.28, 0.08], slip: 1.1, view: DRAW },
+  // 비밀 트랙: 엔딩(명성 다 모으기)을 본 사람만 보여요 · 1등 하면 SECRET_PRIZE원 · 같이 달리기에는 안 나와요
+  { name: '비밀 트랙', icon: '🤫', layout: layoutSecret, secret: true, curveSlow: true, night: true,
+    sky: ['#1a0638', '#7b2cbf'], hills: ['#3c096c', '#240046'],
+    grass: ['#3a0ca3', '#33099a'], road: ['#4a4458', '#443e52'], rumble: '#ffd60a', props: ['lamp', 'rock'], opp: [1.33, 0.08], slip: 1.1, view: 110 },
 ];
 let trackNo = 0;
 const FOG_COLOR = '#0b0f24';   // 밤 어둠 색
@@ -1961,13 +2006,37 @@ function finishRace() {
   if (raceTrial) {
     document.getElementById('endReward').textContent = `🎁 ${myCar().name} 체험 경주라 돈·명성은 없어요`;
   } else {
-    const gotMoney = Math.round(MONEY_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
+    const beatSecret = TRACKS[trackNo].secret && finishRank === 1;   // 비밀 트랙을 깼어요!
+    const gotMoney = beatSecret ? SECRET_PRIZE : Math.round(MONEY_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
     const gotFame = FAME_BY_RANK[finishRank - 1];   // 명성은 트랙 배수 없음
-    save.money += gotMoney; save.fame += gotFame; saveGame();
+    if (beatSecret) document.getElementById('endUnlock').textContent = `🎉 비밀 트랙을 깼어요! 상금 ${won(SECRET_PRIZE)}원!`;
+    else if (TRACKS[trackNo].secret) document.getElementById('endUnlock').textContent = `1등 하면 비밀 트랙을 깨고 ${won(SECRET_PRIZE)}원을 받아요!`;
+    save.money += gotMoney; save.fame += gotFame;
+    if (!save.ended && save.fame >= FAME_GOAL) {   // 명성을 다 모았어요 → 엔딩 (딱 한 번)
+      save.ended = true;
+      setTimeout(showEnding, 1300);
+    }
+    saveGame();
     document.getElementById('endReward').textContent = `💰 +${won(gotMoney)}원 · ⭐ 명성 +${won(gotFame)} (명성 ${won(save.fame)} / ${won(FAME_GOAL)})`;
   }
   setTimeout(() => document.getElementById('endPanel').classList.remove('hidden'), 1200);
 }
+
+// 엔딩: 명성을 다 모으면 축하 화면 + 비밀 트랙 열림 (그 뒤에도 계속 달릴 수 있어요)
+function showEnding() {
+  const box = document.getElementById('confetti');
+  box.innerHTML = '';
+  const bits = ['🎉', '🎊', '⭐', '🏆', '🎆'];
+  for (let i = 0; i < 28; i++) {
+    const e = document.createElement('span');
+    e.textContent = bits[i % bits.length];
+    e.style.left = (i * 37 % 100) + '%'; e.style.animationDelay = (i % 7) * 0.35 + 's'; e.style.animationDuration = 2.6 + (i % 5) * 0.4 + 's';
+    box.appendChild(e);
+  }
+  document.getElementById('endingPanel').classList.remove('hidden');
+  refreshTracks();
+}
+document.getElementById('endingOkBtn').addEventListener('click', () => { document.getElementById('endingPanel').classList.add('hidden'); document.getElementById('confetti').innerHTML = ''; });
 
 // ================= 시작·카운트다운 =================
 const bigMsg = document.getElementById('bigMsg');
@@ -2103,18 +2172,22 @@ function startTune(p, retune) {
   document.getElementById('tunePanel').classList.remove('hidden');
   requestAnimationFrame(tuneFrame);
 }
-function inZone(a) { const d = ((a - tune.zoneStart) % 360 + 360) % 360; return d <= tune.zone; }
+// 초록 칸은 양쪽 끝이 둥글게 그려져서 조금 더 길어 보여요 → 눈에 보이는 초록에 닿으면 성공 (둥근 끝 한쪽 약 8.6도)
+const TUNE_CAP_DEG = (0.12 / 2) / 0.4 * 180 / Math.PI;   // 고리 굵기 절반 ÷ 고리 반지름 (drawTune의 ring·R과 같은 비율)
+function inZone(a) { const d = ((a - tune.zoneStart + TUNE_CAP_DEG) % 360 + 360) % 360; return d <= tune.zone + TUNE_CAP_DEG * 2; }
 function drawTune() {
   const S = tuneCv.width, c = S / 2, R = S * 0.4, ring = S * 0.12;
   tctx.clearRect(0, 0, S, S);
   const rad = d => (d - 90) * Math.PI / 180;   // 0도 = 맨 위
   // 흰 고리
+  tctx.lineCap = 'butt';
   tctx.lineWidth = ring; tctx.strokeStyle = '#eceff1';
   tctx.beginPath(); tctx.arc(c, c, R, 0, Math.PI * 2); tctx.stroke();
   tctx.lineWidth = 3; tctx.strokeStyle = '#90a4ae';
   tctx.beginPath(); tctx.arc(c, c, R + ring / 2, 0, Math.PI * 2); tctx.stroke();
   tctx.beginPath(); tctx.arc(c, c, R - ring / 2, 0, Math.PI * 2); tctx.stroke();
   // 초록 칸
+  tctx.lineCap = 'round';   // 끝이 둥근 초록 칸 (판정도 이 둥근 끝까지 — TUNE_CAP_DEG)
   tctx.lineWidth = ring; tctx.strokeStyle = '#43a047';
   tctx.beginPath(); tctx.arc(c, c, R, rad(tune.zoneStart), rad(tune.zoneStart + tune.zone)); tctx.stroke();
   // 돌아가는 선
@@ -2287,7 +2360,7 @@ document.querySelectorAll('.backBtn').forEach(b => b.addEventListener('click', (
 
 // 트랙 버튼 5개 만들기
 const trackList = document.getElementById('trackList');
-const isOpen = i => CHAIN.indexOf(i) >= 0 && CHAIN.indexOf(i) < save.unlocked;
+const isOpen = i => TRACKS[i].secret ? save.fame >= FAME_GOAL : CHAIN.indexOf(i) >= 0 && CHAIN.indexOf(i) < save.unlocked;
 const lockText = i => {   // 잠긴 트랙 설명: 바로 앞 트랙에서 1등 몇 번 했는지
   const c = CHAIN.indexOf(i), prev = CHAIN[c - 1], w = save.wins[prev] || 0;
   if (c === save.unlocked && EASY_UNLOCK[prev]) return `🔒 트랙 ${prev + 1} ${EASY_UNLOCK[prev]}등 안에 1번`;
@@ -2298,7 +2371,7 @@ TRACKS.forEach((t, i) => {
   btn.className = 'bigBtn trackBtn';
   btn.dataset.track = i;
   if (i === 0) btn.id = 'startBtn';
-  btn.innerHTML = `${t.icon} 트랙 ${i + 1}<small></small>`;
+  btn.innerHTML = t.secret ? `${t.icon} 비밀 트랙<small></small>` : `${t.icon} 트랙 ${i + 1}<small></small>`;
   btn.addEventListener('click', () => {
     if (!isOpen(i)) {   // 그림 트랙(용수철)은 처음부터 열려 있어요
       const c = CHAIN.indexOf(i), prev = CHAIN[c - 1], w = save.wins[prev] || 0;
@@ -2317,6 +2390,7 @@ function refreshTracks() {
   trackList.querySelectorAll('.trackBtn').forEach(btn => {
     const i = +btn.dataset.track, t = TRACKS[i], open = isOpen(i);
     btn.classList.toggle('locked', !open);
+    if (t.secret) { btn.classList.toggle('hidden', !open); btn.querySelector('small').textContent = `1등 하면 ${won(SECRET_PRIZE)}원!`; return; }   // 엔딩 전에는 아예 안 보여요
     btn.querySelector('small').textContent = !open ? lockText(i)
       : t.tip ? `${t.name}
 🚗 ${t.tip}`
@@ -2593,6 +2667,7 @@ function mergeSaves(base, mine, theirs) {
   out.paints = [...new Set([...(theirs.paints || []), ...(mine.paints || [])])];
   out.car = mine.car; out.paint = mine.paint; out.sound = mine.sound; out.manual = !!mine.manual;   // 지금 이 기기에서 고른 것
   out.trialUsed = !!(theirs.trialUsed || mine.trialUsed);
+  out.ended = !!(theirs.ended || mine.ended);
   out.resetAt = mr;
   out.updatedAt = Date.now();
   return out;
@@ -2820,7 +2895,7 @@ function renderLobby() {
   tl.innerHTML = '';
   if (host) {
     TRACKS.forEach((t, i) => {
-      if (!isOpen(i)) return;   // 열린 트랙만
+      if (!isOpen(i) || t.secret) return;   // 열린 트랙만 (비밀 트랙은 혼자 달리기에서만)
       const b = document.createElement('button');
       b.className = 'bigBtn trackBtn' + (i === net.track ? ' pick' : '');
       b.innerHTML = `${t.icon} 트랙 ${i + 1}<small>${t.name}</small>`;
