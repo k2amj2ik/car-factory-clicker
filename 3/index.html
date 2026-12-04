@@ -255,7 +255,7 @@
   <div class="card wide manual">
     <h1>📖 게임 설명서</h1>
     <h2>🏁 어떻게 하는 게임이에요?</h2>
-    <p>자동차 10대가 트랙을 달려요. 내 차는 맨 뒤에서 출발해요. <b>꼴찌만 아니면 이긴 거예요!</b> 1등을 하면 돈과 명성을 가장 많이 받아요.<br>🍀 혼자 달릴 때 10번에 1번쯤 <b>행운의 11대 경주</b>가 나와요. 그때 1등 하면 상금이 <b>2배</b>예요!</p>
+    <p>자동차 10대가 트랙을 달려요. 내 차는 맨 뒤에서 출발해요. <b>꼴찌만 아니면 이긴 거예요!</b> 1등을 하면 돈과 명성을 가장 많이 받아요.<br>🍀 혼자 달릴 때도, 친구와 같이 달릴 때도 10번에 1번쯤 <b>행운의 11대 경주</b>가 나와요. 그때 1등 하면 상금이 <b>2배</b>예요!</p>
     <h2>🎮 운전하는 법</h2>
     <p>◀ ▶ 방향 버튼 · 액셀(빨라져요) · 브레이크(느려져요)<br>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크<br>풀밭으로 나가면 느려지니 길 위로 달려요.</p>
     <h2>🔥 드리프트와 🚀 부스터</h2>
@@ -436,7 +436,8 @@ const CENTRIFUGAL = 0.3;
 const LAPS_DEFAULT = 3;   // 보통 3바퀴 (그림 트랙은 laps에 적힌 만큼)
 const lapsNow = () => TRACKS[trackNo].laps || LAPS_DEFAULT;
 const OPPONENTS = 9;
-// 행운의 11대 경주: 혼자 달리기에서 10번에 1번꼴로 상대 차가 1대 더 나와요 → 1등 하면 1등 상금 2배 (비밀 트랙·체험·같이 달리기는 빼요)
+// 행운의 11대 경주: 혼자 달리기·같이 달리기 모두 10번에 1번꼴로 차가 1대 더 나와요 → 1등 하면 1등 상금 2배 (비밀 트랙·혼자 체험은 빼요)
+// 같이 달리기는 서버가 보내 준 같은 뽑기 번호(seed)로 정해서 친구들 화면 모두 똑같이 11대가 돼요
 const LUCKY_CHANCE = 0.1;
 const LUCKY_PRIZE_X = 2;
 let luckyRace = false;
@@ -2057,9 +2058,12 @@ function startCountdown(no) {
   if (trial.car && trial.used.includes(trial.car)) trial.car = null;   // 체험 차는 경주 1번만 → 다음은 내 차
   if (trial.car) trial.used.push(trial.car);
   raceTrial = trialOn();
-  // 행운의 11대 경주 뽑기 (혼자 달리기 · 체험 아님 · 비밀 트랙 아님일 때만)
-  luckyRace = !net.on && !raceTrial && !TRACKS[no].secret && Math.random() < LUCKY_CHANCE;
-  document.getElementById('luckyMsg').classList.toggle('hidden', !luckyRace);
+  // 행운의 11대 경주 뽑기
+  //  같이 달리기: 모두 같은 뽑기 번호로 정해요 (체험 중인 친구도 출발선은 똑같이 11대, 상금만 없어요)
+  //  혼자 달리기: 체험 아님 · 비밀 트랙 아님일 때만
+  if (net.on && net.race) luckyRace = seeded((net.race.seed ^ 0x5bd1e995) >>> 0)() < LUCKY_CHANCE;
+  else luckyRace = !raceTrial && !TRACKS[no].secret && Math.random() < LUCKY_CHANCE;
+  document.getElementById('luckyMsg').classList.toggle('hidden', !luckyRace || raceTrial);
   resetRace();
   refreshEndButtons();
   state = 'count'; countT = 3;
@@ -2940,7 +2944,7 @@ function setupMultiGrid() {
   segments.forEach(s => s.cars = []);
   cars = [];
   const used = new Set(ps.map(p => p.slot));
-  for (let slot = MAX_GRID - 1; slot >= 0; slot--) {
+  for (let slot = MAX_GRID + (luckyRace ? 1 : 0) - 1; slot >= 0; slot--) {   // 행운의 11대 경주면 맨 앞줄 가운데(10번 자리)에 1대 더
     if (used.has(slot)) continue;
     const g = gridSpot(slot);
     const car = { z: g.rear, start: g.rear, dist: 0, v: 0, offset: g.x, prevOffset: g.x, home: g.x,
