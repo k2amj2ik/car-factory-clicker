@@ -29,6 +29,7 @@
   @media (max-height: 430px) { #board { top: calc(max(6px, env(safe-area-inset-top)) + 40px); font-size: 10px; line-height: 1.32; min-width: 78px; } }
 
   /* 화면 가운데 큰 글씨(3, 2, 1, 출발!) */
+  #luckyMsg { position: fixed; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; top: calc(18% + clamp(60px, 14vw, 140px)); text-align: center; color: #fff59d; font-size: clamp(18px, 3.4vw, 34px); font-weight: 900; text-shadow: 0 2px 0 #1b5e20; background: rgba(27, 94, 32, .85); border: 3px solid #fff59d; border-radius: 18px; padding: 6px 18px; z-index: 6; pointer-events: none; }
   #bigMsg { position: fixed; left: 0; right: 0; top: 18%; text-align: center; color: #fff; font-size: clamp(48px, 12vw, 120px); font-weight: 900; text-shadow: 0 4px 0 #c0392b, 0 6px 18px rgba(0,0,0,.5); z-index: 6; pointer-events: none; }
 
   /* 조종 버튼 */
@@ -189,6 +190,7 @@
 <div class="hud" id="hudRank">순위 10/10</div>
 <div id="board" class="hidden"></div>
 <div id="bigMsg"></div>
+<div id="luckyMsg" class="hidden">🍀 행운의 11대 경주! 1등 하면 상금 2배!</div>
 <div id="driftMsg" class="hidden">드리프트!</div>
 <button id="soundBtn" aria-label="소리 켜기·끄기">🔊</button>
 <button id="pauseBtn" class="hidden" aria-label="일시정지">⏸</button>
@@ -253,7 +255,7 @@
   <div class="card wide manual">
     <h1>📖 게임 설명서</h1>
     <h2>🏁 어떻게 하는 게임이에요?</h2>
-    <p>자동차 10대가 트랙을 달려요. 내 차는 맨 뒤에서 출발해요. <b>꼴찌만 아니면 이긴 거예요!</b> 1등을 하면 돈과 명성을 가장 많이 받아요.</p>
+    <p>자동차 10대가 트랙을 달려요. 내 차는 맨 뒤에서 출발해요. <b>꼴찌만 아니면 이긴 거예요!</b> 1등을 하면 돈과 명성을 가장 많이 받아요.<br>🍀 혼자 달릴 때 10번에 1번쯤 <b>행운의 11대 경주</b>가 나와요. 그때 1등 하면 상금이 <b>2배</b>예요!</p>
     <h2>🎮 운전하는 법</h2>
     <p>◀ ▶ 방향 버튼 · 액셀(빨라져요) · 브레이크(느려져요)<br>키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크<br>풀밭으로 나가면 느려지니 길 위로 달려요.</p>
     <h2>🔥 드리프트와 🚀 부스터</h2>
@@ -434,6 +436,10 @@ const CENTRIFUGAL = 0.3;
 const LAPS_DEFAULT = 3;   // 보통 3바퀴 (그림 트랙은 laps에 적힌 만큼)
 const lapsNow = () => TRACKS[trackNo].laps || LAPS_DEFAULT;
 const OPPONENTS = 9;
+// 행운의 11대 경주: 혼자 달리기에서 10번에 1번꼴로 상대 차가 1대 더 나와요 → 1등 하면 1등 상금 2배 (비밀 트랙·체험·같이 달리기는 빼요)
+const LUCKY_CHANCE = 0.1;
+const LUCKY_PRIZE_X = 2;
+let luckyRace = false;
 const CAR_W = 0.32;           // 자동차 그림 크기 값 (실제 차 폭 = 0.64, 도로 반쪽 = 1)
 // 부딪힘(관통 방지) 숫자 메모지
 const SIDE_GAP = CAR_W * 2 * 0.95;   // 두 차 가운데 사이가 이보다 가까우면 옆으로 겹친 것
@@ -608,7 +614,7 @@ function makePalette(t) {
     start: { road: '#ffffff', grass: t.grass[0], rumble: '#ffffff' },
   };
 }
-const CAR_COLORS = ['#1e88e5','#fdd835','#8e24aa','#43a047','#fb8c00','#00acc1','#3949ab','#f06292','#6d4c41'];
+const CAR_COLORS = ['#1e88e5','#fdd835','#8e24aa','#43a047','#fb8c00','#00acc1','#3949ab','#f06292','#6d4c41','#f5f5f5'];   // 마지막 하양 = 행운의 11대 경주 때만 나오는 차 (기본 내 차 빨강과 안 헷갈리게)
 
 // ================= 트랙 만들기 =================
 let segments = [];
@@ -969,8 +975,8 @@ function resetRace() {
   if (net.on && net.race) { setupMultiGrid(); return; }   // 같이 달리기: 친구 자리 + 남은 자리에 컴퓨터 차
   segments.forEach(s => s.cars = []);
   cars = [];
-  for (let i = 0; i < OPPONENTS; i++) {
-    // 3줄 × 3칸으로 줄 서기, 내 차는 맨 뒤 가운데(10번째)에서 출발
+  for (let i = 0; i < OPPONENTS + (luckyRace ? 1 : 0); i++) {
+    // 3줄 × 3칸으로 줄 서기, 내 차는 맨 뒤 가운데(10번째)에서 출발 · 행운의 11대 경주면 맨 앞줄에 1대 더
     const row = Math.floor(i / 3), lane = i % 3;
     const z = MY_FRONT + SEG * 3 + row * SEG * 5;
     const car = {
@@ -1941,7 +1947,7 @@ function currentRank() {
 }
 // 실시간 순위표: 1등~10등 (상대 차는 색깔 이름, 친구는 별명, 나는 노란 줄)
 const COLOR_NAMES = { '#1e88e5': '파랑', '#fdd835': '노랑', '#8e24aa': '보라', '#43a047': '초록', '#fb8c00': '주황',
-  '#00acc1': '하늘', '#3949ab': '남색', '#f06292': '분홍', '#6d4c41': '갈색' };
+  '#00acc1': '하늘', '#3949ab': '남색', '#f06292': '분홍', '#6d4c41': '갈색', '#f5f5f5': '하양' };
 let lastBoard = '';
 function updateBoard() {
   const box = document.getElementById('board');
@@ -2007,8 +2013,10 @@ function finishRace() {
     document.getElementById('endReward').textContent = `🎁 ${myCar().name} 체험 경주라 돈·명성은 없어요`;
   } else {
     const beatSecret = TRACKS[trackNo].secret && finishRank === 1;   // 비밀 트랙을 깼어요!
-    const gotMoney = beatSecret ? SECRET_PRIZE : Math.round(MONEY_BY_RANK[finishRank - 1] * TRACK_BONUS[trackNo]);
-    const gotFame = FAME_BY_RANK[finishRank - 1];   // 명성은 트랙 배수 없음
+    const ri = Math.min(finishRank, MONEY_BY_RANK.length) - 1;       // 11대 경주의 11등은 10등 보상과 같아요
+    const luckyWin = luckyRace && finishRank === 1;                  // 행운의 11대 경주 1등 → 상금 2배
+    const gotMoney = beatSecret ? SECRET_PRIZE : Math.round(MONEY_BY_RANK[ri] * TRACK_BONUS[trackNo] * (luckyWin ? LUCKY_PRIZE_X : 1));
+    const gotFame = FAME_BY_RANK[ri];   // 명성은 트랙 배수 없음
     if (beatSecret) document.getElementById('endUnlock').textContent = `🎉 비밀 트랙을 깼어요! 상금 ${won(SECRET_PRIZE)}원!`;
     else if (TRACKS[trackNo].secret) document.getElementById('endUnlock').textContent = `1등 하면 비밀 트랙을 깨고 ${won(SECRET_PRIZE)}원을 받아요!`;
     save.money += gotMoney; save.fame += gotFame;
@@ -2017,7 +2025,7 @@ function finishRace() {
       setTimeout(showEnding, 1300);
     }
     saveGame();
-    document.getElementById('endReward').textContent = `💰 +${won(gotMoney)}원 · ⭐ 명성 +${won(gotFame)} (명성 ${won(save.fame)} / ${won(FAME_GOAL)})`;
+    document.getElementById('endReward').textContent = `${luckyWin ? '🍀 행운의 11대 경주 1등! 상금 2배! ' : ''}💰 +${won(gotMoney)}원 · ⭐ 명성 +${won(gotFame)} (명성 ${won(save.fame)} / ${won(FAME_GOAL)})`;
   }
   setTimeout(() => document.getElementById('endPanel').classList.remove('hidden'), 1200);
 }
@@ -2049,6 +2057,9 @@ function startCountdown(no) {
   if (trial.car && trial.used.includes(trial.car)) trial.car = null;   // 체험 차는 경주 1번만 → 다음은 내 차
   if (trial.car) trial.used.push(trial.car);
   raceTrial = trialOn();
+  // 행운의 11대 경주 뽑기 (혼자 달리기 · 체험 아님 · 비밀 트랙 아님일 때만)
+  luckyRace = !net.on && !raceTrial && !TRACKS[no].secret && Math.random() < LUCKY_CHANCE;
+  document.getElementById('luckyMsg').classList.toggle('hidden', !luckyRace);
   resetRace();
   refreshEndButtons();
   state = 'count'; countT = 3;
@@ -2060,7 +2071,7 @@ function tickCountdown(dt) {
   const before = Math.ceil(countT);
   countT -= dt;
   const after = Math.ceil(countT);
-  if (countT <= 0) { state = 'race'; bigMsg.textContent = '출발!'; setTimeout(() => { if (bigMsg.textContent === '출발!') bigMsg.textContent = ''; }, 900); }
+  if (countT <= 0) { state = 'race'; bigMsg.textContent = '출발!'; setTimeout(() => { if (bigMsg.textContent === '출발!') bigMsg.textContent = ''; document.getElementById('luckyMsg').classList.add('hidden'); }, 900); }
   else if (after !== before) bigMsg.textContent = String(after);
 }
 // 트랙 고르기 화면: 잠긴 트랙은 회색 + 자물쇠
@@ -2484,7 +2495,7 @@ document.getElementById('restartBtn').addEventListener('click', () => { if (!net
 document.getElementById('quitBtn').addEventListener('click', () => {   // 나가기: 보상 없이 처음 화면으로
   paused = false; document.getElementById('pausePanel').classList.add('hidden');
   if (net.on) leaveRoom();
-  state = 'title'; speed = 0; bigMsg.textContent = '';
+  state = 'title'; speed = 0; bigMsg.textContent = ''; document.getElementById('luckyMsg').classList.add('hidden');
   showPanel('startPanel');
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !net.on && (state === 'race' || state === 'count')) openPause(); });   // 다른 앱으로 가면 저절로 일시정지
