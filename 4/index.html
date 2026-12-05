@@ -118,6 +118,23 @@
     background:rgba(234,88,12,.92); color:#fff; font-size:20px; font-weight:900; padding:5px 16px; border-radius:14px;
     border:3px solid #fff; opacity:0; transition:opacity .2s; white-space:nowrap; }
   #tireTag.show { opacity:1; }
+  #whoBtn { font-size:16px; font-weight:800; padding:6px 14px; margin:0 0 10px; border-radius:12px; border:3px solid #1f2937;
+    background:#e0e7ff; color:#1f2937; box-shadow:0 3px 0 #1f2937; }
+  #acc { position:absolute; inset:0; z-index:31; background:rgba(17,24,39,.6); display:flex; align-items:center; justify-content:center; }
+  #accBox { background:#fff; border:5px solid #1f2937; border-radius:24px; width:92vw; max-width:560px; max-height:94%;
+    display:flex; flex-direction:column; box-shadow:0 8px 0 #1f2937; overflow:hidden; }
+  #accHead { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; border-bottom:3px solid #e5e7eb; }
+  #accHead b { font-size:24px; }
+  #accClose { font-size:18px; font-weight:800; padding:8px 20px; border-radius:12px; border:3px solid #1f2937; background:#e5e7eb;
+    color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #accBody { padding:10px 22px 18px; overflow-y:auto; text-align:center; font-size:16px; color:#1f2937; line-height:1.5; touch-action:pan-y; }
+  #accBody p { margin:6px 0; } #accBody .small { font-size:14px; color:#b45309; font-weight:700; }
+  #accBody input { display:block; width:80%; max-width:320px; margin:8px auto; font-size:20px; padding:9px 12px; border-radius:12px;
+    border:3px solid #9ca3af; text-align:center; -webkit-user-select:text; user-select:text; touch-action:manipulation; font-family:inherit; }
+  .accBtn { font-size:19px; font-weight:900; padding:9px 26px; margin:6px; border-radius:14px; border:3px solid #1f2937;
+    background:#facc15; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  .accBtn.gray { background:#e5e7eb; }
+  #accHint { min-height:22px; font-weight:800; color:#15803d; margin-top:6px; }
   #rotate { position:absolute; inset:0; z-index:50; background:#111827; color:#fff; display:none; align-items:center;
     justify-content:center; text-align:center; font-size:24px; font-weight:800; line-height:1.6; }
   #rotate.show { display:flex; }
@@ -125,7 +142,7 @@
   /* 휴대폰 가로처럼 낮은 화면 */
   @media (max-height:500px) {
     #mini { width:104px; height:104px; top:8px; }
-    #titleBox { padding:16px 32px 18px; } #titleBox h1 { font-size:44px; } #titleBox p { font-size:14px; margin:4px 0 10px; }
+    #titleBox { padding:10px 28px 12px; } #titleBox h1 { font-size:36px; margin:0 0 2px; } #titleBox p { font-size:13px; margin:2px 0 6px; line-height:1.35; }
     #startBtn { font-size:24px; padding:8px 48px; }
     .pad { width:76px; height:76px; font-size:30px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     #bRight { left:calc(100px + env(safe-area-inset-left)); } #bBrake { right:calc(100px + env(safe-area-inset-right)); font-size:15px; }
@@ -142,7 +159,10 @@
     #shopList { gap:8px; padding:6px 12px 12px; } .card { padding:6px; } .card .ic { font-size:28px; } .card .nm { font-size:15px; }
     .card .st { font-size:11px; } .card .buy { font-size:13px; padding:6px 2px; }
     #mapBtn { top:122px; font-size:13px; padding:4px 8px; }
-    .mapb { font-size:14px; padding:4px 10px; } #mapHint { font-size:12px; margin:4px 0 6px; min-height:15px; }
+    .mapb { font-size:14px; padding:4px 10px; }
+    #whoBtn { font-size:13px; padding:3px 10px; margin-bottom:6px; }
+    #accHead { padding:5px 12px; } #accHead b { font-size:18px; } #accBody { font-size:13px; padding:6px 14px 10px; line-height:1.35; }
+    #accBody input { font-size:17px; padding:5px 10px; margin:5px auto; } .accBtn { font-size:15px; padding:5px 16px; margin:3px; } #mapHint { font-size:12px; margin:4px 0 6px; min-height:15px; }
     #titleBox .tips { font-size:12px; margin-top:8px; } #titleBox .keys { display:none; }
     #tireTag { bottom:calc(52px + env(safe-area-inset-bottom)); font-size:15px; padding:3px 12px; }
   }
@@ -177,6 +197,7 @@
     <h1>부수기</h1>
     <p>풀밭과 도시를 달리며 벽·나무·다른 차·<b>부수는 기계</b>에 부딪혀 봐!<br>많이 부술수록 돈이 쌓여요. 완전히 부서지면 새 차가 나와요.</p>
     <div id="titleMoney"></div>
+    <button id="whoBtn">👤 손님 · 별명으로 저장하기</button>
     <div id="mapPick"></div>
     <div id="mapHint"></div>
     <button id="startBtn">시작</button><button id="shopBtnTitle">🛒 상점</button>
@@ -193,6 +214,32 @@
   </div>
 </div>
 
+<div id="acc" class="hidden">
+  <div id="accBox">
+    <div id="accHead"><b>👤 별명으로 저장</b><button id="accClose">닫기</button></div>
+    <div id="accBody">
+      <div id="accOut">
+        <p>별명과 비밀 숫자 4개로 들어가면 돈·탈것·맵이 <b>서버에 저절로 저장</b>돼요.<br>앱을 지우거나 다른 기기에서도 같은 별명으로 이어서 해요.</p>
+        <p class="small">⚠️ 진짜 이름 말고 별명을 적어 주세요 · 슉쌩 레이싱 별명도 그대로 쓸 수 있어요</p>
+        <input id="accNick" maxlength="10" placeholder="별명 (2~10글자)" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="accPin" maxlength="4" inputmode="numeric" pattern="[0-9]*" type="password" placeholder="비밀 숫자 4개" autocomplete="off">
+        <button class="accBtn" id="accLoginBtn">들어가기</button>
+        <div id="accNew" class="hidden">
+          <p>처음 보는 별명이에요. 새로 만들까요?</p>
+          <button class="accBtn" id="accCreateKeep">지금 기록 가지고 만들기</button>
+          <button class="accBtn gray" id="accCreateFresh">처음부터 만들기</button>
+        </div>
+      </div>
+      <div id="accIn" class="hidden">
+        <p><b id="accName"></b> 별명으로 들어와 있어요.</p>
+        <p id="accSync"></p>
+        <button class="accBtn gray" id="accLogoutBtn">나가기 (손님으로)</button>
+      </div>
+      <div id="accHint"></div>
+    </div>
+  </div>
+</div>
+
 <div id="rotate"><div>🔄<br>아이패드를 옆으로 돌려 주세요</div></div>
 
 <script src="three.min.js"></script>
@@ -204,12 +251,82 @@
 // =========================================================
 const $ = id => document.getElementById(id);
 
-// ---------- 저장 (돈·소리) ----------
+// ---------- 저장 (돈·탈것·맵·소리) — 손님은 이 기기에만, 별명으로 들어가면 서버에도 ----------
 const SAVE_KEY = 'busugi-v1';
+const ACCOUNT_KEY = 'busugi-account';
+let account = null;   // { nick, token } — 별명 계정에 들어와 있으면
+try { account = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null'); } catch (e) {}
+const saveKey = () => account ? SAVE_KEY + ':' + account.nick : SAVE_KEY;
 let save = { money: 0, sound: true };
-try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
+try { Object.assign(save, JSON.parse(localStorage.getItem(saveKey()) || '{}')); } catch (e) {}
 let saveTimer = 0;
-function saveNow() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+function writeLocal() { try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (e) {} }
+function saveNow() { save.updatedAt = Date.now(); writeLocal(); if (account) queuePush(); }
+
+// ---------- 별명 저장 서버 (슉쌩 레이싱과 같은 별명 계정, 부수기 기록은 따로) ----------
+const SERVER = 'https://shukssaeng-server.k2amj2ik.workers.dev', GAME = 'busugi';
+async function api(path, opt = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (account && account.token) headers.Authorization = 'Bearer ' + account.token;
+  const r = await fetch(SERVER + path, { ...opt, headers });
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  j.status = r.status;
+  return j;
+}
+const copyOf = o => JSON.parse(JSON.stringify(o));
+// syncBase = 서버와 마지막으로 똑같았던 기록. 다른 기기가 그 사이 먼저 올렸으면 서버가 거절(409) → 두 기록을 합쳐서 다시 올림
+let syncBase = null, pushTimer = 0, pushDirty = false, pulling = false;
+const baseKey = () => saveKey() + ':base';
+function setBase(sv) { syncBase = sv ? copyOf(sv) : null; try { localStorage.setItem(baseKey(), JSON.stringify(syncBase)); } catch (_) {} }
+function loadBase() { try { syncBase = JSON.parse(localStorage.getItem(baseKey()) || 'null'); } catch (_) { syncBase = null; } }
+const baseStamp = () => syncBase ? (syncBase.updatedAt || 0) : 0;
+// 합치기: 돈은 두 기기에서 각각 늘거나 줄어든 만큼 더하고, 산 탈것·열린 맵은 모두 갖고, 타는 탈것·맵·소리는 이 기기 것
+function mergeSaves(base, mine, theirs) {
+  const out = copyOf(theirs);
+  out.money = Math.max(0, base ? (theirs.money || 0) + (mine.money || 0) - (base.money || 0) : Math.max(theirs.money || 0, mine.money || 0));
+  out.owned = [...new Set([...(theirs.owned || []), ...(mine.owned || [])])];
+  out.maps = [...new Set([...(theirs.maps || []), ...(mine.maps || [])])];
+  out.current = mine.current; out.map = mine.map; out.sound = mine.sound;
+  out.updatedAt = Date.now();
+  return out;
+}
+function queuePush() { pushDirty = true; if (!pushTimer) pushTimer = setTimeout(() => pushNow(), 2000); refreshSync(); }
+async function pushNow(keepalive) {
+  clearTimeout(pushTimer); pushTimer = 0;
+  if (!account || !pushDirty) return;
+  pushDirty = false;
+  const sent = copyOf(save);
+  try {
+    const j = await api('/save?game=' + GAME, { method: 'PUT', body: JSON.stringify({ save: sent, base: baseStamp() }), keepalive: !!keepalive });
+    if (j.status === 401) { sessionExpired(); return; }
+    if (j.status === 409 && j.save) {   // 다른 기기가 먼저 올렸어요 → 합쳐서 다시
+      const merged = mergeSaves(syncBase, save, j.save);
+      setBase(j.save); applyLoaded(merged); pushDirty = true; setTimeout(() => pushNow(), 300);
+      return;
+    }
+    if (j.ok) setBase(sent); else pushDirty = true;
+  } catch (_) { pushDirty = true; }
+  refreshSync();
+}
+// 켤 때·다시 돌아왔을 때: 서버 기록과 맞추기
+async function syncOnStart() {
+  if (!account || pulling) return;
+  pulling = true;
+  try {
+    loadBase();
+    const j = await api('/save?game=' + GAME);
+    if (j.status === 401) { sessionExpired(); return; }
+    if (!j.ok) return;
+    const srv = j.save, mineChanged = !syncBase || (save.updatedAt || 0) !== baseStamp();
+    if (!srv) { queuePush(); return; }
+    if (syncBase && (srv.updatedAt || 0) === baseStamp()) { if (mineChanged) queuePush(); return; }   // 서버는 그대로
+    const next = mineChanged ? mergeSaves(syncBase, save, srv) : copyOf(srv);   // 다른 기기가 바꿨어요
+    setBase(srv); applyLoaded(next);
+    if (mineChanged) queuePush();
+  } catch (_) {} finally { pulling = false; refreshSync(); }
+}
+window.addEventListener('online', () => { if (pushDirty) pushNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (pushDirty) pushNow(true); } else syncOnStart(); });
 
 // ---------- 숫자 메모지 (여기 숫자를 바꾸면 게임 느낌이 바뀜) ----------
 const TOP_SPEED = 30;        // 최고 속도 (m/초) = 108 km/h
@@ -278,6 +395,7 @@ const MAPS = {
 };
 let world = new THREE.Group(); scene.add(world);   // 지금 맵의 모든 것 (맵을 바꾸면 통째로 바꿈)
 let SPAWN = MAPS[1].spawn;
+let builtMap = 0;   // 지금 만들어져 있는 맵
 
 let seed = 7;
 function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -643,6 +761,7 @@ function buildWorld(n) {
   seed = n === 2 ? 11 : 7;
   const M = MAPS[n];
   SPAWN = M.spawn;
+  builtMap = n;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2 + 200, WORLD * 2 + 200), lam(M.ground));
   ground.rotation.x = -Math.PI / 2;
   world.add(ground);
@@ -682,31 +801,38 @@ function groundAt(x, z) {
 //  mass = 무게(무거우면 다른 차를 잘 밀고 잘 부숨) · turn = 방향 바꾸는 빠르기
 // =========================================================
 const VEHICLES = {
-  car:   { name: '빨간 자동차', icon: '🚗', price: 0,    color: 0xdc2626, top: 30, accel: 9,  armor: 1,   mass: 1,    turn: 1.5,
+  car:   { name: '빨간 자동차', icon: '🚗', price: 0,    color: 0xdc2626, seat: [-0.42, 1.0, -0.2], rider: 'pop', top: 30, accel: 9,  armor: 1,   mass: 1,    turn: 1.5,
            circles: [1.25, -1.25], r: 1.0, height: 1.75, eye: [-0.42, 1.68, -0.3], look: [-0.42, 1.4, 12], cam: [8, 3.4], hood: [1.4, 1.1], pitch: 1, blob: [1.25, 2.4] },
   rc:    { name: 'RC카', icon: '🕹️', price: 300,  color: 0x22c55e, top: 22, accel: 14, armor: 0.4, mass: 0.25, turn: 2.3,
            circles: [0.55, -0.55], r: 0.45, height: 0.8, eye: [0, 0.6, 0.75], look: [0, 0.45, 12], cam: [4, 1.7], hood: [0.6, 0.5], pitch: 2.2, blob: [0.6, 1.1] },
-  bike:  { name: '오토바이', icon: '🏍️', price: 800,  color: 0x1d4ed8, top: 40, accel: 14, armor: 0.6, mass: 0.5,  turn: 1.9, steerAxis: 'y',
+  bike:  { name: '오토바이', icon: '🏍️', price: 800,  color: 0x1d4ed8, seat: [0, 1.4, -0.4], rider: 'ride', top: 40, accel: 14, armor: 0.6, mass: 0.5,  turn: 1.9, steerAxis: 'y',
            circles: [0.8, -0.8], r: 0.5, height: 1.8, eye: [0, 1.95, -0.45], look: [0, 1.5, 12], cam: [6, 2.6], hood: [0.5, 0.9], pitch: 1.5, blob: [0.5, 1.3] },
-  truck: { name: '트럭', icon: '🚚', price: 1500, color: 0xf59e0b, top: 26, accel: 6,  armor: 2.2, mass: 3,    turn: 1.1,
+  truck: { name: '트럭', icon: '🚚', price: 1500, color: 0xf59e0b, seat: [-0.6, 2.0, 2.3], rider: 'pop', top: 26, accel: 6,  armor: 2.2, mass: 3,    turn: 1.1,
            circles: [2.3, 0, -2.3], r: 1.3, height: 3.3, eye: [-0.6, 2.62, 2.2], look: [-0.6, 2.25, 14], cam: [12, 5], hood: [3.2, 1.6], pitch: 0.7, blob: [1.5, 4.2] },
-  bus:   { name: '버스', icon: '🚌', price: 2500, color: 0xfacc15, top: 24, accel: 5,  armor: 2.5, mass: 3.5,  turn: 0.9,
+  bus:   { name: '버스', icon: '🚌', price: 2500, color: 0xfacc15, seat: [-0.75, 1.8, 4.3], rider: 'pop', top: 24, accel: 5,  armor: 2.5, mass: 3.5,  turn: 0.9,
            circles: [3.9, 1.3, -1.3, -3.9], r: 1.35, height: 3.4, eye: [-0.75, 2.62, 4.35], look: [-0.75, 2.2, 16], cam: [14, 5.5], hood: [5, 1.2], pitch: 0.6, blob: [1.6, 6] },
-  s4:    { name: 'S4 경주차', icon: '🏎️', price: 4000, color: 0x2563eb, top: 50, accel: 16, armor: 0.9, mass: 0.9,  turn: 1.7,
+  s4:    { name: 'S4 경주차', icon: '🏎️', price: 4000, color: 0x2563eb, seat: [0, 0.8, -0.12], rider: 'ride', top: 50, accel: 16, armor: 0.9, mass: 0.9,  turn: 1.7,
            circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.3, blob: [1.1, 2.7] },
-  s1:    { name: 'S1 경주차', icon: '🏎️', price: 6000, color: 0xdc2626, top: 61, accel: 20, armor: 0.9, mass: 0.9,  turn: 1.7,
+  s1:    { name: 'S1 경주차', icon: '🏎️', price: 6000, color: 0xdc2626, seat: [0, 0.8, -0.12], rider: 'ride', top: 61, accel: 20, armor: 0.9, mass: 0.9,  turn: 1.7,
            circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.4, blob: [1.1, 2.7] },
 };
 const VEHICLE_ORDER = ['car', 'rc', 'bike', 'truck', 'bus', 's4', 's1'];
-if (!Array.isArray(save.owned)) save.owned = ['car'];
-if (!save.owned.includes('car')) save.owned.unshift('car');
-if (!VEHICLES[save.current] || !save.owned.includes(save.current)) save.current = 'car';
 // 맵: 탈것을 모두 사면 맵 2(공사장)가 열림
 function ownedCount() { return VEHICLE_ORDER.filter(k => save.owned.includes(k)).length; }
 function allOwned() { return ownedCount() === VEHICLE_ORDER.length; }
-if (!Array.isArray(save.maps)) save.maps = [1];
-if (allOwned() && !save.maps.includes(2)) save.maps.push(2);
-if (!save.maps.includes(save.map)) save.map = 1;
+function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 않게
+  save.money = Math.max(0, +save.money || 0);
+  if (save.sound === undefined) save.sound = true;
+  if (!Array.isArray(save.owned)) save.owned = ['car'];
+  save.owned = save.owned.filter(k => VEHICLES[k]);
+  if (!save.owned.includes('car')) save.owned.unshift('car');
+  if (!VEHICLES[save.current] || !save.owned.includes(save.current)) save.current = 'car';
+  if (!Array.isArray(save.maps)) save.maps = [1];
+  if (!save.maps.includes(1)) save.maps.unshift(1);
+  if (allOwned() && !save.maps.includes(2)) save.maps.push(2);
+  if (!save.maps.includes(save.map)) save.map = 1;
+}
+fixSave();
 
 // ---------- 탈것 모양 만들기 도우미 ----------
 function segBox(w, h, l) {
@@ -837,7 +963,7 @@ function buildBike(g, color) {
   const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.05), lam(0xfef9c3)); lamp.position.set(0, -0.16, 0.22); steer.add(lamp);
   const bumpers = [part(g, new THREE.BoxGeometry(0.18, 0.06, 0.5), mat, 0, 0.86, 0.85),
                    part(g, new THREE.BoxGeometry(0.2, 0.06, 0.5), mat, 0, 0.86, -0.85)];
-  return { body, cab, doors: [], bumpers, wheels, steer, hideFP: [helmet] };
+  return { body, cab, doors: [], bumpers, wheels, steer, hideFP: [helmet], riderParts: [cab, helmet] };
 }
 
 // 경주차 S4·S1 (바퀴가 드러난 낮은 차)
@@ -847,7 +973,7 @@ function buildFormula(g, color) {
   part(g, new THREE.BoxGeometry(0.5, 0.26, 1.0), mat, 0, 0.42, 2.7);                       // 코
   part(g, new THREE.BoxGeometry(0.16, 0.02, 4.2), lam(0xffffff), 0, 0.7, 0.3);            // 흰 줄
   const cab = part(g, segBox(0.75, 0.45, 1.5), mat, 0, 0.9, -1.0);                          // 엔진 덮개
-  part(g, new THREE.SphereGeometry(0.2, 14, 10), lam(0xfde047), 0, 0.98, -0.12);            // 헬멧
+  const helmet = part(g, new THREE.SphereGeometry(0.2, 14, 10), lam(0xfde047), 0, 0.98, -0.12);   // 헬멧
   const bumpers = [part(g, new THREE.BoxGeometry(1.9, 0.07, 0.45), lam(0x111827), 0, 0.25, 3.0),
                    part(g, new THREE.BoxGeometry(1.5, 0.07, 0.5), mat, 0, 1.18, -2.2)];
   for (const sd of [-0.4, 0.4]) part(g, new THREE.BoxGeometry(0.05, 0.5, 0.2), lam(0x111827), sd, 0.9, -2.2);
@@ -858,7 +984,7 @@ function buildFormula(g, color) {
     addWheel(g, wheels, sx * 0.95, 0.46, -1.55, 0.46, 0.5, false, sx, -1);
   }
   const steer = addSteerWheel(g, 0, 0.74, 0.5, 0.09, -0.3);
-  return { body, cab, doors, bumpers, wheels, steer };
+  return { body, cab, doors, bumpers, wheels, steer, riderParts: [helmet] };
 }
 
 function makeVehicle(type, color) {
@@ -1071,6 +1197,7 @@ function loseWheel(car, L, nx, nz) {
 }
 function wreck(car, nx, nz) {
   car.wrecked = true; car.wreckT = 0;
+  ejectRider(car);
   for (const d of car.doors) detach(car, d, nx, nz);
   for (const b of car.bumpers) detach(car, b, nx, nz);
   for (let i = 0; i < 2; i++) { const w = car.wheels.find(w => !w.lost); if (w) { w.lost = true; detach(car, w.pivot, nx, nz); } }
@@ -1084,6 +1211,82 @@ function wreck(car, nx, nz) {
     playerWreckT = NEW_CAR_DELAY;
   } else {
     car.removeAt = 25; // 25초 뒤 새것으로 다시 나옴
+  }
+}
+
+// ---------- 완전히 부서지면 타고 있던 사람이 날아감 (2026-12-05 아이 요청) ----------
+const people = [];
+const SHIRTS = [0x2563eb, 0x16a34a, 0xdc2626, 0x9333ea, 0xf59e0b, 0x0891b2];
+function makePerson(helmetColor) {
+  const outer = new THREE.Group(); outer.rotation.order = 'YXZ';
+  const g = new THREE.Group(); g.position.y = -0.9; outer.add(g);   // 몸 가운데를 중심으로 빙글빙글
+  const shirt = lam(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]), pants = lam(0x1e3a8a), skin = lam(0xf5c9a0);
+  const legs = [-0.11, 0.11].map(x => { const pv = new THREE.Group(); pv.position.set(x, 0.8, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.8, 0.2), pants); m.position.y = -0.4; pv.add(m); g.add(pv); return pv; });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.6, 0.26), shirt); body.position.y = 1.1; g.add(body);
+  const arms = [-1, 1].map(sd => { const pv = new THREE.Group(); pv.position.set(sd * 0.31, 1.36, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.6, 0.16), shirt); m.position.y = -0.3; pv.add(m); g.add(pv); return pv; });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 9), skin); head.position.y = 1.58; g.add(head);
+  if (helmetColor != null) { const hm = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 9), lam(helmetColor)); hm.position.y = 1.62; g.add(hm); }
+  scene.add(outer);
+  return { outer, legs, arms };
+}
+function ejectRider(car) {
+  const spec = car.spec;
+  if (!spec.seat || car.ejected) return;
+  car.ejected = true;
+  if (car.riderParts) for (const m of car.riderParts) m.visible = false;
+  const c = Math.cos(car.h), s = Math.sin(car.h), [lx, ly, lz] = spec.seat;
+  const x = car.x + lx * c + lz * s, z = car.z - lx * s + lz * c, y = car.y + ly * car.crushed;
+  const fx = Math.sin(car.h), fz = Math.cos(car.h), sx = -c, sz = s;   // 앞 / 왼쪽(운전석 쪽)
+  let vx, vy, vz;
+  if (car.crushed < 0.9) { const side = Math.random() < 0.5 ? 1 : -1; vx = sx * 10 * side; vz = sz * 10 * side; vy = 4; }   // 기계에 눌리면 옆으로 쏙
+  else if (spec.rider === 'ride') { vx = car.vx * 0.9 + fx * 3; vz = car.vz * 0.9 + fz * 3; vy = 7 + Math.random() * 2; }   // 앞으로 붕
+  else { vx = car.vx * 0.6 + sx * 5; vz = car.vz * 0.6 + sz * 5; vy = 8 + Math.random() * 2; }   // 문으로 튀어나옴
+  const hc = spec.rider === 'ride' ? (car.type === 'bike' ? car.color : 0xfde047) : null;
+  const P = makePerson(hc);
+  Object.assign(P, { x, y: y + 0.4, z, vx, vy, vz, h: car.h, rx: 0, rz: 0, wx: (Math.random() - 0.5) * 16, wy: (Math.random() - 0.5) * 6, wz: (Math.random() - 0.5) * 16, t: 0, rest: false });
+  people.push(P);
+  while (people.length > 10) removePerson(people[0]);
+}
+function removePerson(P) {
+  scene.remove(P.outer); P.outer.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  const i = people.indexOf(P); if (i >= 0) people.splice(i, 1);
+}
+function clearPeople() { while (people.length) removePerson(people[0]); }
+function updatePeople(dt) {
+  for (const P of people.slice()) {
+    P.t += dt;
+    if (P.t > 25) { removePerson(P); continue; }
+    if (!P.rest) {
+      P.vy -= GRAVITY * dt;
+      P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
+      P.h += P.wy * dt; P.rx += P.wx * dt; P.rz += P.wz * dt;
+      for (const b of boxes) if (P.x > b.x0 && P.x < b.x1 && P.z > b.z0 && P.z < b.z1 && P.y < b.h) {   // 벽에 부딪혀 튕김
+        P.x -= P.vx * dt; P.z -= P.vz * dt; P.vx *= -0.4; P.vz *= -0.4; break;
+      }
+      P.x = Math.max(-WORLD + 1.5, Math.min(WORLD - 1.5, P.x)); P.z = Math.max(-WORLD + 1.5, Math.min(WORLD - 1.5, P.z));
+      const g = groundAt(P.x, P.z);
+      if (P.y < g + 0.3) {
+        P.y = g + 0.3;
+        if (P.vy < -3) { P.vy = -P.vy * 0.35; P.vx *= 0.6; P.vz *= 0.6; P.wx *= 0.6; P.wz *= 0.6; if (Math.hypot(P.x - player.x, P.z - player.z) < 40) playThump(0.25); }
+        else {
+          P.vy = 0; const f = Math.exp(-5 * dt); P.vx *= f; P.vz *= f; P.wx *= f; P.wy *= f; P.wz *= f;
+          if (P.vx * P.vx + P.vz * P.vz < 0.3) P.rest = true;
+        }
+      }
+      // 날아가는 동안 팔다리 버둥버둥
+      P.arms[0].rotation.z = -1.3 - Math.sin(P.t * 18) * 0.8; P.arms[1].rotation.z = 1.3 + Math.sin(P.t * 18 + 1) * 0.8;
+      P.legs[0].rotation.x = Math.sin(P.t * 16) * 0.8; P.legs[1].rotation.x = -Math.sin(P.t * 16) * 0.8;
+    } else {
+      // 바닥에 대자로 누움
+      const k = Math.min(1, dt * 6);
+      P.rx += (-Math.PI / 2 - P.rx) * k; P.rz += (0 - P.rz) * k;
+      P.y += (groundAt(P.x, P.z) + 0.16 - P.y) * k;
+      P.arms[0].rotation.z += (-1.2 - P.arms[0].rotation.z) * k; P.arms[1].rotation.z += (1.2 - P.arms[1].rotation.z) * k;
+      P.legs[0].rotation.set(0, 0, -0.25); P.legs[1].rotation.set(0, 0, 0.25);
+    }
+    if (P.t > 24.5) P.outer.scale.setScalar(Math.max(0.01, (25 - P.t) / 0.5));
+    P.outer.position.set(P.x, P.y, P.z);
+    P.outer.rotation.set(P.rx % (Math.PI * 2), P.h, P.rz % (Math.PI * 2));
   }
 }
 
@@ -1467,10 +1670,33 @@ let firstPerson = false;
 const camPos = new THREE.Vector3(SPAWN.x + 8, 4, SPAWN.z);
 const camLook = new THREE.Vector3();
 const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3();
+// 뒤에서 보는 화면: 빈 화면을 손가락으로 밀면 차 둘레를 돌며 봄, 손을 떼고 2초 뒤 천천히 차 뒤로 (2026-12-05 아이 요청)
+let camYaw = 0, camLift = 0, camDrag = null, camIdle = 99;
+const CAM_BACK_AFTER = 2;     // 손을 떼고 이만큼(초) 지나면 차 뒤로 돌아옴
+const camEl = renderer.domElement;
+camEl.addEventListener('pointerdown', e => {
+  if (state !== 'play' || firstPerson || shopOpen || camDrag) return;
+  camDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { camEl.setPointerCapture(e.pointerId); } catch (_) {}
+});
+camEl.addEventListener('pointermove', e => {
+  if (!camDrag || e.pointerId !== camDrag.id) return;
+  const dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y;
+  camDrag.x = e.clientX; camDrag.y = e.clientY;
+  camYaw -= dx * 0.008; camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
+  camLift = Math.max(-0.55, Math.min(2, camLift - dy * 0.008));   // 위로 밀면 높이서 봄
+  camIdle = 0;
+});
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) camEl.addEventListener(t, e => { if (camDrag && e.pointerId === camDrag.id) { camDrag = null; camIdle = 0; } });
 function updateCamera(dt, snap) {
   const car = player;
+  if (!camDrag) {
+    camIdle += dt;
+    if (camIdle > CAM_BACK_AFTER) { const k = Math.exp(-2.2 * dt); camYaw *= k; camLift *= k; if (Math.abs(camYaw) < 0.003) camYaw = 0; if (Math.abs(camLift) < 0.003) camLift = 0; }
+  }
+  if (firstPerson) { camYaw = 0; camLift = 0; }
   const fp = firstPerson && !car.wrecked;
-  if (car.hideFP) for (const m of car.hideFP) m.visible = !fp;
+  if (car.hideFP) for (const m of car.hideFP) m.visible = !fp && !car.ejected;   // 날아간 사람은 다시 보이지 않게
   if (fp) {
     car.group.updateMatrixWorld(true);
     tmpV.set(...car.spec.eye); car.group.localToWorld(tmpV);
@@ -1480,9 +1706,9 @@ function updateCamera(dt, snap) {
     if (camera.fov !== 75) { camera.fov = 75; camera.updateProjectionMatrix(); }
   } else {
     const fx = Math.sin(car.h), fz = Math.cos(car.h);
-    const cd = car.spec.cam[0];
-    tmpV.set(car.x - fx * cd, car.y + car.spec.cam[1], car.z - fz * cd);
-    if (snap) camPos.copy(tmpV); else camPos.lerp(tmpV, 1 - Math.exp(-5 * dt));
+    const ca = car.h + camYaw, cd = car.spec.cam[0] * (1 + Math.max(0, camLift) * 0.25);
+    tmpV.set(car.x - Math.sin(ca) * cd, car.y + car.spec.cam[1] * (1 + camLift), car.z - Math.cos(ca) * cd);
+    if (snap) camPos.copy(tmpV); else camPos.lerp(tmpV, 1 - Math.exp(-(camDrag || camYaw !== 0 ? 12 : 5) * dt));
     camPos.y = Math.max(camPos.y, groundAt(camPos.x, camPos.z) + 1);
     camLook.set(car.x + fx * 3, car.y + car.spec.height * 0.6, car.z + fz * 3);
     camera.position.copy(camPos); camera.lookAt(camLook);
@@ -1665,6 +1891,7 @@ tapButton('newBtn', newCar);
 tapButton('soundBtn', () => { initAudio(); setSound(!save.sound); });
 
 window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;   // 별명 적는 중
   keys[e.code] = true;
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
@@ -1776,9 +2003,11 @@ function renderMapPick() {
   const other = MAPS[save.map === 1 ? 2 : 1].name;
   $('mapBtn').textContent = '🗺 ' + other + rideJosa(other);
 }
-function switchMap(n) {
+function switchMap(n, quiet) {
   if (!save.maps.includes(n)) return;
-  save.map = n; saveNow();
+  save.map = n;
+  if (!quiet) saveNow();
+  clearPeople();
   for (const c of cars.slice()) removeCar(c);
   for (const d of debris) scene.remove(d.obj);
   debris.length = 0;
@@ -1793,6 +2022,89 @@ function switchMap(n) {
   if (state === 'play') showBanner(MAPS[n].icon + ' ' + MAPS[n].name + '에 왔어요!');
 }
 tapButton('mapBtn', () => switchMap(save.map === 1 ? 2 : 1));
+// =========================================================
+//  별명으로 저장 (화면)
+// =========================================================
+// 받아 온 기록을 게임에 적용 (탈것·맵이 바뀌었으면 화면도 바꿈)
+function applyLoaded(sv) {
+  save = Object.assign({ money: 0, sound: true }, copyOf(sv || {}));
+  fixSave();
+  writeLocal();
+  $('soundBtn').textContent = save.sound ? '🔊' : '🔇';
+  if (builtMap !== save.map) switchMap(save.map, true);
+  else if (player && player.type !== save.current) { removeCar(player); playerWreckT = 0; spawnPlayer(); updateCamera(0, true); }
+  renderMapPick(); updateTitleMoney(); refreshWho();
+  if (shopOpen) renderShop();
+}
+function refreshSync() {
+  const el = $('accSync'); if (!el) return;
+  el.textContent = !account ? '' : pushDirty ? '☁️ 저장하는 중… (인터넷이 없으면 나중에 올려요)' : '☁️ 서버에 저장됐어요';
+}
+function refreshWho() {
+  $('whoBtn').textContent = account ? '👤 ' + account.nick + ' · ☁️ 저장 중' : '👤 손님 · 별명으로 저장하기';
+  $('accOut').classList.toggle('hidden', !!account);
+  $('accIn').classList.toggle('hidden', !account);
+  if (account) $('accName').textContent = account.nick;
+  $('accNew').classList.add('hidden');
+  refreshSync();
+}
+function guestSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (_) { return null; } }
+function sessionExpired() {
+  account = null; try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+  applyLoaded(guestSave());
+  $('accHint').textContent = '별명 계정에서 나왔어요. 다시 들어와 주세요.';
+}
+async function doLogin(create, keep) {
+  const nick = $('accNick').value.trim(), pin = $('accPin').value.trim(), hint = $('accHint');
+  if (nick.length < 2) { hint.textContent = '별명을 2글자 넘게 적어 주세요'; return; }
+  if (!/^\d{4}$/.test(pin)) { hint.textContent = '비밀 숫자는 숫자 4개예요'; return; }
+  hint.textContent = '들어가는 중…';
+  const body = { nick, pin, game: GAME };
+  if (create) { body.create = true; if (keep) body.save = { ...save, updatedAt: Date.now() }; }
+  let j;
+  try { j = await api('/login', { method: 'POST', body: JSON.stringify(body) }); }
+  catch (_) { hint.textContent = '인터넷 연결을 확인해 주세요'; return; }
+  if (j.need === 'create') {
+    hint.textContent = '';
+    $('accCreateKeep').textContent = '지금 기록 가지고 만들기 (💰' + won(save.money) + ')';
+    $('accNew').classList.remove('hidden');
+    return;
+  }
+  if (!j.ok) { hint.textContent = j.error || '들어가지 못했어요'; return; }
+  const before = copyOf(save);   // 손님으로 하던 기록
+  account = { nick: j.nick, token: j.token };
+  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {}
+  // 이 기기에 남은 그 별명 기록 / 서버 기록 / (이 게임은 처음이면) 지금 하던 기록 중에서 고름
+  let local = null; try { local = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (_) {}
+  let use = j.save, push = false;
+  if (local && (!use || (local.updatedAt || 0) > (use.updatedAt || 0))) { use = local; push = true; }
+  if (!use) { use = before; push = true; }   // 슉쌩 레이싱 별명으로 부수기는 처음 → 지금 기록을 가지고 감
+  setBase(j.save || { updatedAt: 0, money: 0 });
+  applyLoaded(use);
+  if (push) saveNow();
+  $('accPin').value = ''; hint.textContent = '';
+  refreshWho();
+  hint.textContent = j.created ? '🎉 별명 「' + j.nick + '」 계정을 만들었어요! 이제 저절로 서버에 저장돼요' : '👋 어서 와요, ' + j.nick + '! 이제 저절로 서버에 저장돼요';
+}
+async function doLogout() {
+  if (!account) return;
+  await pushNow();
+  try { api('/logout', { method: 'POST' }); } catch (_) {}
+  account = null; try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+  applyLoaded(guestSave());
+  $('accHint').textContent = '손님으로 바뀌었어요 (이 기기에만 저장)';
+}
+function openAcc() { $('accHint').textContent = ''; refreshWho(); $('acc').classList.remove('hidden'); }
+function closeAcc() { $('acc').classList.add('hidden'); }
+$('whoBtn').addEventListener('click', openAcc);
+$('accClose').addEventListener('click', closeAcc);
+$('accLoginBtn').addEventListener('click', () => doLogin(false));
+$('accCreateKeep').addEventListener('click', () => doLogin(true, true));
+$('accCreateFresh').addEventListener('click', () => doLogin(true, false));
+$('accLogoutBtn').addEventListener('click', doLogout);
+$('accPin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(false); });
+refreshWho();
+
 tapButton('shopBtn', openShop);
 $('shopBtnTitle').addEventListener('click', openShop);
 $('shopClose').addEventListener('click', closeShop);
@@ -1866,6 +2178,7 @@ function frame(now) {
   }
   updatePool(smokePool, dt); updatePool(firePool, dt);
   updateDebris(dt);
+  updatePeople(dt);
   tireEffects(player, dt);
   calcRpm(dt);
   updateEngineSound(currentRpm, player.throttle || 0);
@@ -1876,6 +2189,7 @@ function frame(now) {
 }
 updateCamera(0, true);
 requestAnimationFrame(frame);
+syncOnStart();   // 별명으로 들어와 있으면 서버 기록과 맞추기
 </script>
 </body>
 </html>
