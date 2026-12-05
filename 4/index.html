@@ -105,6 +105,11 @@
   #bBrake { right:calc(124px + env(safe-area-inset-right)); font-size:19px; background:rgba(254,202,202,.92); }
   #bGas { right:calc(16px + env(safe-area-inset-right)); font-size:24px; background:rgba(187,247,208,.92); }
   #bBrake.on { background:#fca5a5; } #bGas.on { background:#86efac; }
+  /* 깜빡이 (2026-12-05 아이 요청): 계기판 양옆 */
+  .sig { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); width:64px; height:56px; border-radius:16px; padding:0;
+    border:3px solid #1f2937; background:rgba(17,24,39,.85); color:#f59e0b; font-size:28px; font-weight:900; box-shadow:0 4px 0 #1f2937; }
+  .sig.lit { background:#f59e0b; color:#fff; }
+  #sigL { left:calc(50% - 228px); } #sigR { right:calc(50% - 228px); }
   #banner { position:absolute; left:50%; top:34%; transform:translate(-50%,-50%); background:rgba(220,38,38,.92); color:#fff;
     font-size:30px; font-weight:900; padding:14px 30px; border-radius:20px; border:4px solid #fff; white-space:pre; text-align:center; line-height:1.35;
     opacity:0; transition:opacity .25s; }
@@ -201,6 +206,8 @@
     #bRight { left:calc(100px + env(safe-area-inset-left)); } #bBrake { right:calc(100px + env(safe-area-inset-right)); font-size:15px; }
     #bGas { font-size:19px; }
     #meter { font-size:17px; padding:6px 14px; bottom:calc(10px + env(safe-area-inset-bottom)); }
+    .sig { width:52px; height:46px; font-size:22px; bottom:calc(10px + env(safe-area-inset-bottom)); }
+    #sigL { left:calc(50% - 184px); } #sigR { right:calc(50% - 184px); }
     #money { font-size:17px; padding:4px 12px; } #dmgWrap { font-size:12px; } #dmgBar { width:80px; }
     #topRight button { font-size:14px; padding:6px 9px; }
     #banner { font-size:22px; }
@@ -249,6 +256,8 @@
     <button id="viewBtn">👁 1인칭</button><button id="newBtn">🔄 새 차</button><button id="shopBtn">🛒 상점</button><button id="soundBtn">🔊</button>
   </div>
   <div id="meter"><b id="rpm">900</b> rpm &nbsp;&nbsp; <i id="kmh">0</i> km/h</div>
+  <button class="sig" id="sigL" aria-label="왼쪽 깜빡이">⇦</button>
+  <button class="sig" id="sigR" aria-label="오른쪽 깜빡이">⇨</button>
   <button class="pad" id="bLeft">◀</button>
   <button class="pad" id="bRight">▶</button>
   <button class="pad" id="bBrake">브레이크</button>
@@ -1360,6 +1369,10 @@ const VEHICLES = {
            circles: [1.25, -1.25], r: 1.0, height: 1.75, eye: [-0.42, 1.68, -0.3], look: [-0.42, 1.4, 12], cam: [8, 3.4], hood: [1.4, 1.1], pitch: 1, blob: [1.25, 2.4] },
   rc:    { name: 'RC카', icon: '🕹️', price: 300,  color: 0x22c55e, dent: 0.45, top: 22, accel: 14, armor: 0.4, mass: 0.25, turn: 2.3,
            circles: [0.55, -0.55], r: 0.45, height: 0.8, eye: [0, 0.6, 0.75], look: [0, 0.45, 12], cam: [4, 1.7], hood: [0.6, 0.5], pitch: 2.2, blob: [0.6, 1.1] },
+  // 자전거 (2026-12-05 아이 요청: RC카 다음, RC카보다 느리게, 200원쯤) — 페달이 돌고 엔진 소리 없음(quiet)
+  cycle: { name: '자전거', icon: '🚲', price: 200,  color: 0x06b6d4, seat: [0, 1.35, -0.25], rider: 'ride', helmet: 'color', lean: true, dent: 0.6, quiet: true,
+           top: 12, accel: 6, armor: 0.3, mass: 0.25, turn: 2.2, steerAxis: 'y',
+           circles: [0.55, -0.55], r: 0.4, height: 1.8, eye: [0, 1.62, -0.15], look: [0, 0.6, 12], cam: [5, 2.4], hood: [0.5, 0.8], pitch: 1.5, blob: [0.4, 1.1] },
   bike:  { name: '오토바이', icon: '🏍️', price: 800,  color: 0x1d4ed8, seat: [0, 1.4, -0.4], rider: 'ride', helmet: 'color', lean: true, dent: 0.6, top: 40, accel: 14, armor: 0.6, mass: 0.5,  turn: 1.9, steerAxis: 'y',
            circles: [0.8, -0.8], r: 0.5, height: 1.8, eye: [0, 1.95, -0.45], look: [0, 1.5, 12], cam: [6, 2.6], hood: [0.5, 0.9], pitch: 1.5, blob: [0.5, 1.3] },
   truck: { name: '트럭', icon: '🚚', price: 1500, color: 0xf59e0b, seat: [-0.6, 2.0, 2.3], rider: 'pop', top: 26, accel: 6,  armor: 2.2, mass: 3,    turn: 1.1,
@@ -1370,6 +1383,11 @@ const VEHICLES = {
            circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.3, blob: [1.1, 2.7] },
   s1:    { name: 'S1 경주차', icon: '🏎️', price: 6000, color: 0xdc2626, seat: [0, 0.8, -0.12], rider: 'ride', top: 61, accel: 20, armor: 0.9, mass: 0.9,  turn: 1.7,
            circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.4, blob: [1.1, 2.7] },
+  // 더 빠른 경주차 2대 (2026-12-05 아이가 이름·값 고름: 번개 250km 8천원 / 초음속 300km 1만2천원)
+  bolt:  { name: '번개 경주차', icon: '⚡', price: 8000, color: 0xfacc15, seat: [0, 0.8, -0.12], rider: 'ride', top: 69.5, accel: 27, armor: 0.9, mass: 0.9,  turn: 1.7,
+           circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.5, blob: [1.1, 2.7] },
+  sonic: { name: '초음속 경주차', icon: '💨', price: 12000, color: 0x7c3aed, seat: [0, 0.8, -0.12], rider: 'ride', top: 83.4, accel: 33, armor: 0.9, mass: 0.9,  turn: 1.7,
+           circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8.5, 3], hood: [-1.6, 0.9], pitch: 1.6, blob: [1.1, 2.7] },
   // ---- 🚧 공사장 탈것 (2026-12-05 아이가 고름) ----
   dump:      { map: 2, name: '덤프트럭', icon: '🚛', price: 5000, color: 0xeab308, seat: [-0.6, 2.4, 2.6], rider: 'pop', top: 24, accel: 6, armor: 3, mass: 4, turn: 1.0,
                circles: [2.5, 0, -2.5], r: 1.4, height: 3.5, eye: [-0.6, 3.0, 2.8], look: [-0.6, 2.6, 14], cam: [13, 5.6], hood: [3.3, 1.9], pitch: 0.65, blob: [1.6, 4.4] },
@@ -1403,7 +1421,7 @@ const VEHICLES = {
   rocket:    { map: 5, name: '로켓 자동차', icon: '🚀', price: 15000, color: 0xdc2626, seat: [0, 1.1, -0.2], rider: 'pop', top: 70, accel: 22, armor: 0.8, mass: 1, turn: 1.5,
                circles: [1.6, -1.4], r: 0.9, height: 1.6, eye: [0, 1.52, -0.15], look: [0, 1.2, 12], cam: [9, 3.2], hood: [-2.6, 0.9], pitch: 1.9, blob: [1.1, 3.0] },
 };
-const VEHICLE_ORDER = ['car', 'rc', 'bike', 'truck', 'bus', 's4', 's1', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
+const VEHICLE_ORDER = ['car', 'rc', 'cycle', 'bike', 'truck', 'bus', 's4', 's1', 'bolt', 'sonic', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
                        'junk', 'garbage', 'monster', 'rover', 'spacetank', 'rocket'];
 // 맵(트랙)은 차례대로 사서 엶 (2026-12-05 아이 요청: 탈것을 다 사는 대신 트랙을 사면 열림)
 const MAP_PRICE = { 2: 5000, 3: 10000, 4: 15000, 5: 20000 };
@@ -1576,6 +1594,36 @@ function buildBike(g, color) {
   const bumpers = [part(g, new THREE.BoxGeometry(0.18, 0.06, 0.5), mat, 0, 0.86, 0.85),
                    part(g, new THREE.BoxGeometry(0.2, 0.06, 0.5), mat, 0, 0.86, -0.85)];
   return { body, cab, doors: [], bumpers, wheels, steer, hideFP: [helmet], riderParts: [cab, helmet] };
+}
+
+// 자전거 (가는 뼈대 + 얇은 바퀴 2개 + 도는 페달 + 타는 사람)
+function buildCycle(g, color) {
+  const mat = new THREE.MeshLambertMaterial({ color }), metal = lam(0x9ca3af), dark = lam(0x111827);
+  const bar = (len, x, y, z, rx) => { const m = part(g, new THREE.BoxGeometry(0.07, 0.07, len), mat, x, y, z); m.rotation.x = rx; return m; };
+  const body = part(g, segBox(0.09, 0.09, 1.0), mat, 0, 0.95, 0.05);            // 윗대
+  bar(0.75, 0, 0.62, 0.32, -0.95);                                                // 아랫대 (앞 → 페달)
+  bar(0.62, 0, 0.82, -0.22, 0.45);                                                // 안장대
+  bar(0.7, 0, 0.45, -0.42, 0.25);                                                 // 뒷바퀴로
+  part(g, new THREE.BoxGeometry(0.2, 0.06, 0.32), dark, 0, 1.12, -0.32);          // 안장
+  const cab = part(g, segBox(0.48, 0.66, 0.36), lam(0x334155), 0, 1.5, -0.22);    // 타는 사람 몸
+  const helmet = part(g, new THREE.SphereGeometry(0.19, 14, 10), mat, 0, 2.0, -0.12);
+  const arms = [-1, 1].map(sd => { const arm = part(g, new THREE.BoxGeometry(0.1, 0.1, 0.55), lam(0x334155), sd * 0.24, 1.55, 0.12); arm.rotation.x = 0.5; return arm; });
+  const wheels = [];
+  addWheel(g, wheels, 0, 0.38, 0.62, 0.38, 0.06, true, 0, 1);
+  addWheel(g, wheels, 0, 0.38, -0.62, 0.38, 0.06, false, 0, -1);
+  // 핸들
+  const steer = new THREE.Group(); steer.position.set(0, 1.18, 0.5); g.add(steer);
+  steer.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.04), dark));
+  const fork = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.8, 0.05), metal); fork.position.set(0, -0.4, 0.06); fork.rotation.x = 0.15; steer.add(fork);
+  // 페달 (바퀴처럼 빙글빙글, 발이 붙어 있음)
+  const crank = new THREE.Group(); crank.position.set(0, 0.38, 0); g.add(crank);
+  part(crank, new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12).rotateZ(Math.PI / 2), metal, 0.05, 0, 0);
+  for (const sd of [-1, 1]) {
+    const armP = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.34), metal); armP.position.set(sd * 0.1, 0, sd * 0.15); crank.add(armP);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.22), dark); foot.position.set(sd * 0.16, 0, sd * 0.3); crank.add(foot);
+  }
+  const bumpers = [part(g, new THREE.BoxGeometry(0.1, 0.04, 0.4), mat, 0, 0.8, 0.62), part(g, new THREE.BoxGeometry(0.1, 0.04, 0.4), mat, 0, 0.8, -0.62)];
+  return { body, cab, doors: [], bumpers, wheels, steer, crank, hideFP: [helmet, cab, ...arms], riderParts: [cab, helmet, ...arms] };   // 1인칭: 내 몸이 화면을 가리지 않게
 }
 
 // 경주차 S4·S1 (바퀴가 드러난 낮은 차)
@@ -1858,7 +1906,7 @@ function buildRocket(g, color) {
   return { body, cab, doors: fins, bumpers: [lip, wing], wheels, steer, flame };
 }
 
-const BUILDERS = { truck: buildTruck, bus: buildBus, bike: buildBike, s4: buildFormula, s1: buildFormula,
+const BUILDERS = { truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: buildBike, s4: buildFormula, s1: buildFormula, bolt: buildFormula, sonic: buildFormula,
   dump: buildDump, dozer: buildDozer, excavator: buildExcavator, snowmobile: buildSnowmobile, sled: buildSled, plow: buildPlow,
   junk: buildJunk, garbage: buildGarbage, monster: buildMonster, rover: buildRover, spacetank: buildSpaceTank, rocket: buildRocket };
 
@@ -1938,6 +1986,7 @@ function spawnPlayer() {
   // 출발 자리 근처에 부서진 차가 있으면 치움
   for (const c of cars.slice()) if (!c.isPlayer && !c.remote && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 12) removeCar(c);
   player = newCarState(save.current, null, SPAWN.x, SPAWN.z, SPAWN.h, true);
+  addBlinkers(player);
   playerGen++;   // 같이 하기: 새 차가 나오면 친구 화면에서도 새로 그림
 }
 function populate(n) {
@@ -2047,6 +2096,7 @@ const CHAIN_TIME = 3;
 let coopApplying = false;   // 친구 기기가 알려 준 부서짐을 적용하는 중 (돈 없음, 다시 알리지 않음)
 function payable(car) {
   if (meteorHitting && !car.isPlayer) return false;   // 운석이 부순 남의 차는 돈 없음
+  if (trafficHitting) return false;                   // 다니는 차가 저희끼리·주차된 차와 부딪힌 건 돈 없음
   if (!room) return true;
   if (coopApplying || car.remote) return false;
   return car.isPlayer || car.byMeT > 0;
@@ -2119,6 +2169,7 @@ function wreck(car, nx, nz) {
     playerWreckT = NEW_CAR_DELAY;
   } else if (!car.remote) {
     car.removeAt = 25; // 25초 뒤 새것으로 다시 나옴
+    if (car.traffic) car.noRespawn = true;   // 다니는 차는 다른 곳에서 새로 나옴 (ensureTraffic)
   }
 }
 
@@ -2273,8 +2324,10 @@ function collideCars() {
       if (imp > HIT_SAFE) {
         const px = (pa[0] + pb[0]) / 2, pz = (pa[1] + pb[1]) / 2;
         const dmg = (imp - HIT_SAFE) * HIT_DAMAGE * 0.8;
+        trafficHitting = (A.traffic || B.traffic) && !A.isPlayer && !B.isPlayer && !(A.byMeT > 0) && !(B.byMeT > 0);
         damageCar(A, dmg * 2 * mB / (mA + mB), px, pz, -nx, -nz, imp);   // 무거운 차에 부딪히면 더 부서짐
         damageCar(B, dmg * 2 * mA / (mA + mB), px, pz, nx, nz, imp);
+        trafficHitting = false;
         if (A.isPlayer || B.isPlayer) playCrash(imp);
         // 몬스터 트럭: 작은 차를 밟고 붕 올라탐 (밟힌 차는 납작)
         for (const [M, O] of [[A, B], [B, A]]) if (M.spec.monster && !O.spec.monster && O.spec.mass < M.spec.mass && M.onGround && imp > 6) {
@@ -2560,6 +2613,7 @@ function syncCar(car, dt) {
     if (w.front) w.pivot.rotation.y = -car.steerS * 0.45;
     w.spin.rotation.x += (car.burn && !w.front ? 40 : (car.vf || 0)) * dt / (w.r || 0.42);   // 공회전: 뒷바퀴만 빙빙
   }
+  if (car.crank && !car.wrecked) car.crank.rotation.x += (car.vf || 0) * dt * 1.6;   // 자전거 페달: 달릴 때만 빙글
   if (car.flame) {   // 로켓 불꽃: 액셀을 밟으면
     const on = car.isPlayer && (car.throttle || 0) > 0 && !car.wrecked;
     car.flame.visible = on;
@@ -2772,7 +2826,7 @@ function initAudio() {
 function updateEngineSound(rpm, throttle) {
   if (!eng) return;
   const t = ac.currentTime;
-  const on = save.sound && state === 'play' && !player.wrecked && !shopOpen;
+  const on = save.sound && state === 'play' && !player.wrecked && !shopOpen && !player.spec.quiet;   // 자전거는 엔진 소리 없음
   eng.o1.frequency.setTargetAtTime(rpm / 30 * player.spec.pitch, t, 0.05);
   eng.o2.frequency.setTargetAtTime(rpm / 60 * player.spec.pitch, t, 0.05);
   eng.f.frequency.setTargetAtTime(300 + rpm / 8, t, 0.05);
@@ -2845,6 +2899,107 @@ function calcRpm(dt) {
   if (!player.onGround) rpm = player.throttle ? 6500 : 3000;
   currentRpm += (rpm - currentRpm) * Math.min(1, dt * 8);
 }
+
+// ---------- 🚦 도로에 다니는 차 (2026-12-05 아이 요청: 풀밭·도시의 도시 길, 박으면 부서지고 돈, 새 차 나옴) ----------
+const TRAFFIC_N = 8, TRAFFIC_SPEED = 10, TRAFFIC_LANE = 1.9;   // 대수 · 빠르기(m/초, 36km/h) · 길 가운데서 오른쪽으로 비켜 다니는 거리
+const ROAD_X = [30, 70, 110, 150, 190], ROAD_Z = [-180, -140, -100, -60, -20, 20, 60, 100, 140, 180];
+const TRAFFIC_COLORS = [0x2563eb, 0x16a34a, 0xf97316, 0x9333ea, 0xe11d48, 0x0ea5e9, 0x64748b, 0xfacc15, 0x111827, 0xf8fafc];
+let trafficHitting = false;
+function trafficWanted() { return builtMap === 1 && !room && state === 'play'; }   // 같이 하기에서는 친구 화면과 달라져서 안 나옴
+const roadPt = (i, j) => ({ x: ROAD_X[i], z: ROAD_Z[j] });
+function roadNext(i, j) { const n = []; if (i > 0) n.push([i - 1, j]); if (i < ROAD_X.length - 1) n.push([i + 1, j]); if (j > 0) n.push([i, j - 1]); if (j < ROAD_Z.length - 1) n.push([i, j + 1]); return n; }
+function laneTarget(t) {   // 가는 길 끝 교차로에서 오른쪽 차선 자리
+  const a = roadPt(t.from[0], t.from[1]), b = roadPt(t.to[0], t.to[1]);
+  const h = Math.atan2(b.x - a.x, b.z - a.z);
+  return { x: b.x - Math.cos(h) * TRAFFIC_LANE, z: b.z + Math.sin(h) * TRAFFIC_LANE, h };
+}
+function spawnTraffic() {
+  for (let tries = 0; tries < 40; tries++) {
+    const from = [Math.floor(Math.random() * ROAD_X.length), Math.floor(Math.random() * ROAD_Z.length)];
+    const nb = roadNext(from[0], from[1]), to = nb[Math.floor(Math.random() * nb.length)];
+    const a = roadPt(from[0], from[1]), b = roadPt(to[0], to[1]), h = Math.atan2(b.x - a.x, b.z - a.z);
+    const x = (a.x + b.x) / 2 - Math.cos(h) * TRAFFIC_LANE, z = (a.z + b.z) / 2 + Math.sin(h) * TRAFFIC_LANE;
+    if (player && Math.hypot(x - player.x, z - player.z) < 35) continue;
+    if (cars.some(c => Math.hypot(c.x - x, c.z - z) < 9)) continue;
+    const r = Math.random(), type = r < 0.1 ? 'bus' : r < 0.2 ? 'truck' : 'car';
+    const c = newCarState(type, type === 'car' ? TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)] : null, x, z, h, false);
+    c.traffic = { v: TRAFFIC_SPEED, from, to, hurtT: 0, waitT: 0, pushT: 0, setVx: 0, setVz: 0, dmg: 0 };
+    return c;
+  }
+  return null;
+}
+function ensureTraffic() {
+  if (!trafficWanted()) return;
+  let alive = 0; for (const c of cars) if (c.traffic && !c.wrecked) alive++;
+  for (; alive < TRAFFIC_N; alive++) if (!spawnTraffic()) break;
+}
+function driveTraffic(c, dt) {
+  const t = c.traffic;
+  if (c.wrecked || !c.onGround) return;
+  // 무언가에 부딪혀 속도가 바뀌었거나 부서졌으면 잠깐 멈춤 (그동안은 그냥 밀려다님)
+  if (Math.hypot(c.vx - t.setVx, c.vz - t.setVz) > 2.5 || c.damage > t.dmg + 0.5) t.hurtT = 2.5;
+  t.dmg = c.damage;
+  if (t.hurtT > 0) { t.hurtT = Math.max(0, t.hurtT - dt); t.setVx = c.vx; t.setVz = c.vz; t.v = Math.hypot(c.vx, c.vz); return; }
+  let tg = laneTarget(t);
+  if (Math.hypot(tg.x - c.x, tg.z - c.z) < 2.2) {   // 교차로: 아무 길이나 (되돌아가기는 빼고)
+    const nb = roadNext(t.to[0], t.to[1]).filter(n => n[0] !== t.from[0] || n[1] !== t.from[1]);
+    t.from = t.to; t.to = nb[Math.floor(Math.random() * nb.length)];
+    tg = laneTarget(t);
+  }
+  const want = Math.atan2(tg.x - c.x, tg.z - c.z);
+  let dh = want - c.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+  c.h += Math.max(-2.2 * dt, Math.min(2.2 * dt, dh));
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = -Math.cos(c.h), rz = Math.sin(c.h);
+  // 앞에 차가 있으면 멈춰 기다림 (3초 넘게 막히면 그냥 감)
+  let blocked = false;
+  if (t.pushT > 0) t.pushT -= dt;
+  else for (const o of cars) {
+    if (o === c || o.remote) continue;
+    const ox = o.x - c.x, oz = o.z - c.z, ahead = ox * fx + oz * fz;
+    if (ahead > 0 && ahead < 12 && Math.abs(ox * rx + oz * rz) < 2.4) { blocked = true; break; }
+  }
+  if (blocked) { t.waitT += dt; if (t.waitT > 3) { t.waitT = 0; t.pushT = 2; } } else t.waitT = 0;
+  const goal = blocked ? 0 : Math.abs(dh) > 0.35 ? TRAFFIC_SPEED * 0.6 : TRAFFIC_SPEED;
+  const v = t.v = Math.max(0, t.v + Math.max(-14 * dt, Math.min(5 * dt, goal - t.v)));   // 자기 빠르기를 기억 (멈춘 차 브레이크가 끼어들지 않게)
+  c.vx = fx * v; c.vz = fz * v; c.w = 0;
+  t.setVx = c.vx; t.setVz = c.vz;
+}
+
+// ---------- 깜빡이 (2026-12-05 아이 요청: ◀ ▶ 버튼, 딸깍 소리, 한 번 더 누르면 꺼짐) ----------
+let blink = 0, blinkT = 0, blinkOnPhase = false, blinkTicks = 0;   // blink: -1 왼쪽 / 0 꺼짐 / 1 오른쪽
+function addBlinkers(car) {
+  car.group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(car.group);   // 아직 제자리(0,0)라 차 크기 그대로
+  const x = Math.max(0.15, Math.max(-box.min.x, box.max.x) * 0.92), y = Math.min(1.3, Math.max(0.5, box.max.y * 0.42));
+  const geo = new THREE.BoxGeometry(0.16, 0.13, 0.13), blinkMat = new THREE.MeshBasicMaterial({ color: 0xff9a1a });   // 첫 차는 이 줄보다 먼저 만들어져서 여기서 만듦
+  const lamp = (sx, z) => { const m = new THREE.Mesh(geo, blinkMat); m.position.set(sx * x, y, z); m.visible = false; car.group.add(m); return m; };
+  car.blinkers = { L: [lamp(1, box.max.z), lamp(1, box.min.z)], R: [lamp(-1, box.max.z), lamp(-1, box.min.z)] };   // 차 왼쪽 = +x
+}
+function playTick(hi) {   // 딸깍
+  blinkTicks++;
+  if (!ac || !save.sound) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'square'; o.frequency.value = hi ? 1900 : 1350;
+  g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.04);
+}
+function setBlink(side) {
+  blink = blink === side ? 0 : side; blinkT = 0; blinkOnPhase = false;
+  if (blink) updateBlink(0); else { playTick(false); showBlink(false); }
+}
+function showBlink(on) {
+  if (player && player.blinkers) { for (const m of player.blinkers.L) m.visible = on && blink === -1; for (const m of player.blinkers.R) m.visible = on && blink === 1; }
+  $('sigL').classList.toggle('lit', on && blink === -1); $('sigR').classList.toggle('lit', on && blink === 1);
+}
+function updateBlink(dt) {
+  if (!blink) return;
+  blinkT += dt;
+  const on = blinkT % 0.8 < 0.4;
+  if (on !== blinkOnPhase) { blinkOnPhase = on; playTick(on); }
+  showBlink(on);
+}
+$('sigL').addEventListener('click', () => setBlink(-1));
+$('sigR').addEventListener('click', () => setBlink(1));
 
 function bindHold(id, key) {
   const el = $(id);
@@ -3678,13 +3833,15 @@ function frame(now) {
   if (shopOpen) dt = 0;   // 상점에 있는 동안은 멈춤
   const steps = 2, h = dt / steps;
   if (dt > 0) for (let s = 0; s < steps; s++) {
-    for (const c of cars) moveCar(c, h);
+    for (const c of cars) { if (c.traffic) driveTraffic(c, h); moveCar(c, h); }
     for (const c of cars) collideStatic(c);
     collideCars();
     if (props.length) collideProps();
   }
   updateCrusher(dt);
   updateMeteors(dt);
+  updateBlink(dt);
+  if (dt > 0) ensureTraffic();
   if (props.length) updateProps(dt);
   for (const sp of spinners) sp.obj.rotation.y += sp.speed * dt;
   for (const c of cars.slice()) {
