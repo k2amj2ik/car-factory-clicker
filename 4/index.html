@@ -82,6 +82,9 @@
   #chalRank { font-size:18px; font-weight:800; margin:0 0 10px; line-height:1.5; }
   #chalRank .me { color:#2563eb; }
   #coopDuel { background:#fde047; }
+  #coopFree { background:#bfdbfe; margin-left:8px; } #coopFree.on { background:#86efac; }
+  #coopNow { font-size:15px; font-weight:800; margin:2px 0 4px; }
+  #duelFreeBtn { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:280px; z-index:12; font-size:16px; font-weight:800; padding:7px 12px; border-radius:12px; border:3px solid #1f2937; background:#bfdbfe; box-shadow:0 4px 0 #1f2937; }
   #duelWait { position:absolute; left:50%; top:40%; transform:translate(-50%,-50%); z-index:25; background:rgba(17,24,39,.85); color:#fff;
     font-size:26px; font-weight:900; padding:14px 26px; border-radius:18px; text-align:center; pointer-events:none; }
   #duelWait small { display:block; font-size:15px; font-weight:700; color:#d1d5db; margin-top:4px; }
@@ -218,7 +221,7 @@
     #mapPanelBox { padding:8px 14px 10px; } #mapPanelBox b { font-size:18px; margin-bottom:4px; } #mapPanelClose { font-size:15px; padding:5px 18px; }
     #tireTag { bottom:calc(52px + env(safe-area-inset-bottom)); font-size:15px; padding:3px 12px; }
     #banner.big { font-size:56px; padding:6px 32px; }
-    #coopBtn { top:202px; font-size:13px; padding:4px 8px; }
+    #coopBtn, #duelFreeBtn { top:202px; font-size:13px; padding:4px 8px; }
     #coopBox { padding:6px 14px 8px; min-width:300px; } #coopBox > b { font-size:18px; margin-bottom:2px; } .coopB { font-size:14px; padding:4px 12px; margin:2px; }
     #coopCode { font-size:18px; padding:2px 4px; } #coopMsg { font-size:12px; min-height:15px; margin:2px 0; } #coopCodeShow { font-size:26px; } #coopList { font-size:13px; margin:2px 0 4px; line-height:1.4; }
     #chalBtn { top:162px; font-size:13px; padding:4px 8px; }
@@ -236,6 +239,7 @@
   <button id="mapBtn" class="hidden">🗺 맵 바꾸기</button>
   <button id="chalBtn">⏱ 60초 도전</button>
   <button id="coopBtn">👫 같이 하기</button>
+  <button id="duelFreeBtn" class="hidden">🚗 자유주행</button>
   <div id="topMid">
     <div id="money">💰 0원</div>
     <div id="chalBox" class="hidden">⏱ <span id="chalT">60</span>초 &nbsp; ⭐ <span id="chalS">0</span>점<span id="chalBest"></span></div>
@@ -474,7 +478,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 resize();
 
 // =========================================================
-//  장소(맵) 만들기 — 맵 1: 왼쪽 풀밭·오른쪽 도시 / 맵 2: 공사장 (탈것을 모두 사면 열림)
+//  장소(맵) 만들기 — 맵 1: 왼쪽 풀밭·오른쪽 도시 / 맵 2: 공사장 (트랙을 사면 열림)
 // =========================================================
 const WORLD = 200;
 const boxes = [];     // 부딪히는 네모 {x0,x1,z0,z1,h}
@@ -487,7 +491,7 @@ const spinners = [];  // 천천히 도는 것 (크레인 팔)
 const mapDraw = [];   // 작은 지도에 그릴 것
 const ices = [];      // 얼음 호수 {x,z,r} — 아주 미끄러움
 const craters = [];   // 달 구덩이 {x,z,r,h}
-// 맵 5개 (2026-12-05 아이 요청: 눈 덮인 마을·폐차장·달 추가). 앞 맵의 탈것을 모두 사면 다음 맵이 열림
+// 맵 5개 (2026-12-05 아이 요청: 눈 덮인 마을·폐차장·달 추가). 트랙을 차례대로 사면 다음 맵이 열림
 //  sky = 하늘색 · fog = 안개 [가까이, 멀리] · light = [하늘빛, 햇빛] 밝기 · grip = 눈길 미끄러움(1 = 보통) · gravity = 떨어지는 힘
 const MAPS = {
   1: { name: '풀밭·도시', icon: '🌳', ground: 0x6dbb4a, mapBg: '#6dbb4a', sky: 0x9fd3f5, wall: 0xf87171, seed: 7,
@@ -1371,10 +1375,10 @@ const VEHICLES = {
                circles: [2.5, 0, -2.5], r: 1.4, height: 3.5, eye: [-0.6, 3.0, 2.8], look: [-0.6, 2.6, 14], cam: [13, 5.6], hood: [3.3, 1.9], pitch: 0.65, blob: [1.6, 4.4] },
   dozer:     { map: 2, name: '불도저', icon: '🚜', price: 6000, color: 0xfacc15, seat: [0, 2.6, -0.8], rider: 'pop', top: 15, accel: 6, armor: 3.2, mass: 4.5, turn: 1.4,
                circles: [1.6, -1.2], r: 1.5, height: 3.6, eye: [0, 3.15, -0.4], look: [0, 2.4, 12], cam: [11, 5.2], hood: [1.2, 2.2], pitch: 0.6, blob: [1.8, 2.6] },
-  excavator: { map: 2, name: '포크레인', icon: '🏗️', price: 7000, color: 0xf59e0b, seat: [-0.7, 2.8, 0.45], rider: 'pop', top: 13, accel: 5, armor: 3.5, mass: 4.5, turn: 1.3,
+  excavator: { map: 2, retired: true, name: '포크레인', icon: '🏗️', price: 7000, color: 0xf59e0b, seat: [-0.7, 2.8, 0.45], rider: 'pop', top: 13, accel: 5, armor: 3.5, mass: 4.5, turn: 1.3,
                circles: [3.6, 1.0, -1.4], r: 1.3, height: 3.7, eye: [-0.7, 3.35, 0.75], look: [-0.7, 2.8, 12], cam: [12, 6], hood: [-1.9, 2.4], pitch: 0.55, blob: [1.7, 2.8] },
   // ---- ❄️ 눈 덮인 마을 탈것 (snow = 눈길에서도 안 미끄러짐) ----
-  snowmobile: { map: 3, name: '스노모빌', icon: '🏂', price: 6000, color: 0x7c3aed, seat: [0, 1.25, -0.4], rider: 'ride', helmet: 'color', lean: true, dent: 0.6, snow: true,
+  snowmobile: { map: 3, retired: true, name: '스노모빌', icon: '🏂', price: 6000, color: 0x7c3aed, seat: [0, 1.25, -0.4], rider: 'ride', helmet: 'color', lean: true, dent: 0.6, snow: true,
                top: 38, accel: 13, armor: 0.7, mass: 0.6, turn: 1.9, steerAxis: 'y',
                circles: [0.75, -0.75], r: 0.6, height: 1.8, eye: [0, 1.85, -0.4], look: [0, 1.35, 12], cam: [6, 2.6], hood: [0.7, 0.9], pitch: 1.6, blob: [0.75, 1.5] },
   sled:      { map: 3, name: '눈썰매 자동차', icon: '🛷', price: 7000, color: 0x0ea5e9, seat: [-0.42, 1.1, -0.2], rider: 'pop', grip: 0.3, snow: true,
@@ -1387,7 +1391,7 @@ const VEHICLES = {
                circles: [1.25, -1.25], r: 1.0, height: 1.75, eye: [-0.42, 1.68, -0.3], look: [-0.42, 1.4, 12], cam: [8, 3.4], hood: [1.4, 1.1], pitch: 0.9, blob: [1.25, 2.4] },
   garbage:   { map: 4, name: '쓰레기차', icon: '🗑️', price: 9000, color: 0x15803d, seat: [-0.6, 2.0, 2.2], rider: 'pop', top: 24, accel: 5.5, armor: 2.8, mass: 3.8, turn: 1.0,
                circles: [2.4, 0, -2.4], r: 1.35, height: 3.6, eye: [-0.6, 2.62, 2.1], look: [-0.6, 2.25, 14], cam: [13, 5.5], hood: [3.1, 1.6], pitch: 0.65, blob: [1.6, 4.6] },
-  monster:   { map: 4, name: '몬스터 트럭', icon: '🛻', price: 12000, color: 0x16a34a, seat: [-0.45, 2.4, -0.2], rider: 'pop', monster: true, climb: 1.4,
+  monster:   { map: 4, retired: true, name: '몬스터 트럭', icon: '🛻', price: 12000, color: 0x16a34a, seat: [-0.45, 2.4, -0.2], rider: 'pop', monster: true, climb: 1.4,
                top: 34, accel: 11, armor: 2, mass: 2.6, turn: 1.4,
                circles: [1.4, -1.4], r: 1.35, height: 3.2, eye: [-0.45, 3.0, -0.35], look: [-0.45, 2.6, 12], cam: [10, 4.8], hood: [1.6, 2.4], pitch: 0.85, blob: [1.9, 2.8] },
   // ---- 🌙 달 탈것 ----
@@ -1401,15 +1405,19 @@ const VEHICLES = {
 };
 const VEHICLE_ORDER = ['car', 'rc', 'bike', 'truck', 'bus', 's4', 's1', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
                        'junk', 'garbage', 'monster', 'rover', 'spacetank', 'rocket'];
-// 맵: 그 맵의 탈것을 모두 사면 다음 맵이 열림 (맵 1 탈것 7가지 → 공사장 → 눈 덮인 마을 → 폐차장 → 달)
+// 맵(트랙)은 차례대로 사서 엶 (2026-12-05 아이 요청: 탈것을 다 사는 대신 트랙을 사면 열림)
+const MAP_PRICE = { 2: 5000, 3: 10000, 4: 15000, 5: 20000 };
 const mapOf = k => VEHICLES[k].map || 1;
 function mapCars(n) { return VEHICLE_ORDER.filter(k => mapOf(k) === n); }
-function mapOwnedCount(n) { return mapCars(n).filter(k => save.owned.includes(k)).length; }
-function mapAllOwned(n) { return mapOwnedCount(n) === mapCars(n).length; }
-function unlockMaps() {   // 새로 열린 맵 번호 (없으면 0)
-  let added = 0;
-  for (let n = 1; n < MAP_COUNT; n++) if (save.maps.includes(n) && mapAllOwned(n) && !save.maps.includes(n + 1)) { save.maps.push(n + 1); added = n + 1; }
-  return added;
+// 상점에 나오는 탈것: 이제 안 파는 탈것(retired)은 이미 산 사람에게만 보임 (계속 탈 수 있게)
+function shopCars(n) { return mapCars(n).filter(k => !VEHICLES[k].retired || save.owned.includes(k)); }
+function mapOwnedCount(n) { return shopCars(n).filter(k => save.owned.includes(k)).length; }
+function buyMap(n) {   // 다음 차례 트랙만, 돈이 있으면 사서 엶
+  if (n !== nextLockedMap() || save.money < MAP_PRICE[n]) return false;
+  save.money -= MAP_PRICE[n];
+  save.maps.push(n);
+  saveNow(); renderMapPick(); updateTitleMoney();
+  return true;
 }
 function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 않게
   save.money = Math.max(0, +save.money || 0);
@@ -1421,7 +1429,6 @@ function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 �
   if (!Array.isArray(save.maps)) save.maps = [1];
   save.maps = save.maps.filter(n => MAPS[n]);
   if (!save.maps.includes(1)) save.maps.unshift(1);
-  unlockMaps();
   if (!save.maps.includes(save.map)) save.map = 1;
   // 가 본 맵 (처음 들어가면 그 맵 새 탈것이 상점에 나옴). 예전 기록은 맵 1 + 지금 맵만 가 본 것으로
   if (!Array.isArray(save.visited)) save.visited = [1, save.map];
@@ -2894,11 +2901,11 @@ function renderShop() {
   $('shopMoney').textContent = '💰 ' + won(save.money);
   const list = $('shopList'); list.innerHTML = '';
   for (let n = 1; n <= MAP_COUNT; n++) {
-    const M = MAPS[n], keys = mapCars(n);
+    const M = MAPS[n], keys = shopCars(n);
     if (!save.maps.includes(n)) {
-      const P = MAPS[n - 1];
       const sec = document.createElement('div'); sec.className = 'shopLock';
-      sec.textContent = '🔒 ' + M.name + ' — ' + P.icon + ' ' + P.name + ' 탈것을 모두 사면 맵이 열리고, 들어가면 새 탈것 ' + keys.length + '가지가 나와요';
+      sec.textContent = '🔒 ' + M.icon + ' ' + M.name + ' 트랙을 사면 맵이 열리고, 들어가면 새 탈것 ' + shopCars(n).length + '가지가 나와요 ';
+      sec.appendChild(trackBuyButton(n, () => renderShop(), 'shopMsg'));
       list.appendChild(sec);
       break;
     }
@@ -2908,7 +2915,7 @@ function renderShop() {
       const go = document.createElement('button'); go.className = 'goMap'; go.textContent = M.icon + ' ' + M.name + ' 가기';
       go.addEventListener('click', () => { closeShop(); switchMap(n); });
       sec.appendChild(go); list.appendChild(sec);
-      break;
+      continue;   // 다음 트랙 사기 칸은 계속 보여 줌
     }
     const head = document.createElement('div'); head.className = 'shopSec';
     head.textContent = M.icon + ' ' + M.name + ' 탈것 (' + mapOwnedCount(n) + '/' + keys.length + ')';
@@ -2923,13 +2930,21 @@ function buy(key) {
   save.owned.push(key);
   ride(key);
   $('shopMsg').textContent = '🎉 ' + v.name + (hasBatchim(v.name) ? '을' : '를') + ' 샀어요! 이제 ' + v.name + rideJosa(v.name) + ' 달려요';
-  const opened = unlockMaps();   // 그 맵의 탈것을 모두 모으면 다음 맵이 열림
-  if (opened) {
-    saveNow(); renderMapPick(); renderShop();
-    const M = MAPS[opened], P = MAPS[opened - 1];
-    $('shopMsg').innerHTML = '🎉 ' + P.name + ' 탈것을 모두 모았어요! <b>' + M.icon + ' ' + M.name + '</b> 맵이 열렸어요! <button class="goMap" id="goNew">' + M.icon + ' ' + M.name + ' 가기</button>';
-    $('goNew').addEventListener('click', () => { closeShop(); switchMap(opened); });
-  }
+}
+// 트랙 사기 버튼 (상점·맵 창 같이 씀). 사면 then() 후 msgId 칸에 알림
+function trackBuyButton(n, then, msgId) {
+  const M = MAPS[n], price = MAP_PRICE[n], btn = document.createElement('button');
+  btn.className = 'goMap';
+  if (save.money >= price) {
+    btn.textContent = '🛒 ' + won(price) + '에 사기';
+    btn.addEventListener('click', () => {
+      if (!buyMap(n)) return;
+      then();
+      $(msgId).textContent = '🎉 ' + M.icon + ' ' + M.name + ' 트랙을 샀어요! 맵이 열렸어요';
+      playCrash(12);
+    });
+  } else { btn.textContent = won(price - Math.floor(save.money)) + ' 더 모으기'; btn.disabled = true; }
+  return btn;
 }
 function ride(key) {
   save.current = key; saveNow();
@@ -2960,9 +2975,13 @@ function updateTitleMoney() {
 function nextLockedMap() { for (let n = 2; n <= MAP_COUNT; n++) if (!save.maps.includes(n)) return n; return 0; }
 function mapLockHint() {
   const n = nextLockedMap(); if (!n) return '';
-  const P = MAPS[n - 1], M = MAPS[n];
-  return '🛒 ' + P.icon + ' ' + P.name + ' 탈것을 모두 사면 ' + M.icon + ' ' + M.name + (hasBatchim(M.name) ? '이' : '가') +
-    ' 열려요 (지금 ' + mapOwnedCount(n - 1) + '/' + mapCars(n - 1).length + ')';
+  const M = MAPS[n];
+  return '🛒 ' + M.icon + ' ' + M.name + ' 트랙을 ' + won(MAP_PRICE[n]) + '에 사면 열려요';
+}
+function showLockHint(hintId) {   // 안내 + 사기 버튼
+  const n = nextLockedMap(), h = $(hintId);
+  h.textContent = mapLockHint();
+  if (n) h.appendChild(trackBuyButton(n, () => {}, hintId));
 }
 function renderMapPick() {
   const lockN = nextLockedMap();
@@ -2975,21 +2994,21 @@ function renderMapPick() {
       b.className = 'mapb' + (save.map === n ? ' on' : '') + (open ? '' : ' locked');
       b.textContent = (open ? M.icon : '🔒') + ' ' + M.name;
       b.addEventListener('click', () => {
-        if (!open) { $(hintId).textContent = mapLockHint(); return; }
+        if (!open) { showLockHint(hintId); return; }
         if (inPanel) closeMapPanel();
         if (save.map !== n) switchMap(n);
       });
       box.appendChild(b);
     }
-    $(hintId).textContent = mapLockHint();
+    showLockHint(hintId);
   }
-  $('mapBtn').classList.toggle('hidden', save.maps.length < 2 || !!chal || !!room);
+  $('mapBtn').classList.toggle('hidden', !!chal || !!room);
 }
 function switchMap(n, quiet) {
   if (room) { if (state === 'play') showBanner('👫 같이 하기 중엔 방장이 맵을 골라요', 2.6); return; }
   if (!save.maps.includes(n)) return;
   let fresh = 0;   // 처음 들어온 맵이면 그 맵 새 탈것 수
-  if (!save.visited.includes(n)) { save.visited.push(n); fresh = mapCars(n).length; }
+  if (!save.visited.includes(n)) { save.visited.push(n); fresh = shopCars(n).length; }
   save.map = n;
   if (!quiet || fresh) saveNow();
   resetMap(n);
@@ -3016,9 +3035,10 @@ const CHAL_TIME = 60, CHAL_COUNT = 3.5;
 function chalButtons(on) {   // 도전 중엔 상점·맵 바꾸기·새 차·도전 버튼을 숨김
   for (const id of ['chalBtn', 'shopBtn', 'newBtn', 'coopBtn']) $(id).classList.toggle('hidden', on);
   if (room) $('chalBtn').classList.add('hidden');   // 같이 하기 중엔 60초 대결로만
-  if (on) $('mapBtn').classList.add('hidden'); else $('mapBtn').classList.toggle('hidden', save.maps.length < 2 || !!room);
+  if (on) $('mapBtn').classList.add('hidden'); else $('mapBtn').classList.toggle('hidden', !!room);
   $('money').classList.toggle('hidden', on);
   $('chalBox').classList.toggle('hidden', !on);
+  if (typeof room !== 'undefined') updateDuelFreeBtn();
 }
 function startChal(duel) {
   if (state !== 'play') return;
@@ -3155,6 +3175,11 @@ function onRoomMsg(m) {
     if (p) showBanner(josaIGa(p.nick) + ' 나갔어요', 2.6);
   } else if (m.t === 'st') updateRemote(m);
   else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
+  else if (m.t === 'free') {   // 방장이 자유주행으로 바꿈: 대결 그만 (순위 없음)
+    if (room.waiting) coopWait(false);
+    if (chal && chal.duel) stopChal();
+    showBanner('🚗 방장이 자유주행으로 바꿨어요', 2.6);
+  }
   else if (m.t === 'result') coopResult(m);
   else if (m.t === 'hitcar') coopApplyHitCar(m);
   else if (m.t === 'hitprop') coopApplyHitProp(m);
@@ -3347,6 +3372,10 @@ function coopTick() {
   room.lastSent = key; room.lastT = now;
   roomSend(m);
 }
+function updateDuelFreeBtn() {   // 대결 중엔 방 버튼이 숨어서, 방장에게만 「🚗 자유주행」을 따로 보여 줌
+  $('duelFreeBtn').classList.toggle('hidden', !(room && room.id && room.host === room.id && chal && chal.duel));
+}
+tapButton('duelFreeBtn', () => { if (room && room.host === room.id && chal && chal.duel) roomSend({ t: 'free' }); });
 function renderCoop() {
   const inRoom = !!(room && room.id);
   $('coopOut').classList.toggle('hidden', inRoom);
@@ -3357,6 +3386,9 @@ function renderCoop() {
   if (!inRoom) return;
   $('coopCodeShow').textContent = room.code;
   const H = $('coopHost'); H.innerHTML = '';
+  const now = document.createElement('div'); now.id = 'coopNow';
+  now.textContent = '🎮 지금 놀이: ' + (room.phase === 'duel' ? '⏱ 60초 대결' : '🚗 자유주행');
+  H.appendChild(now);
   if (room.host === room.id) {
     for (let n = 1; n <= MAP_COUNT; n++) {
       const M = MAPS[n], b = document.createElement('button');
@@ -3367,14 +3399,19 @@ function renderCoop() {
       H.appendChild(b);
     }
     const d = document.createElement('div');
-    const db = document.createElement('button'); db.className = 'coopB'; db.id = 'coopDuel'; db.textContent = '⏱ 60초 대결 시작';
+    const db = document.createElement('button'); db.className = 'coopB'; db.id = 'coopDuel'; db.textContent = '⏱ 60초 대결';
     db.disabled = room.phase !== 'play';
     db.addEventListener('click', () => roomSend({ t: 'duel' }));
-    d.appendChild(db); H.appendChild(d);
+    const fb = document.createElement('button'); fb.className = 'coopB' + (room.phase === 'play' ? ' on' : ''); fb.id = 'coopFree';
+    fb.textContent = '🚗 자유주행' + (room.phase === 'play' ? ' ✓' : '');
+    fb.addEventListener('click', () => { if (room.phase === 'duel') roomSend({ t: 'free' }); else closeCoop(); });
+    d.appendChild(db); d.appendChild(fb); H.appendChild(d);
   } else {
-    const M = MAPS[room.map];
-    H.textContent = '🗺 지금 맵: ' + M.icon + ' ' + M.name + ' · 맵은 👑 방장이 골라요';
+    const M = MAPS[room.map], t = document.createElement('div');
+    t.textContent = '🗺 지금 맵: ' + M.icon + ' ' + M.name + ' · 맵과 놀이는 👑 방장이 골라요';
+    H.appendChild(t);
   }
+  updateDuelFreeBtn();
   const L = $('coopList'); L.innerHTML = '';
   for (const [id, p] of room.players) {
     const d = document.createElement('div');
