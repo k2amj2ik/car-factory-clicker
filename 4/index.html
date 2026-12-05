@@ -51,6 +51,21 @@
   #chalBtn { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:228px; font-size:16px; font-weight:800; padding:7px 12px;
     border-radius:14px; border:3px solid #1f2937; background:#fde047; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
   #chalBtn:active { transform:translateY(3px); box-shadow:0 1px 0 #1f2937; }
+  #coopBtn { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:280px; font-size:16px; font-weight:800; padding:7px 12px;
+    border-radius:14px; border:3px solid #1f2937; background:#bfdbfe; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #coopBtn:active { transform:translateY(3px); box-shadow:0 1px 0 #1f2937; }
+  #coopBtn.on { background:#86efac; }
+  #coopPanel { position:absolute; inset:0; z-index:30; background:rgba(17,24,39,.6); display:flex; align-items:center; justify-content:center; }
+  #coopBox { background:#fff; border:5px solid #1f2937; border-radius:24px; padding:14px 22px 16px; text-align:center; color:#1f2937; min-width:340px; max-width:92vw; max-height:92vh; overflow:auto; }
+  #coopBox > b { display:block; font-size:24px; margin-bottom:8px; }
+  .coopB { font-size:18px; font-weight:800; padding:8px 18px; margin:4px; border-radius:12px; border:3px solid #1f2937; background:#e5e7eb; color:#1f2937; box-shadow:0 3px 0 #1f2937; }
+  #coopNew { background:#fde047; } #coopJoin { background:#bfdbfe; }
+  #coopCode { font-size:24px; font-weight:800; width:5.2em; text-align:center; letter-spacing:.2em; padding:5px 6px; border:3px solid #1f2937; border-radius:12px; }
+  #coopMsg { font-size:15px; min-height:20px; margin:6px 0; color:#b91c1c; font-weight:700; }
+  #coopCodeShow { font-size:40px; font-weight:900; letter-spacing:.15em; color:#2563eb; display:block; }
+  #coopList { margin:6px 0 8px; font-size:17px; font-weight:700; line-height:1.6; }
+  #coopList .dot { display:inline-block; width:14px; height:14px; border-radius:50%; border:2px solid #1f2937; vertical-align:middle; margin-right:6px; }
+  #coopHost { margin:4px 0; }
   #chalBox { display:inline-block; background:rgba(17,24,39,.85); color:#fff; font-weight:900; font-size:24px;
     padding:6px 18px; border-radius:14px; white-space:nowrap; }
   #chalBox #chalT { color:#fde047; } #chalBox.hurry #chalT { color:#f87171; }
@@ -63,6 +78,13 @@
   .chalB { font-size:20px; font-weight:800; padding:9px 22px; margin:0 6px; border-radius:14px; border:3px solid #1f2937;
     background:#e5e7eb; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
   #chalAgain { background:#fde047; }
+  #chalCoop { background:#86efac; }
+  #chalRank { font-size:18px; font-weight:800; margin:0 0 10px; line-height:1.5; }
+  #chalRank .me { color:#2563eb; }
+  #coopDuel { background:#fde047; }
+  #duelWait { position:absolute; left:50%; top:40%; transform:translate(-50%,-50%); z-index:25; background:rgba(17,24,39,.85); color:#fff;
+    font-size:26px; font-weight:900; padding:14px 26px; border-radius:18px; text-align:center; pointer-events:none; }
+  #duelWait small { display:block; font-size:15px; font-weight:700; color:#d1d5db; margin-top:4px; }
   #banner.big { font-size:80px; padding:10px 46px; }
   #viewBtn { background:#bfdbfe !important; }
   /* 아이 그림 2: 아래 띠에 rpm · km/h */
@@ -196,10 +218,13 @@
     #mapPanelBox { padding:8px 14px 10px; } #mapPanelBox b { font-size:18px; margin-bottom:4px; } #mapPanelClose { font-size:15px; padding:5px 18px; }
     #tireTag { bottom:calc(52px + env(safe-area-inset-bottom)); font-size:15px; padding:3px 12px; }
     #banner.big { font-size:56px; padding:6px 32px; }
+    #coopBtn { top:202px; font-size:13px; padding:4px 8px; }
+    #coopBox { padding:6px 14px 8px; min-width:300px; } #coopBox > b { font-size:18px; margin-bottom:2px; } .coopB { font-size:14px; padding:4px 12px; margin:2px; }
+    #coopCode { font-size:18px; padding:2px 4px; } #coopMsg { font-size:12px; min-height:15px; margin:2px 0; } #coopCodeShow { font-size:26px; } #coopList { font-size:13px; margin:2px 0 4px; line-height:1.4; }
     #chalBtn { top:162px; font-size:13px; padding:4px 8px; }
     #chalBox { font-size:18px; padding:4px 12px; } #chalBox #chalBest { font-size:11px; }
     #chalEndBox { padding:8px 18px 10px; } #chalEndBox b { font-size:18px; } #chalScore { font-size:30px; margin:2px 0 0; }
-    #chalRec { font-size:14px; min-height:18px; margin-bottom:6px; } .chalB { font-size:16px; padding:6px 16px; }
+    #chalRec { font-size:14px; min-height:18px; margin-bottom:6px; } #chalRank { font-size:13px; margin-bottom:6px; line-height:1.35; } #duelWait { font-size:18px; padding:8px 16px; } #duelWait small { font-size:12px; } .chalB { font-size:16px; padding:6px 16px; }
   }
 </style>
 </head>
@@ -210,6 +235,7 @@
   <canvas id="mini" width="300" height="300"></canvas>
   <button id="mapBtn" class="hidden">🗺 맵 바꾸기</button>
   <button id="chalBtn">⏱ 60초 도전</button>
+  <button id="coopBtn">👫 같이 하기</button>
   <div id="topMid">
     <div id="money">💰 0원</div>
     <div id="chalBox" class="hidden">⏱ <span id="chalT">60</span>초 &nbsp; ⭐ <span id="chalS">0</span>점<span id="chalBest"></span></div>
@@ -251,9 +277,28 @@
   </div>
 </div>
 
+<div id="duelWait" class="hidden"></div>
+
+<div id="coopPanel" class="hidden">
+  <div id="coopBox"><b>👫 같이 하기</b>
+    <div id="coopOut">
+      <button class="coopB" id="coopNew">🏠 방 만들기</button>
+      <div style="margin-top:6px">방 번호 <input id="coopCode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000"> <button class="coopB" id="coopJoin">들어가기</button></div>
+    </div>
+    <div id="coopIn" class="hidden">
+      방 번호 <span id="coopCodeShow">0000</span>
+      <div id="coopList"></div>
+      <div id="coopHost"></div>
+      <button class="coopB" id="coopLeave">나가기</button>
+    </div>
+    <div id="coopMsg"></div>
+    <button class="coopB" id="coopClose">닫기</button>
+  </div>
+</div>
+
 <div id="chalEnd" class="hidden">
-  <div id="chalEndBox"><b>⏱ 60초 끝!</b><div id="chalScore">0점</div><div id="chalRec"></div>
-    <button class="chalB" id="chalAgain">🔁 다시 도전</button><button class="chalB" id="chalStop">그만</button></div>
+  <div id="chalEndBox"><b>⏱ 60초 끝!</b><div id="chalScore">0점</div><div id="chalRec"></div><div id="chalRank" class="hidden"></div>
+    <button class="chalB" id="chalAgain">🔁 다시 도전</button><button class="chalB" id="chalStop">그만</button><button class="chalB hidden" id="chalCoop">👫 같이 놀기</button></div>
 </div>
 
 <div id="mapPanel" class="hidden">
@@ -1874,14 +1919,15 @@ const OTHER_CARS_5 = [
 ];
 const CARS_BY_MAP = { 1: OTHER_CARS, 2: OTHER_CARS_2, 3: OTHER_CARS_3, 4: OTHER_CARS_4, 5: OTHER_CARS_5 };
 
-let player = null;
+let player = null, playerGen = 0;
 function spawnPlayer() {
   // 출발 자리 근처에 부서진 차가 있으면 치움
-  for (const c of cars.slice()) if (!c.isPlayer && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 12) removeCar(c);
+  for (const c of cars.slice()) if (!c.isPlayer && !c.remote && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 12) removeCar(c);
   player = newCarState(save.current, null, SPAWN.x, SPAWN.z, SPAWN.h, true);
+  playerGen++;   // 같이 하기: 새 차가 나오면 친구 화면에서도 새로 그림
 }
 function populate(n) {
-  for (const o of CARS_BY_MAP[n]) newCarState(o[0], o[1], o[2], o[3], o[4], false);
+  CARS_BY_MAP[n].forEach((o, i) => { newCarState(o[0], o[1], o[2], o[3], o[4], false).idx = i; });   // 같이 하기: 컴퓨터 차 번호
   spawnPlayer();
 }
 buildWorld(save.map);
@@ -1982,6 +2028,14 @@ function dentMesh(mesh, lx, ly, lz, nx, nz, strength, sc = 1) {
 
 let moneyPopAcc = 0;
 let chal = null;   // 60초 도전 중이면 { t: 남은 초, cd: 출발 신호 남은 초, score, map }
+// 같이 하기 돈 규칙: 혼자일 땐 모든 부서짐에 돈(예전 그대로). 방에서는 내 차, 또는 내가 박은 지 CHAIN_TIME초 안의 컴퓨터 차만
+const CHAIN_TIME = 3;
+let coopApplying = false;   // 친구 기기가 알려 준 부서짐을 적용하는 중 (돈 없음, 다시 알리지 않음)
+function payable(car) {
+  if (!room) return true;
+  if (coopApplying || car.remote) return false;
+  return car.isPlayer || car.byMeT > 0;
+}
 function addMoney(n) {
   moneyPopAcc += n;
   if (chal) { if (chal.cd <= 0 && chal.t > 0) chal.score += n; return; }   // 도전 중 번 돈은 점수로만
@@ -1998,7 +2052,7 @@ function damageCar(car, amount, px, pz, nx, nz, imp) {
   const before = car.damage;
   car.damage = Math.min(100, car.damage + amount);
   const got = car.damage - before;
-  addMoney(got * (car.isPlayer ? MONEY_MY_CAR : MONEY_OTHER_CAR));
+  if (payable(car)) { addMoney(got * (car.isPlayer ? MONEY_MY_CAR : MONEY_OTHER_CAR)); if (room && !car.isPlayer) coopQueueHit(car, px, pz, nx, nz, imp); }
   dentAt(car, px, pz, nx, nz, Math.min(0.45, 0.06 + imp * 0.02));
   const L = toLocal(car, px, pz);
   const sideIdx = L.x < 0 ? 0 : 1, endIdx = L.z > 0 ? 0 : 1;
@@ -2043,12 +2097,12 @@ function wreck(car, nx, nz) {
   for (let i = 0; i < 18; i++)
     emit(firePool, car.x, car.y + 1, car.z, { color: i % 2 ? 0xff7a1a : 0xffc93c, life: 0.7 + rnd() * 0.4, s0: 1.5, s1: 5,
       a: 0.9, vx: (rnd() - 0.5) * 8, vy: 2 + rnd() * 5, vz: (rnd() - 0.5) * 8 });
-  addMoney(WRECK_BONUS);
+  if (payable(car)) addMoney(WRECK_BONUS);
   playCrash(28);
   if (car.isPlayer) {
     showBanner(car.crushed < 0.9 ? '🔨 기계에 납작! 새 차가 나와요' : '💥 완전히 부서졌어요! 새 차가 나와요');
     playerWreckT = NEW_CAR_DELAY;
-  } else {
+  } else if (!car.remote) {
     car.removeAt = 25; // 25초 뒤 새것으로 다시 나옴
   }
 }
@@ -2152,6 +2206,7 @@ function hitStatic(car, nx, nz, depth, px, pz) {
   }
 }
 function collideStatic(car) {
+  if (car.remote) return;
   const CAR_R = car.spec.r;
   for (const [cx, cz] of carCircles(car)) {
     for (const b of boxes) {
@@ -2178,6 +2233,10 @@ function collideStatic(car) {
 function collideCars() {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const A = cars[i], B = cars[j];
+    if (A.remote || B.remote) {   // 같이 하기: 친구 차와는 내 차만 (coopCollide), 컴퓨터 차와는 안 부딪힘
+      if (A.isPlayer && B.remote) coopCollide(A, B); else if (B.isPlayer && A.remote) coopCollide(B, A);
+      continue;
+    }
     if (Math.abs(A.x - B.x) > 12 || Math.abs(A.z - B.z) > 12 || Math.abs(A.y - B.y) > 2.5) continue;
     const mA = A.spec.mass, mB = B.spec.mass;
     const ca = carCircles(A), cb = carCircles(B);
@@ -2189,6 +2248,9 @@ function collideCars() {
       A.x -= nx * depth * ka; A.z -= nz * depth * ka; B.x += nx * depth * kb; B.z += nz * depth * kb;
       const vrel = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz;
       if (vrel >= 0) continue;
+      // 같이 하기: 내가 박은 차, 그 차가 또 박은 차 (돈을 받을 수 있는 연쇄)
+      if (A.isPlayer) B.byMeT = CHAIN_TIME; else if (B.isPlayer) A.byMeT = CHAIN_TIME;
+      else if (A.byMeT > 0 || B.byMeT > 0) { const t = Math.max(A.byMeT || 0, B.byMeT || 0); A.byMeT = Math.max(A.byMeT || 0, t); B.byMeT = Math.max(B.byMeT || 0, t); }
       const jimp = -1.3 * vrel / (1 / mA + 1 / mB);
       A.vx -= jimp / mA * nx; A.vz -= jimp / mA * nz; B.vx += jimp / mB * nx; B.vz += jimp / mB * nz;
       const imp = -vrel;
@@ -2213,6 +2275,7 @@ function collideCars() {
 // 공사장 물건(고깔·드럼통·상자)에 부딪히기 → 툭 날아감
 function collideProps() {
   for (const car of cars) {
+    if (car.remote) continue;   // 친구 차가 친 물건은 친구 기기가 알려 줌
     if (car.vx * car.vx + car.vz * car.vz < 0.3) continue;
     const cc = carCircles(car), R = car.spec.r;
     for (const p of props) {
@@ -2232,7 +2295,7 @@ function collideProps() {
           p.wx = (rnd() - 0.5) * 14; p.wy = (rnd() - 0.5) * 6; p.wz = (rnd() - 0.5) * 14;
           const slow = Math.min(0.4, p.K.mass / car.spec.mass * 0.5);   // 가벼운 탈것은 더 많이 느려짐
           car.vx -= nx * vn * slow; car.vz -= nz * vn * slow;
-          if (!p.hit && car.isPlayer) { addMoney(p.K.money); playCrash(Math.min(14, 4 + vn * 0.5)); }
+          if (!p.hit && car.isPlayer) { addMoney(p.K.money); playCrash(Math.min(14, 4 + vn * 0.5)); if (room) roomSend({ t: 'hitprop', i: props.indexOf(p), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz) }); }
           p.hit = true; p.hitT = 0; p.active = true;
         } else if (!p.active) setPropMatrix(p);
         break;
@@ -2245,7 +2308,7 @@ function burstProp(p, car) {   // 눈사람: 펑 터져서 눈가루가 날림 �
     emit(smokePool, p.x + (rnd() - 0.5) * 1.2, p.cy - 0.8 + rnd() * 2.2, p.z + (rnd() - 0.5) * 1.2,
       { color: 0xffffff, life: 0.9 + rnd() * 0.5, s0: 0.9, s1: 2.8, a: 0.95,
         vx: car.vx * 0.35 + (rnd() - 0.5) * 6, vy: 1.5 + rnd() * 4, vz: car.vz * 0.35 + (rnd() - 0.5) * 6 });
-  if (car.isPlayer) { addMoney(p.K.money); playThump(0.45); }
+  if (car.isPlayer) { addMoney(p.K.money); playThump(0.45); if (room) roomSend({ t: 'hitprop', i: props.indexOf(p), burst: 1, vx: r2(car.vx), vz: r2(car.vz) }); }
   p.hit = true; p.hitT = 0; p.active = false; p.cy = -50; setPropMatrix(p);
 }
 function updateProps(dt) {
@@ -2294,7 +2357,8 @@ function updateProps(dt) {
 const input = { left: false, right: false, gas: false, brake: false };
 const keys = {};
 function ctrl(name) {
-  if (chal && chal.cd > 0) return false;   // 3·2·1 동안은 못 움직임
+  if (chal && chal.cd > 0) return false;
+  if (room && room.waiting) return false;   // 3·2·1 동안은 못 움직임
   if (name === 'left') return input.left || keys.ArrowLeft || keys.KeyA;
   if (name === 'right') return input.right || keys.ArrowRight || keys.KeyD;
   if (name === 'gas') return input.gas || keys.ArrowUp || keys.KeyW;
@@ -2309,6 +2373,7 @@ function gripAt(car) {
   return k;
 }
 function moveCar(car, dt) {
+  if (car.remote) return;   // 같이 하기: 친구 차는 친구 기기가 보낸 위치로만
   const fx = Math.sin(car.h), fz = Math.cos(car.h);
   const rx = -Math.cos(car.h), rz = Math.sin(car.h);   // 차의 오른쪽
   let vf = car.vx * fx + car.vz * fz;
@@ -2419,6 +2484,7 @@ function updateCrusher(dt) {
   crusher.rod.position.set(crusher.x, b + 1.6 + rodLen / 2, crusher.z);
   const goingDown = b < crusher.prevBottom;
   for (const car of cars) {
+    if (car.remote) continue;
     if (Math.abs(car.x - crusher.x) > crusher.half || Math.abs(car.z - crusher.z) > crusher.half) continue;
     const top = car.y + car.spec.height * car.crushed;
     if (b < top) {
@@ -2427,7 +2493,7 @@ function updateCrusher(dt) {
       if (goingDown && !car.wrecked) {
         const was = car.damage;
         damageCar(car, 100 * car.spec.armor, car.x, car.z + 1, 0, -1, 30);   // 아무리 튼튼해도 납작
-        if (car.wrecked && was < 100) { addMoney(CRUSH_BONUS); if (car.isPlayer || Math.hypot(car.x - player.x, car.z - player.z) < 50) playCrash(30); }
+        if (car.wrecked && was < 100) { if (payable(car)) addMoney(CRUSH_BONUS); if (car.isPlayer || Math.hypot(car.x - player.x, car.z - player.z) < 50) playCrash(30); }
       }
     }
   }
@@ -2563,7 +2629,7 @@ camEl.addEventListener('pointermove', e => {
 });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) camEl.addEventListener(t, e => { if (camDrag && e.pointerId === camDrag.id) { camDrag = null; camIdle = 0; } });
 function updateCamera(dt, snap) {
-  const car = player;
+  const car = (room && room.waiting && room.remotes.get(room.host)) || player;
   if (!camDrag) {
     camIdle += dt;
     if (camIdle > CAM_BACK_AFTER) { const k = Math.exp(-2.2 * dt); camYaw *= k; camLift *= k; if (Math.abs(camYaw) < 0.003) camYaw = 0; if (Math.abs(camLift) < 0.003) camLift = 0; }
@@ -2616,6 +2682,11 @@ function drawMini() {
   mg.drawImage(mapBg, 0, 0);
   for (const c of cars) {
     if (c === player) continue;
+    if (c.remote) {   // 친구: 그 사람 색, 크고 굵게
+      mg.fillStyle = coopColor(c.remote); mg.strokeStyle = '#fff'; mg.lineWidth = 3;
+      mg.beginPath(); mg.arc(mapX(c.x), mapY(c.z), 7, 0, 7); mg.fill(); mg.stroke();
+      continue;
+    }
     mg.fillStyle = c.wrecked ? '#111' : '#' + new THREE.Color(c.color).getHexString();
     mg.strokeStyle = '#000'; mg.lineWidth = 1.5;
     mg.beginPath(); mg.arc(mapX(c.x), mapY(c.z), 4.5, 0, 7); mg.fill(); mg.stroke();
@@ -2770,10 +2841,10 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
-  if (shopOpen) { if (e.code === 'Escape') { if (!$('chalEnd').classList.contains('hidden')) stopChal(); else if (!$('mapPanel').classList.contains('hidden')) closeMapPanel(); else closeShop(); } return; }
+  if (shopOpen) { if (e.code === 'Escape') { if (!$('chalEnd').classList.contains('hidden')) stopChal(); else if (!$('coopPanel').classList.contains('hidden')) closeCoop(); else if (!$('mapPanel').classList.contains('hidden')) closeMapPanel(); else closeShop(); } return; }
   if (state === 'play') {
     if (e.code === 'KeyV') toggleView();
-    if (e.code === 'KeyR' && !chal) newCar();
+    if (e.code === 'KeyR' && !chal && !(room && room.waiting)) newCar();
     if (e.code === 'KeyM') setSound(!save.sound);
   } else if (e.code === 'Enter' || e.code === 'Space') start();
 });
@@ -2912,9 +2983,10 @@ function renderMapPick() {
     }
     $(hintId).textContent = mapLockHint();
   }
-  $('mapBtn').classList.toggle('hidden', save.maps.length < 2 || !!chal);
+  $('mapBtn').classList.toggle('hidden', save.maps.length < 2 || !!chal || !!room);
 }
 function switchMap(n, quiet) {
+  if (room) { if (state === 'play') showBanner('👫 같이 하기 중엔 방장이 맵을 골라요', 2.6); return; }
   if (!save.maps.includes(n)) return;
   let fresh = 0;   // 처음 들어온 맵이면 그 맵 새 탈것 수
   if (!save.visited.includes(n)) { save.visited.push(n); fresh = mapCars(n).length; }
@@ -2942,17 +3014,23 @@ function resetMap(n) {   // 맵을 처음 상태로 (차·물건·조각·연기
 // ---------- ⏱ 60초 도전: 번 돈 = 점수, 진짜 돈엔 안 들어감, 맵마다 최고 점수 ----------
 const CHAL_TIME = 60, CHAL_COUNT = 3.5;
 function chalButtons(on) {   // 도전 중엔 상점·맵 바꾸기·새 차·도전 버튼을 숨김
-  for (const id of ['chalBtn', 'shopBtn', 'newBtn']) $(id).classList.toggle('hidden', on);
-  if (on) $('mapBtn').classList.add('hidden'); else $('mapBtn').classList.toggle('hidden', save.maps.length < 2);
+  for (const id of ['chalBtn', 'shopBtn', 'newBtn', 'coopBtn']) $(id).classList.toggle('hidden', on);
+  if (room) $('chalBtn').classList.add('hidden');   // 같이 하기 중엔 60초 대결로만
+  if (on) $('mapBtn').classList.add('hidden'); else $('mapBtn').classList.toggle('hidden', save.maps.length < 2 || !!room);
   $('money').classList.toggle('hidden', on);
   $('chalBox').classList.toggle('hidden', !on);
 }
-function startChal() {
+function startChal(duel) {
   if (state !== 'play') return;
   $('chalEnd').classList.add('hidden'); shopOpen = false;
+  for (const id of ['shop', 'mapPanel', 'coopPanel']) $(id).classList.add('hidden');
   if (saveTimer > 0) { saveTimer = 0; saveNow(); }
-  resetMap(save.map);
-  chal = { t: CHAL_TIME, cd: CHAL_COUNT, score: 0, map: save.map, said: '' };
+  duel = duel === true && !!room;
+  if (room) coopEnterMap(room.map, false); else resetMap(save.map);
+  chal = { t: CHAL_TIME, cd: CHAL_COUNT, score: 0, map: room ? room.map : save.map, said: '', duel };
+  const dueling = duel;
+  $('chalAgain').classList.toggle('hidden', dueling); $('chalStop').classList.toggle('hidden', dueling);
+  $('chalCoop').classList.toggle('hidden', !dueling); $('chalRank').classList.toggle('hidden', !dueling);
   moneyPopAcc = 0;
   chalButtons(true);
   updateChal(0);
@@ -2986,15 +3064,340 @@ function endChal() {
   $('banner').classList.remove('show'); bannerT = 0;
   $('chalEnd').classList.remove('hidden');
   if (rec) playCrash(20);
+  if (chal.duel && !room) {   // 대결 도중 연결이 끊김
+    $('chalRank').textContent = '📡 연결이 끊겨서 순위는 없어요';
+    $('chalCoop').classList.add('hidden'); $('chalStop').classList.remove('hidden');
+  } else if (chal.duel && !chal.ranked) { $('chalRank').textContent = '⏳ 다른 친구 점수를 기다리는 중…'; roomSend({ t: 'score', s: score }); }
+  else if (chal.duel) roomSend({ t: 'score', s: score });
 }
 function stopChal() {
   chal = null; shopOpen = false;
   $('chalEnd').classList.add('hidden');
   chalButtons(false);
+  renderCoop();
 }
-tapButton('chalBtn', startChal);
-$('chalAgain').addEventListener('click', startChal);
+tapButton('chalBtn', () => startChal());
+$('chalAgain').addEventListener('click', () => startChal());
+$('chalCoop').addEventListener('click', stopChal);
 $('chalStop').addEventListener('click', stopChal);
+// =========================================================
+//  👫 같이 하기 — 방 번호 4자리로 4명까지 (서버: 슉쌩 레이싱 서버의 부수기 방)
+//  각자 자기 차만 직접 움직이고 위치(st)를 보내요. 친구 차는 받은 위치로 그려요.
+// =========================================================
+let room = null;   // { ws, id, code, host, map, phase, players: Map(id→{nick,type,inDuel}), remotes: Map(id→car) }
+const COOP_COLORS = ['#ef4444', '#2563eb', '#16a34a', '#f59e0b', '#9333ea', '#0891b2'];
+function coopColor(id) { return COOP_COLORS[(id - 1) % COOP_COLORS.length]; }
+function coopNick() { return account ? account.nick : '손님'; }
+function josaIGa(w) { return w + (hasBatchim(w) ? '이' : '가'); }
+function roomSend(o) { if (room && room.ws.readyState === 1) room.ws.send(JSON.stringify(o)); }
+async function roomOpen(mode, code) {
+  if (room) return;
+  $('coopMsg').textContent = mode === 'create' ? '방을 만드는 중…' : '들어가는 중…';
+  if (mode === 'create') {
+    try { const j = await (await fetch(SERVER + '/busu/new', { method: 'POST' })).json(); code = j.code; if (!j.ok) throw 0; }
+    catch (_) { $('coopMsg').textContent = '방을 만들지 못했어요. 인터넷을 확인해 주세요'; return; }
+  }
+  if (!/^\d{4}$/.test(code || '')) { $('coopMsg').textContent = '방 번호는 숫자 4개예요'; return; }
+  const ws = new WebSocket(SERVER.replace('https', 'wss') + '/busu/' + code + '/ws?mode=' + mode);
+  room = { ws, id: 0, code, host: 0, map: 1, phase: 'play', players: new Map(), remotes: new Map(), sendT: 0, lastSent: '', lastT: 0, offset: 0, rejected: '',
+    wantMap: mode === 'create' ? save.map : 0 };   // 방을 만든 사람의 맵에서 시작
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', nick: coopNick(), color: '#888888', type: save.current }));
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (room && room.ws === ws) onRoomMsg(m); };
+  ws.onclose = () => {
+    if (!room || room.ws !== ws) return;
+    const why = room.rejected, was = room.id;
+    roomLeave(was ? '📡 연결이 끊겼어요. 혼자 놀기로 돌아왔어요' : '');
+    if (why) $('coopMsg').textContent = { noroom: '그 번호의 방이 없어요', full: '방이 꽉 찼어요 (4명까지)', busy: '다시 해 주세요' }[why] || '들어가지 못했어요';
+    else if (!was) $('coopMsg').textContent = '들어가지 못했어요. 인터넷을 확인해 주세요';
+  };
+}
+function roomLeave(reason) {
+  if (!room) return;
+  const r = room; room = null;
+  try { r.ws.close(); } catch (_) {}
+  if (r.waiting) {   // 대결을 기다리다 나감 → 상자 닫고 내 차·버튼 되돌림
+    $('duelWait').classList.add('hidden');
+    if (player) { player.group.visible = true; player.blob.visible = true; }
+    if (!chal) chalButtons(false);
+  }
+  for (const c of r.remotes.values()) removeCar(c);
+  if (builtMap !== save.map) resetMap(save.map);   // 방장 맵에 가 있었으면 내 맵으로
+  renderMapPick();
+  if (reason) showBanner(reason, 3);
+  renderCoop();
+}
+function onRoomMsg(m) {
+  if (m.t === 'welcome') { room.id = m.id; room.offset = m.now - Date.now(); $('coopMsg').textContent = ''; renderCoop(); }
+  else if (m.t === 'reject') room.rejected = m.reason;
+  else if (m.t === 'snap') room.snap = m;
+  else if (m.t === 'room') {
+    const before = room.players;
+    room.players = new Map(m.players.map(p => [p.id, p]));
+    room.host = m.host; room.phase = m.phase; room.duelEnd = m.duelEnd;
+    if (room.wantMap) {   // 방을 만든 직후: 서버 방은 맵 1에서 시작 → 내 맵으로 바꿔 달라고 하고 기다림
+      const want = room.wantMap; room.wantMap = 0;
+      if (m.map !== want && m.host === room.id) { room.map = m.map; roomSend({ t: 'map', n: want }); renderCoop(); return; }
+    }
+    const first = !room.gotRoom;
+    room.map = m.map; room.gotRoom = true;
+    if (first && m.phase === 'duel' && room.players.get(room.id) && !room.players.get(room.id).inDuel) coopWait(true);
+    if (!first) for (const [id, p] of room.players) if (!before.has(id) && id !== room.id) showBanner('👋 ' + josaIGa(p.nick) + ' 들어왔어요', 2.6);
+    for (const id of [...room.remotes.keys()]) if (!room.players.has(id)) { removeCar(room.remotes.get(id)); room.remotes.delete(id); }
+    if (first || m.map !== builtMap) {
+      if (!first) showBanner('🗺 방장이 ' + MAPS[m.map].icon + ' ' + MAPS[m.map].name + (hasBatchim(MAPS[m.map].name) ? '으로' : '로') + ' 바꿨어요', 2.6);
+      coopEnterMap(m.map, first);
+    }
+    renderMapPick();
+    renderCoop();
+  } else if (m.t === 'left') {
+    const p = room.players.get(m.id);
+    if (room.remotes.has(m.id)) { removeCar(room.remotes.get(m.id)); room.remotes.delete(m.id); }
+    if (p) showBanner(josaIGa(p.nick) + ' 나갔어요', 2.6);
+  } else if (m.t === 'st') updateRemote(m);
+  else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
+  else if (m.t === 'result') coopResult(m);
+  else if (m.t === 'hitcar') coopApplyHitCar(m);
+  else if (m.t === 'hitprop') coopApplyHitProp(m);
+  else if (m.t === 'bump') coopApplyBump(m);
+  else if (m.t === 'paid') addMoney((Number(m.d) || 0) * MONEY_OTHER_CAR + (m.w ? WRECK_BONUS : 0));   // 내가 친구 차를 부순 만큼
+}
+// ---------- 부서진 컴퓨터 차·물건 나누기 ----------
+// 60초 대결 결과 (점수 큰 순) — 대결한 사람은 결과 창에, 기다리던 사람은 배너로
+function coopResult(m) {
+  const medal = ['🥇', '🥈', '🥉', '4등'];
+  if (chal && chal.duel) chal.ranked = true;   // 결과를 받았음 → 늦게 끝나도 덮지 않음
+  const R = $('chalRank'); R.innerHTML = '';
+  m.rank.forEach((r, i) => {
+    const d = document.createElement('div'); if (r.id === room.id) d.className = 'me';
+    d.textContent = medal[i] + ' ' + r.nick + (r.id === room.id ? ' (나)' : '') + ' · ' + r.s.toLocaleString('ko-KR') + '점';
+    R.appendChild(d);
+  });
+  if (room.waiting) { coopWait(false); if (m.rank[0]) showBanner('🏁 대결 끝! 🥇 ' + m.rank[0].nick + ' ' + m.rank[0].s.toLocaleString('ko-KR') + '점', 3.5); }
+}
+// 대결 중에 들어온 사람: 끝날 때까지 기다리기 (내 차 숨김, 위치 안 보냄, 카메라는 방장 차)
+function coopWait(on) {
+  room.waiting = on;
+  $('duelWait').classList.toggle('hidden', !on);
+  if (player) { player.group.visible = !on; player.blob.visible = !on; }
+  if (on) coopWaitTick();   // 상자가 뜨는 순간부터 남은 초가 보이게
+  if (!chal) chalButtons(on);   // 기다리는 동안 상점·새 차 숨김 (대결 상자는 안 보임)
+  if (on) { $('chalBox').classList.add('hidden'); $('money').classList.remove('hidden'); $('coopBtn').classList.remove('hidden'); }   // 돈·방 버튼은 보이게 (나갈 수 있게)
+  if (!on) { coopEnterMap(room.map, false); renderCoop(); }
+}
+function coopWaitTick() {
+  const left = Math.max(0, Math.ceil((room.duelEnd - (Date.now() + room.offset)) / 1000));
+  $('duelWait').innerHTML = '⏱ 친구들이 대결 중이에요 · ' + left + '초<small>끝나면 같이 놀아요</small>';
+}
+// 방장 맵으로 가기: 맵을 처음 상태로 깔고(내 기록의 맵·열린 맵은 그대로) 사람마다 출발 자리를 비켜 세움
+function coopEnterMap(n, applySnap) {
+  for (const c of room.remotes.values()) removeCar(c);
+  room.remotes.clear();
+  resetMap(n);
+  const ids = [...room.players.keys()].sort((a, b) => a - b);
+  const off = [0, 6, -6, 12][Math.max(0, ids.indexOf(room.id)) % 4];
+  player.x += Math.cos(SPAWN.h) * off; player.z -= Math.sin(SPAWN.h) * off; player.y = groundAt(player.x, player.z);
+  if (room.waiting) { player.group.visible = false; player.blob.visible = false; }
+  updateCamera(0, true);
+  if (applySnap && room.snap) coopApplySnap(room.snap);
+}
+// 중간에 들어왔을 때: 지금까지 부서진 컴퓨터 차·물건 적용 (새로 생길 시간이 지난 것은 멀쩡하게)
+function coopApplySnap(sn) {
+  const now = sn.now || Date.now();
+  for (const k in sn.broken.cars) {
+    const b = sn.broken.cars[k], age = (now - b.t) / 1000;
+    if (b.w && age > 25) continue;
+    coopApplyHitCar({ i: +k, d: b.d, w: b.w, px: 0, pz: 0, nx: 0, nz: 0, imp: 10 });
+  }
+  for (const k in sn.broken.props) {
+    const age = (now - sn.broken.props[k]) / 1000, p = props[+k];
+    if (!p || age > PROP_RESPAWN) continue;
+    if (p.K.burst) { coopApplyHitProp({ i: +k, burst: 1 }); continue; }
+    coopApplyHitProp({ i: +k, vx: (rnd() - 0.5) * 2, vy: 1.5, vz: (rnd() - 0.5) * 2 });
+    p.hitT = age;
+  }
+}
+function coopQueueHit(car, px, pz, nx, nz, imp) {
+  if (car.idx == null) return;
+  (room.hitQ || (room.hitQ = new Map())).set(car.idx, { car, px: r2(px), pz: r2(pz), nx: r2(nx), nz: r2(nz), imp: r2(imp || 0) });
+}
+function coopFlushHits() {
+  if (!room.hitQ || !room.hitQ.size) return;
+  for (const [i, q] of room.hitQ) roomSend({ t: 'hitcar', i, d: Math.round(q.car.damage), w: q.car.wrecked ? 1 : 0, px: q.px, pz: q.pz, nx: q.nx, nz: q.nz, imp: q.imp, vx: r2(q.car.vx), vz: r2(q.car.vz) });
+  room.hitQ.clear();
+}
+function coopApplyHitCar(m) {
+  const c = cars.find(c => c.idx === m.i && !c.remote && !c.isPlayer);
+  if (!c) return;
+  coopApplying = true;
+  try {
+    const px = m.px || c.x, pz = m.pz || c.z;
+    if (c.damage < m.d) damageCar(c, (m.d - c.damage) * c.spec.armor, px, pz, m.nx, m.nz, m.imp);
+    if (m.w && !c.wrecked) { c.damage = 100; wreck(c, m.nx || 0, m.nz || 0); }
+    if (typeof m.vx === 'number') { c.vx = m.vx; c.vz = m.vz; }
+  } finally { coopApplying = false; }
+}
+function coopApplyHitProp(m) {
+  const p = props[m.i]; if (!p || p.hit) return;
+  if (m.burst) { coopApplying = true; try { burstProp(p, { vx: m.vx || 0, vz: m.vz || 0, isPlayer: false }); } finally { coopApplying = false; } return; }
+  p.vx = m.vx || 0; p.vy = m.vy || 2; p.vz = m.vz || 0;
+  p.wx = (rnd() - 0.5) * 14; p.wy = (rnd() - 0.5) * 6; p.wz = (rnd() - 0.5) * 14;
+  p.hit = true; p.hitT = 0; p.active = true;
+}
+// ---------- 친구 차와 부딪히기: 각자 자기 차만 바꾸고, 내가 부서진 만큼 상대에게 돈(paid) ----------
+const COOP_HIT_GAP = 600;   // 같은 친구와의 충돌은 0.6초에 한 번만 부서짐 (두 기기가 다 알아채도 한 번)
+function coopHurtMe(fromId, dmg, px, pz, nx, nz, imp) {
+  const before = player.damage, wasW = player.wrecked;
+  damageCar(player, dmg, px, pz, nx, nz, imp);
+  const inc = player.damage - before;
+  if (inc > 0 || (player.wrecked && !wasW)) roomSend({ t: 'paid', to: fromId, d: r2(inc), w: player.wrecked && !wasW ? 1 : 0 });
+}
+function coopCollide(me, R) {
+  if (!room || room.waiting || R.wrecked && me.wrecked) return;   // 기다리는 동안 내 차는 없는 것
+  const mA = me.spec.mass, mB = R.spec.mass;
+  for (const pa of carCircles(me)) for (const pb of carCircles(R)) {
+    const dx = pb[0] - pa[0], dz = pb[1] - pa[1], d2 = dx * dx + dz * dz, rr = me.spec.r + R.spec.r;
+    if (d2 >= rr * rr || d2 < 1e-6 || Math.abs(me.y - R.y) > 2.5) continue;
+    const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, depth = rr - d;   // n: 나 → 친구
+    me.x -= nx * depth; me.z -= nz * depth;
+    const vrel = (R.vx - me.vx) * nx + (R.vz - me.vz) * nz;
+    if (vrel >= 0) continue;   // 이 동그라미 짝은 멀어지는 쪽 → 다음 짝 (collideCars와 같이)
+    const jimp = -1.3 * vrel / (1 / mA + 1 / mB);
+    me.vx -= jimp / mA * nx; me.vz -= jimp / mA * nz;
+    const imp = -vrel;
+    if (imp <= HIT_SAFE) continue;
+    // 두 차 한가운데끼리 멀어지는 중이면 부딪힘이 아님 (박은 뒤 친구 소식이 늦게 와 깊게 겹쳤을 때 동그라미 방향이 거꾸로 잡히는 것 막기)
+    if ((R.vx - me.vx) * (R.x - me.x) + (R.vz - me.vz) * (R.z - me.z) >= 0) continue;
+    const now = performance.now(), id = R.remote;
+    room.coopHitT = room.coopHitT || {};
+    if (now - (room.coopHitT[id] || 0) < COOP_HIT_GAP) return;
+    room.coopHitT[id] = now;
+    const px = (pa[0] + pb[0]) / 2, pz = (pa[1] + pb[1]) / 2;
+    const dmg = (imp - HIT_SAFE) * HIT_DAMAGE * 0.8;
+    coopHurtMe(id, dmg * 2 * mB / (mA + mB), px, pz, -nx, -nz, imp);
+    dentAt(R, px, pz, nx, nz, Math.min(0.45, 0.06 + imp * 0.02));   // 친구 차는 내 화면에서 모양만 찌그러짐
+    roomSend({ t: 'bump', to: id, imp: r2(imp), nx: r2(nx), nz: r2(nz), px: r2(px), pz: r2(pz), mass: mA, dmg: r2(dmg * 2 * mA / (mA + mB)) });
+    playCrash(imp);
+    return;
+  }
+}
+function coopApplyBump(m) {
+  if (!player || player.wrecked || room.waiting) return;
+  const now = performance.now();
+  room.coopHitT = room.coopHitT || {};
+  if (now - (room.coopHitT[m.id] || 0) < COOP_HIT_GAP) return;   // 이미 내 기기가 알아채서 처리함
+  room.coopHitT[m.id] = now;
+  const mB = player.spec.mass, k = (1.3 * m.imp) * (m.mass / (m.mass + mB));
+  player.vx += m.nx * k; player.vz += m.nz * k;
+  coopHurtMe(m.id, m.dmg, m.px, m.pz, m.nx, m.nz, m.imp);
+  playCrash(m.imp);
+}
+// 친구 차 이름표
+function nameTag(text, color) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const g = cv.getContext('2d');
+  g.fillStyle = color; g.beginPath(); g.roundRect ? g.roundRect(4, 6, 248, 52, 18) : g.rect(4, 6, 248, 52); g.fill();
+  g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 33);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
+  sp.scale.set(4, 1, 1); sp.renderOrder = 10;
+  return sp;
+}
+function updateRemote(m) {
+  if (!VEHICLES[m.type]) return;
+  let c = room.remotes.get(m.id);
+  if (c && (c.type !== m.type || c.gen !== m.g)) { removeCar(c); room.remotes.delete(m.id); c = null; }
+  if (!c) {
+    c = newCarState(m.type, null, m.x, m.z, m.h, false);
+    c.remote = m.id; c.gen = m.g; c.y = m.y;
+    const p = room.players.get(m.id);
+    c.tag = nameTag(p ? p.nick : '친구', coopColor(m.id));
+    c.tag.position.set(0, c.spec.height + 1.6, 0); c.group.add(c.tag);
+    room.remotes.set(m.id, c);
+  }
+  c.target = { x: m.x, y: m.y, z: m.z, h: m.h, p: m.p || 0, r: m.r || 0, vx: m.vx || 0, vz: m.vz || 0 };
+  c.crushed = m.c || 1;
+  if (m.d > c.damage) c.damage = m.d;
+  if (m.w && !c.wrecked) { c.damage = 100; wreck(c, 0, 0); }
+}
+// 받은 위치로 부드럽게 따라가기 (멀리 떨어지면 바로 옮김)
+function followRemote(c, dt) {
+  const T = c.target; if (!T) return;
+  if (Math.hypot(T.x - c.x, T.z - c.z) > 15) { c.x = T.x; c.z = T.z; c.y = T.y; c.h = T.h; }
+  const k = 1 - Math.exp(-12 * dt);
+  c.x += (T.x - c.x) * k; c.z += (T.z - c.z) * k; c.y += (T.y - c.y) * k;
+  let dh = T.h - c.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); c.h += dh * k;
+  c.vx = T.vx; c.vz = T.vz;
+  c.vf = T.vx * Math.sin(c.h) + T.vz * Math.cos(c.h);
+  c.onGround = true; c.groundVy = 0;
+}
+// 내 차 위치 보내기: 1초에 10번 (안 움직이면 1초에 2번)
+const r2 = v => Math.round(v * 100) / 100;
+function coopTick() {
+  if (!room.id || !player) return;
+  coopFlushHits();
+  if (room.waiting) { coopWaitTick(); return; }
+  const now = performance.now();
+  if (now - room.lastT < 100) return;
+  const g = player.group;
+  const m = { t: 'st', x: r2(player.x), y: r2(player.y), z: r2(player.z), h: r2(player.h), p: r2(g.rotation.x), r: r2(g.rotation.z),
+    vx: r2(player.vx), vz: r2(player.vz), type: player.type, d: Math.round(player.damage), w: player.wrecked ? 1 : 0, c: r2(player.crushed), g: playerGen };
+  const key = JSON.stringify(m);
+  if (key === room.lastSent && now - room.lastT < 500) return;
+  room.lastSent = key; room.lastT = now;
+  roomSend(m);
+}
+function renderCoop() {
+  const inRoom = !!(room && room.id);
+  $('coopOut').classList.toggle('hidden', inRoom);
+  $('coopIn').classList.toggle('hidden', !inRoom);
+  $('coopBtn').classList.toggle('on', inRoom);
+  if (!chal) $('chalBtn').classList.toggle('hidden', inRoom);
+  $('coopBtn').textContent = inRoom ? '👫 방 ' + room.code : '👫 같이 하기';
+  if (!inRoom) return;
+  $('coopCodeShow').textContent = room.code;
+  const H = $('coopHost'); H.innerHTML = '';
+  if (room.host === room.id) {
+    for (let n = 1; n <= MAP_COUNT; n++) {
+      const M = MAPS[n], b = document.createElement('button');
+      b.className = 'mapb' + (room.map === n ? ' on' : '');
+      b.textContent = (save.maps.includes(n) ? M.icon : '🔒') + ' ' + M.name;
+      b.disabled = !save.maps.includes(n) || room.phase !== 'play';
+      b.addEventListener('click', () => { if (room && room.map !== n) roomSend({ t: 'map', n }); });
+      H.appendChild(b);
+    }
+    const d = document.createElement('div');
+    const db = document.createElement('button'); db.className = 'coopB'; db.id = 'coopDuel'; db.textContent = '⏱ 60초 대결 시작';
+    db.disabled = room.phase !== 'play';
+    db.addEventListener('click', () => roomSend({ t: 'duel' }));
+    d.appendChild(db); H.appendChild(d);
+  } else {
+    const M = MAPS[room.map];
+    H.textContent = '🗺 지금 맵: ' + M.icon + ' ' + M.name + ' · 맵은 👑 방장이 골라요';
+  }
+  const L = $('coopList'); L.innerHTML = '';
+  for (const [id, p] of room.players) {
+    const d = document.createElement('div');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = coopColor(id);
+    d.appendChild(dot);
+    d.appendChild(document.createTextNode((id === room.host ? '👑 ' : '') + p.nick + (id === room.id ? ' (나)' : '') + ' · ' + (VEHICLES[p.type] ? VEHICLES[p.type].icon + ' ' + VEHICLES[p.type].name : '')));
+    L.appendChild(d);
+  }
+}
+function openCoop() {
+  shopOpen = true;
+  for (const k in input) input[k] = false;
+  for (const el of document.querySelectorAll('.pad')) el.classList.remove('on');
+  if (!room) $('coopMsg').textContent = '';
+  renderCoop();
+  $('coopPanel').classList.remove('hidden');
+}
+function closeCoop() { shopOpen = false; $('coopPanel').classList.add('hidden'); }
+tapButton('coopBtn', openCoop);
+$('coopClose').addEventListener('click', closeCoop);
+$('coopNew').addEventListener('click', () => roomOpen('create'));
+$('coopJoin').addEventListener('click', () => roomOpen('join', $('coopCode').value.trim()));
+$('coopCode').addEventListener('keydown', e => { if (e.key === 'Enter') roomOpen('join', $('coopCode').value.trim()); });
+$('coopLeave').addEventListener('click', () => { roomLeave(''); $('coopMsg').textContent = '방에서 나왔어요'; });
 function openMapPanel() {   // 맵 고르는 동안은 게임 멈춤 (상점과 같은 멈춤 표시를 씀)
   shopOpen = true;
   for (const k in input) input[k] = false;
@@ -3137,16 +3540,19 @@ function frame(now) {
   for (const sp of spinners) sp.obj.rotation.y += sp.speed * dt;
   for (const c of cars.slice()) {
     if (c.wrecked) c.wreckT += dt;
-    if (!c.isPlayer && c.removeAt && c.wreckT > c.removeAt) {
+    if (c.byMeT > 0) c.byMeT -= dt;
+    if (!c.isPlayer && !c.remote && c.removeAt && c.wreckT > c.removeAt) {
       // 부서진 차는 치우고 처음 자리에 새 차
       const far = Math.hypot(player.x - c.origin.x, player.z - c.origin.z) > 12;
       if (far || c.wreckT > c.removeAt + 30) {
         removeCar(c);
-        if (c.origin && !c.noRespawn) newCarState(c.type, c.color, c.origin.x, c.origin.z, c.origin.h, false);
+        if (c.origin && !c.noRespawn) newCarState(c.type, c.color, c.origin.x, c.origin.z, c.origin.h, false).idx = c.idx;
         continue;
       }
     }
+    if (c.remote) followRemote(c, dt);
     syncCar(c, dt);
+    if (c.remote) { c.group.rotation.x = c.target.p; c.group.rotation.z = c.target.r; }
     carEffects(c, dt);
   }
   if (player.wrecked && playerWreckT > 0) {
@@ -3168,6 +3574,7 @@ function frame(now) {
   updateCamera(dt, false);
   if (weather) weather.update(dt);
   if (state === 'play') { updateChal(dt); updateHud(dt); drawMini(); }
+  if (room) coopTick();
   if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0) saveNow(); }
   renderer.render(scene, camera);
 }
