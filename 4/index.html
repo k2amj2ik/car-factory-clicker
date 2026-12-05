@@ -48,6 +48,22 @@
   #topRight button { display:inline-block; margin-left:6px; font-size:17px; font-weight:800; padding:9px 12px;
     border-radius:14px; border:3px solid #1f2937; background:#fff; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
   #topRight button:active { transform:translateY(3px); box-shadow:0 1px 0 #1f2937; }
+  #chalBtn { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:228px; font-size:16px; font-weight:800; padding:7px 12px;
+    border-radius:14px; border:3px solid #1f2937; background:#fde047; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #chalBtn:active { transform:translateY(3px); box-shadow:0 1px 0 #1f2937; }
+  #chalBox { display:inline-block; background:rgba(17,24,39,.85); color:#fff; font-weight:900; font-size:24px;
+    padding:6px 18px; border-radius:14px; white-space:nowrap; }
+  #chalBox #chalT { color:#fde047; } #chalBox.hurry #chalT { color:#f87171; }
+  #chalBox #chalBest { display:block; font-size:14px; font-weight:700; color:#d1d5db; }
+  #chalEnd { position:absolute; inset:0; z-index:30; background:rgba(17,24,39,.6); display:flex; align-items:center; justify-content:center; }
+  #chalEndBox { background:#fff; border:5px solid #1f2937; border-radius:24px; padding:16px 28px 18px; text-align:center; color:#1f2937; }
+  #chalEndBox b { display:block; font-size:24px; }
+  #chalScore { font-size:40px; font-weight:900; color:#ea580c; margin:6px 0 2px; }
+  #chalRec { font-size:18px; font-weight:800; min-height:24px; margin-bottom:10px; }
+  .chalB { font-size:20px; font-weight:800; padding:9px 22px; margin:0 6px; border-radius:14px; border:3px solid #1f2937;
+    background:#e5e7eb; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #chalAgain { background:#fde047; }
+  #banner.big { font-size:80px; padding:10px 46px; }
   #viewBtn { background:#bfdbfe !important; }
   /* 아이 그림 2: 아래 띠에 rpm · km/h */
   #meter { position:absolute; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%);
@@ -179,6 +195,11 @@
     .shopSec { font-size:15px; margin:3px 0 -3px; } .shopLock { font-size:13px; padding:6px; }
     #mapPanelBox { padding:8px 14px 10px; } #mapPanelBox b { font-size:18px; margin-bottom:4px; } #mapPanelClose { font-size:15px; padding:5px 18px; }
     #tireTag { bottom:calc(52px + env(safe-area-inset-bottom)); font-size:15px; padding:3px 12px; }
+    #banner.big { font-size:56px; padding:6px 32px; }
+    #chalBtn { top:162px; font-size:13px; padding:4px 8px; }
+    #chalBox { font-size:18px; padding:4px 12px; } #chalBox #chalBest { font-size:11px; }
+    #chalEndBox { padding:8px 18px 10px; } #chalEndBox b { font-size:18px; } #chalScore { font-size:30px; margin:2px 0 0; }
+    #chalRec { font-size:14px; min-height:18px; margin-bottom:6px; } .chalB { font-size:16px; padding:6px 16px; }
   }
 </style>
 </head>
@@ -188,8 +209,10 @@
 <div id="hud" class="hidden">
   <canvas id="mini" width="300" height="300"></canvas>
   <button id="mapBtn" class="hidden">🗺 맵 바꾸기</button>
+  <button id="chalBtn">⏱ 60초 도전</button>
   <div id="topMid">
     <div id="money">💰 0원</div>
+    <div id="chalBox" class="hidden">⏱ <span id="chalT">60</span>초 &nbsp; ⭐ <span id="chalS">0</span>점<span id="chalBest"></span></div>
     <div id="dmgWrap">부서짐<span id="dmgBar"><span id="dmgFill" style="display:block"></span></span><span id="dmgPct">0%</span></div>
   </div>
   <div id="topRight">
@@ -226,6 +249,11 @@
     <div id="shopMsg"></div>
     <div id="shopList"></div>
   </div>
+</div>
+
+<div id="chalEnd" class="hidden">
+  <div id="chalEndBox"><b>⏱ 60초 끝!</b><div id="chalScore">0점</div><div id="chalRec"></div>
+    <button class="chalB" id="chalAgain">🔁 다시 도전</button><button class="chalB" id="chalStop">그만</button></div>
 </div>
 
 <div id="mapPanel" class="hidden">
@@ -305,6 +333,8 @@ function mergeSaves(base, mine, theirs) {
   out.owned = [...new Set([...(theirs.owned || []), ...(mine.owned || [])])];
   out.maps = [...new Set([...(theirs.maps || []), ...(mine.maps || [])])];
   out.visited = [...new Set([...(theirs.visited || []), ...(mine.visited || [])])];
+  out.best = Object.assign({}, theirs.best || {});   // 맵마다 최고 점수는 큰 쪽
+  for (const k in (mine.best || {})) out.best[k] = Math.max(out.best[k] || 0, mine.best[k] || 0);
   out.current = mine.current; out.map = mine.map; out.sound = mine.sound;
   out.updatedAt = Date.now();
   return out;
@@ -1353,6 +1383,7 @@ function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 �
   save.visited = [...new Set(save.visited.filter(n => save.maps.includes(n)))];
   if (!save.visited.includes(1)) save.visited.unshift(1);
   if (!save.visited.includes(save.map)) save.visited.push(save.map);
+  if (!save.best || typeof save.best !== 'object' || Array.isArray(save.best)) save.best = {};   // 60초 도전 맵마다 최고 점수
 }
 fixSave();
 
@@ -1950,7 +1981,12 @@ function dentMesh(mesh, lx, ly, lz, nx, nz, strength, sc = 1) {
 }
 
 let moneyPopAcc = 0;
-function addMoney(n) { save.money += n; moneyPopAcc += n; saveTimer = 1; }
+let chal = null;   // 60초 도전 중이면 { t: 남은 초, cd: 출발 신호 남은 초, score, map }
+function addMoney(n) {
+  moneyPopAcc += n;
+  if (chal) { if (chal.cd <= 0 && chal.t > 0) chal.score += n; return; }   // 도전 중 번 돈은 점수로만
+  save.money += n; saveTimer = 1;
+}
 
 function damageCar(car, amount, px, pz, nx, nz, imp) {
   if (amount <= 0) return;
@@ -2258,6 +2294,7 @@ function updateProps(dt) {
 const input = { left: false, right: false, gas: false, brake: false };
 const keys = {};
 function ctrl(name) {
+  if (chal && chal.cd > 0) return false;   // 3·2·1 동안은 못 움직임
   if (name === 'left') return input.left || keys.ArrowLeft || keys.KeyA;
   if (name === 'right') return input.right || keys.ArrowRight || keys.KeyD;
   if (name === 'gas') return input.gas || keys.ArrowUp || keys.KeyW;
@@ -2667,7 +2704,7 @@ setSound(save.sound);
 //  화면 글자·버튼
 // =========================================================
 let bannerT = 0;
-function showBanner(text, t = 2.6) { const b = $('banner'); b.textContent = text; b.classList.add('show'); bannerT = t; }
+function showBanner(text, t = 2.6, big) { const b = $('banner'); b.textContent = text; b.classList.toggle('big', !!big); b.classList.add('show'); bannerT = t; }
 let popT = 0;
 function updateHud(dt) {
   $('money').textContent = '💰 ' + Math.floor(save.money).toLocaleString('ko-KR') + '원';
@@ -2682,7 +2719,7 @@ function updateHud(dt) {
   // 돈 +○원 반짝
   popT -= dt;
   if (moneyPopAcc >= 1 && popT <= 0) {
-    const p = $('pop'); p.textContent = '+' + Math.floor(moneyPopAcc) + '원';
+    const p = $('pop'); p.textContent = '+' + Math.floor(moneyPopAcc) + (chal ? '점' : '원');
     p.style.transition = 'none'; p.style.opacity = 1; p.style.transform = 'translateX(-50%) translateY(0)';
     requestAnimationFrame(() => { p.style.transition = 'opacity .9s, transform .9s'; p.style.opacity = 0; p.style.transform = 'translateX(-50%) translateY(-24px)'; });
     moneyPopAcc = 0; popT = 0.5;
@@ -2733,10 +2770,10 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
-  if (shopOpen) { if (e.code === 'Escape') closeShop(); return; }
+  if (shopOpen) { if (e.code === 'Escape') { if (!$('chalEnd').classList.contains('hidden')) stopChal(); else if (!$('mapPanel').classList.contains('hidden')) closeMapPanel(); else closeShop(); } return; }
   if (state === 'play') {
     if (e.code === 'KeyV') toggleView();
-    if (e.code === 'KeyR') newCar();
+    if (e.code === 'KeyR' && !chal) newCar();
     if (e.code === 'KeyM') setSound(!save.sound);
   } else if (e.code === 'Enter' || e.code === 'Space') start();
 });
@@ -2875,7 +2912,7 @@ function renderMapPick() {
     }
     $(hintId).textContent = mapLockHint();
   }
-  $('mapBtn').classList.toggle('hidden', save.maps.length < 2);
+  $('mapBtn').classList.toggle('hidden', save.maps.length < 2 || !!chal);
 }
 function switchMap(n, quiet) {
   if (!save.maps.includes(n)) return;
@@ -2883,6 +2920,13 @@ function switchMap(n, quiet) {
   if (!save.visited.includes(n)) { save.visited.push(n); fresh = mapCars(n).length; }
   save.map = n;
   if (!quiet || fresh) saveNow();
+  resetMap(n);
+  renderMapPick();
+  const M = MAPS[n], news = fresh ? '🛒 상점에 새 탈것 ' + fresh + '가지가 나왔어요!' : '';
+  if (state === 'play') showBanner(M.icon + ' ' + M.name + '에 왔어요!' + (news ? '\n' + news : ''), news ? 4.5 : 2.6);
+  else if (news) $('mapHint').textContent = '🛒 상점에 ' + M.name + ' 새 탈것 ' + fresh + '가지가 나왔어요!';
+}
+function resetMap(n) {   // 맵을 처음 상태로 (차·물건·조각·연기·바퀴 자국)
   clearPeople();
   for (const c of cars.slice()) removeCar(c);
   for (const d of debris) scene.remove(d.obj);
@@ -2894,11 +2938,63 @@ function switchMap(n, quiet) {
   drawMapBg();
   playerWreckT = 0;
   updateCamera(0, true);
-  renderMapPick();
-  const M = MAPS[n], news = fresh ? '🛒 상점에 새 탈것 ' + fresh + '가지가 나왔어요!' : '';
-  if (state === 'play') showBanner(M.icon + ' ' + M.name + '에 왔어요!' + (news ? '\n' + news : ''), news ? 4.5 : 2.6);
-  else if (news) $('mapHint').textContent = '🛒 상점에 ' + M.name + ' 새 탈것 ' + fresh + '가지가 나왔어요!';
 }
+// ---------- ⏱ 60초 도전: 번 돈 = 점수, 진짜 돈엔 안 들어감, 맵마다 최고 점수 ----------
+const CHAL_TIME = 60, CHAL_COUNT = 3.5;
+function chalButtons(on) {   // 도전 중엔 상점·맵 바꾸기·새 차·도전 버튼을 숨김
+  for (const id of ['chalBtn', 'shopBtn', 'newBtn']) $(id).classList.toggle('hidden', on);
+  if (on) $('mapBtn').classList.add('hidden'); else $('mapBtn').classList.toggle('hidden', save.maps.length < 2);
+  $('money').classList.toggle('hidden', on);
+  $('chalBox').classList.toggle('hidden', !on);
+}
+function startChal() {
+  if (state !== 'play') return;
+  $('chalEnd').classList.add('hidden'); shopOpen = false;
+  if (saveTimer > 0) { saveTimer = 0; saveNow(); }
+  resetMap(save.map);
+  chal = { t: CHAL_TIME, cd: CHAL_COUNT, score: 0, map: save.map, said: '' };
+  moneyPopAcc = 0;
+  chalButtons(true);
+  updateChal(0);
+}
+function updateChal(dt) {
+  if (!chal) return;
+  if (chal.cd > 0) {
+    chal.cd -= dt;
+    const say = chal.cd > 2.5 ? '3' : chal.cd > 1.5 ? '2' : chal.cd > 0.5 ? '1' : '출발!';
+    if (say !== chal.said) { chal.said = say; showBanner(say, say === '출발!' ? 1 : 1.2, true); playThump(say === '출발!' ? 0.9 : 0.4); }
+  } else if (chal.t > 0) {
+    chal.t -= dt;
+    if (chal.t <= 0) { chal.t = 0; endChal(); }
+  }
+  const best = save.best[chal.map] || 0;
+  $('chalT').textContent = Math.ceil(chal.t);
+  $('chalS').textContent = Math.floor(chal.score).toLocaleString('ko-KR');
+  $('chalBest').textContent = best ? '🏆 ' + MAPS[chal.map].name + ' 최고 ' + Math.floor(best).toLocaleString('ko-KR') + '점' : '🏆 ' + MAPS[chal.map].name + ' 첫 기록 도전!';
+  $('chalBox').classList.toggle('hurry', chal.cd <= 0 && chal.t <= 10);
+}
+function endChal() {
+  const score = Math.floor(chal.score), old = Math.floor(save.best[chal.map] || 0);
+  const rec = score > old;
+  if (rec) { save.best[chal.map] = score; saveNow(); }
+  $('chalScore').textContent = score.toLocaleString('ko-KR') + '점';
+  $('chalRec').textContent = rec ? (old ? '🏆 최고 기록! (전에는 ' + old.toLocaleString('ko-KR') + '점)' : '🏆 첫 기록!')
+    : '🏆 ' + MAPS[chal.map].name + ' 최고 ' + old.toLocaleString('ko-KR') + '점 · ' + (old - score).toLocaleString('ko-KR') + '점 모자라요';
+  shopOpen = true;   // 결과 보는 동안 멈춤
+  for (const k in input) input[k] = false;
+  for (const el of document.querySelectorAll('.pad')) el.classList.remove('on');
+  $('banner').classList.remove('show'); bannerT = 0;
+  $('chalEnd').classList.remove('hidden');
+  if (rec) playCrash(20);
+}
+function stopChal() {
+  chal = null; shopOpen = false;
+  $('chalEnd').classList.add('hidden');
+  chalButtons(false);
+}
+tapButton('chalBtn', startChal);
+$('chalAgain').addEventListener('click', startChal);
+$('chalStop').addEventListener('click', stopChal);
 function openMapPanel() {   // 맵 고르는 동안은 게임 멈춤 (상점과 같은 멈춤 표시를 씀)
   shopOpen = true;
   for (const k in input) input[k] = false;
@@ -3071,7 +3167,7 @@ function frame(now) {
   updateEngineSound(currentRpm, player.throttle || 0);
   updateCamera(dt, false);
   if (weather) weather.update(dt);
-  if (state === 'play') { updateHud(dt); drawMini(); }
+  if (state === 'play') { updateChal(dt); updateHud(dt); drawMini(); }
   if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0) saveNow(); }
   renderer.render(scene, camera);
 }
