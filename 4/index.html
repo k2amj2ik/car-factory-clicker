@@ -3180,6 +3180,7 @@ function coopWait(on) {
   $('duelWait').classList.toggle('hidden', !on);
   if (player) { player.group.visible = !on; player.blob.visible = !on; }
   if (on) coopWaitTick();   // 상자가 뜨는 순간부터 남은 초가 보이게
+  if (on && !$('coopPanel').classList.contains('hidden')) closeCoop();   // 방 창이 기다리기 상자를 가리지 않게
   if (!chal) chalButtons(on);   // 기다리는 동안 상점·새 차 숨김 (대결 상자는 안 보임)
   if (on) { $('chalBox').classList.add('hidden'); $('money').classList.remove('hidden'); $('coopBtn').classList.remove('hidden'); }   // 돈·방 버튼은 보이게 (나갈 수 있게)
   if (!on) { coopEnterMap(room.map, false); renderCoop(); }
