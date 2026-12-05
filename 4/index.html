@@ -112,6 +112,9 @@
   #bBrake { right:calc(124px + env(safe-area-inset-right)); font-size:19px; background:rgba(254,202,202,.92); }
   #bGas { right:calc(16px + env(safe-area-inset-right)); font-size:24px; background:rgba(187,247,208,.92); }
   #bBrake.on { background:#fca5a5; } #bGas.on { background:#86efac; }
+  #fireBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(126px + env(safe-area-inset-bottom)); width:96px; height:60px; z-index:6;
+    border-radius:18px; border:4px solid #1f2937; box-shadow:0 5px 0 #1f2937; background:#f87171; color:#fff; font-size:19px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
+  #fireBtn.wait { background:#9ca3af; }
   /* 깜빡이 (2026-12-05 아이 요청): 계기판 양옆 */
   .sig { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); width:64px; height:56px; border-radius:16px; padding:0;
     border:3px solid #1f2937; background:rgba(17,24,39,.85); color:#f59e0b; font-size:28px; font-weight:900; box-shadow:0 4px 0 #1f2937; }
@@ -138,6 +141,10 @@
   #shopHead { display:flex; align-items:center; padding:10px 18px; border-bottom:3px solid #e5e7eb; }
   #shopHead b { font-size:26px; margin-right:16px; }
   #shopMoney { font-size:20px; font-weight:800; color:#b45309; flex:1; }
+  #opBox { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fef3c7; border:3px solid #f59e0b; border-radius:16px; padding:8px 12px; font-weight:800; }
+  #opBox b { font-size:18px; margin-right:4px; }
+  #opBox input { width:130px; font-size:17px; padding:5px 8px; border:3px solid #1f2937; border-radius:10px; }
+  #opBox button { font-size:16px; font-weight:800; padding:6px 12px; border-radius:12px; border:3px solid #1f2937; background:#fde68a; box-shadow:0 3px 0 #1f2937; }
   #shopClose { font-size:18px; font-weight:800; padding:8px 20px; border-radius:12px; border:3px solid #1f2937; background:#e5e7eb;
     color:#1f2937; box-shadow:0 4px 0 #1f2937; }
   #shopMsg { padding:6px 18px 0; min-height:22px; font-weight:800; color:#15803d; font-size:17px; }
@@ -212,6 +219,7 @@
     .pad { width:76px; height:76px; font-size:30px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     #bRight { left:calc(100px + env(safe-area-inset-left)); } #bBrake { right:calc(100px + env(safe-area-inset-right)); font-size:15px; }
     #bGas { font-size:19px; }
+    #fireBtn { width:76px; height:46px; font-size:15px; bottom:calc(94px + env(safe-area-inset-bottom)); }
     #meter { font-size:17px; padding:6px 14px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     .sig { width:52px; height:46px; font-size:22px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     #sigL { left:calc(50% - 184px); } #sigR { right:calc(50% - 184px); }
@@ -271,6 +279,7 @@
   <button class="pad" id="bRight">▶</button>
   <button class="pad" id="bBrake">브레이크</button>
   <button class="pad" id="bGas">액셀</button>
+  <button id="fireBtn" class="hidden">💥 쏘기</button>
   <div id="tireTag"></div>
   <div id="banner"></div>
   <div id="pop"></div>
@@ -371,7 +380,7 @@ const $ = id => document.getElementById(id);
 // ---------- 저장 (돈·탈것·맵·소리) — 손님은 이 기기에만, 별명으로 들어가면 서버에도 ----------
 const SAVE_KEY = 'busugi-v1';
 const ACCOUNT_KEY = 'busugi-account';
-let account = null;   // { nick, token } — 별명 계정에 들어와 있으면
+let account = null;   // { nick, token, op } — 별명 계정에 들어와 있으면 (op = 👑 운영자, 서버가 알려 줌)
 try { account = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null'); } catch (e) {}
 const saveKey = () => account ? SAVE_KEY + ':' + account.nick : SAVE_KEY;
 let save = { money: 0, sound: true };
@@ -437,6 +446,7 @@ async function syncOnStart() {
     const j = await api('/save?game=' + GAME);
     if (j.status === 401) { sessionExpired(); return; }
     if (!j.ok) return;
+    if (account && !!j.op !== !!account.op) { account.op = !!j.op; try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {} refreshWho(); }   // 👑 운영자인지 서버가 정함
     const srv = j.save, mineChanged = !syncBase || (save.updatedAt || 0) !== baseStamp();
     if (!srv) { queuePush(); return; }
     if (syncBase && (srv.updatedAt || 0) === baseStamp()) { if (mineChanged) queuePush(); return; }   // 서버는 그대로
@@ -532,7 +542,8 @@ const MAPS = {
 const MAP_COUNT = 5;
 let mapGrip = 1;      // 지금 맵의 눈길 미끄러움
 let weather = null;   // 눈 내리기·별 하늘 (매 장면 움직임)
-let world = new THREE.Group(); scene.add(world);   // 지금 맵의 모든 것 (맵을 바꾸면 통째로 바꿈)
+let world = new THREE.Group(); scene.add(world);
+const shots = [];   // 💥 탱크가 쏜 레이저 공 (맵을 만들 때 치워야 해서 여기서 만듦)   // 지금 맵의 모든 것 (맵을 바꾸면 통째로 바꿈)
 let SPAWN = MAPS[1].spawn;
 let builtMap = 0;   // 지금 만들어져 있는 맵
 
@@ -1320,6 +1331,7 @@ function buildMoon() {
 
 // 맵 만들기 (맵을 바꾸면 전에 있던 것을 다 치우고 새로 만듦)
 function buildWorld(n) {
+  clearShots();   // 맵이 바뀌면 날아가던 레이저 공도 치움
   scene.remove(world);
   world.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   world = new THREE.Group(); scene.add(world);
@@ -1392,6 +1404,9 @@ const VEHICLES = {
            circles: [2.3, 0, -2.3], r: 1.3, height: 3.3, eye: [-0.6, 2.62, 2.2], look: [-0.6, 2.25, 14], cam: [12, 5], hood: [3.2, 1.6], pitch: 0.7, blob: [1.5, 4.2] },
   bus:   { name: '버스', icon: '🚌', price: 2500, color: 0xfacc15, seat: [-0.75, 1.8, 4.3], rider: 'pop', top: 24, accel: 5,  armor: 2.5, mass: 3.5,  turn: 0.9,
            circles: [3.9, 1.3, -1.3, -3.9], r: 1.35, height: 3.4, eye: [-0.75, 2.62, 4.35], look: [-0.75, 2.2, 16], cam: [14, 5.5], hood: [5, 1.2], pitch: 0.6, blob: [1.6, 6] },
+  // 탱크 (2026-12-05 밤 아이 요청: 풀밭·도시에도 탱크, 3,000원, 💥 레이저 공을 쏨)
+  tank:  { name: '탱크', icon: '🪖', price: 3000, color: 0x4d7c0f, seat: [0, 2.4, -0.4], rider: 'pop', gun: true, top: 18, accel: 6, armor: 4, mass: 5, turn: 1.2,
+           circles: [1.6, 0, -1.6], r: 1.45, height: 2.6, eye: [0, 2.8, 0.4], look: [0, 2.2, 14], cam: [11, 5], hood: [-1.8, 1.8], pitch: 0.5, blob: [1.8, 2.7] },
   s4:    { name: 'S4 경주차', icon: '🏎️', price: 4000, color: 0x2563eb, seat: [0, 0.8, -0.12], rider: 'ride', top: 50, accel: 16, armor: 0.9, mass: 0.9,  turn: 1.7,
            circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.3, blob: [1.1, 2.7] },
   s1:    { name: 'S1 경주차', icon: '🏎️', price: 6000, color: 0xdc2626, seat: [0, 0.8, -0.12], rider: 'ride', top: 61, accel: 20, armor: 0.9, mass: 0.9,  turn: 1.7,
@@ -1429,12 +1444,12 @@ const VEHICLES = {
   rover:     { map: 5, name: '달 탐사차', icon: '🛰️', price: 6000, color: 0xe5e7eb, seat: [0, 1.6, -0.3], rider: 'ride', helmet: 'astro', climb: 1.4, steerAxis: 'y',
                top: 22, accel: 9, armor: 1.4, mass: 1.4, turn: 1.8,
                circles: [1.0, -1.0], r: 1.1, height: 2.4, eye: [0, 2.1, -0.2], look: [0, 1.6, 12], cam: [8, 3.6], hood: [0, 1.2], pitch: 1.4, blob: [1.4, 2.0] },
-  spacetank: { map: 5, name: '우주 탱크', icon: '🛡️', price: 9000, color: 0x6d28d9, seat: [0, 2.4, -0.4], rider: 'pop', top: 19, accel: 6, armor: 4.5, mass: 5, turn: 1.2,
+  spacetank: { map: 5, name: '우주 탱크', icon: '🛡️', price: 9000, color: 0x6d28d9, seat: [0, 2.4, -0.4], rider: 'pop', gun: true, top: 19, accel: 6, armor: 4.5, mass: 5, turn: 1.2,
                circles: [1.6, 0, -1.6], r: 1.45, height: 2.6, eye: [0, 2.8, 0.4], look: [0, 2.2, 14], cam: [11, 5], hood: [-1.8, 1.8], pitch: 0.5, blob: [1.8, 2.7] },
   rocket:    { map: 5, name: '로켓 자동차', icon: '🚀', price: 12000, color: 0xdc2626, seat: [0, 1.1, -0.2], rider: 'pop', top: 70, accel: 22, armor: 0.8, mass: 1, turn: 1.5,
                circles: [1.6, -1.4], r: 0.9, height: 1.6, eye: [0, 1.52, -0.15], look: [0, 1.2, 12], cam: [9, 3.2], hood: [-2.6, 0.9], pitch: 1.9, blob: [1.1, 3.0] },
 };
-const VEHICLE_ORDER = ['car', 'rc', 'cycle', 'bike', 'truck', 'bus', 's4', 's1', 'bolt', 'sonic', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
+const VEHICLE_ORDER = ['car', 'rc', 'cycle', 'bike', 'truck', 'bus', 'tank', 's4', 's1', 'bolt', 'sonic', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
                        'junk', 'garbage', 'monster', 'rover', 'spacetank', 'rocket'];
 // 맵(트랙)은 차례대로 사서 엶 (2026-12-05 아이 요청: 탈것을 다 사는 대신 트랙을 사면 열림)
 const MAP_PRICE = { 2: 5000, 3: 10000, 4: 15000, 5: 20000 };
@@ -1921,7 +1936,7 @@ function buildRocket(g, color) {
 
 const BUILDERS = { truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: buildBike, s4: buildFormula, s1: buildFormula, bolt: buildFormula, sonic: buildFormula,
   dump: buildDump, dozer: buildDozer, excavator: buildExcavator, snowmobile: buildSnowmobile, sled: buildSled, plow: buildPlow,
-  junk: buildJunk, garbage: buildGarbage, monster: buildMonster, rover: buildRover, spacetank: buildSpaceTank, rocket: buildRocket };
+  junk: buildJunk, garbage: buildGarbage, monster: buildMonster, rover: buildRover, spacetank: buildSpaceTank, tank: buildSpaceTank, rocket: buildRocket };
 
 function makeVehicle(type, color) {
   const spec = VEHICLES[type];
@@ -2982,6 +2997,98 @@ function driveTraffic(c, dt) {
 
 // ---------- 깜빡이 (2026-12-05 아이 요청: ◀ ▶ 버튼, 딸깍 소리, 한 번 더 누르면 꺼짐) ----------
 let blink = 0, blinkT = 0, blinkOnPhase = false, blinkTicks = 0;   // blink: -1 왼쪽 / 0 꺼짐 / 1 오른쪽
+// ---------- 💥 탱크 총: 빛나는 레이저 공 (2026-12-05 밤 아이가 고름: 「💥 쏘기」 버튼 + F, 1초마다, 맞으면 펑·부서짐·돈, 같이 하기에서도) ----------
+const FIRE_GAP = 1, SHOT_SPEED = 55, SHOT_LIFE = 1.8, SHOT_R = 0.35, LASER_DMG = 35;
+let fireT = 0;
+const shotGeo = new THREE.SphereGeometry(SHOT_R, 12, 8);
+function canFire() {
+  return state === 'play' && !shopOpen && player && !player.wrecked && player.spec.gun &&
+    !(chal && chal.cd > 0) && !(race && raceT() < 0) && !(room && room.waiting);
+}
+function addShot(x, y, z, vx, vz, remote) {
+  const mesh = new THREE.Mesh(shotGeo, new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+  const halo = new THREE.Mesh(shotGeo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.35, depthWrite: false }));
+  halo.scale.setScalar(1.9); mesh.add(halo);
+  mesh.position.set(x, y, z); world.add(mesh);
+  const s = { x, y, z, vx, vz, t: 0, mesh, remote: !!remote };
+  shots.push(s); return s;
+}
+function removeShot(s) { const i = shots.indexOf(s); if (i >= 0) shots.splice(i, 1); world.remove(s.mesh); s.mesh.material.dispose(); s.mesh.children[0].material.dispose(); }
+function clearShots() { for (const s of shots.slice()) removeShot(s); }
+function fireGun() {
+  if (!canFire() || fireT > 0) return false;
+  fireT = FIRE_GAP;
+  const c = player, fx = Math.sin(c.h), fz = Math.cos(c.h);
+  const x = c.x + fx * 3.4, z = c.z + fz * 3.4, y = c.y + 2.15 * c.crushed;
+  const vx = fx * SHOT_SPEED + c.vx, vz = fz * SHOT_SPEED + c.vz;
+  addShot(x, y, z, vx, vz, false);
+  playZap();
+  c.vx -= fx * 1.2; c.vz -= fz * 1.2;   // 쏘면 살짝 뒤로 밀림
+  if (room) roomSend({ t: 'shot', x: r2(x), y: r2(y), z: r2(z), vx: r2(vx), vz: r2(vz) });
+  return true;
+}
+function playZap() {   // 뿅
+  if (!ac || !save.sound) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.25);
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.3);
+}
+function shotBoom(s) {
+  for (let j = 0; j < 12; j++) {
+    const a = j / 12 * Math.PI * 2;
+    emit(firePool, s.x, s.y, s.z, { color: j % 2 ? 0x22d3ee : 0xffffff, life: 0.45 + Math.random() * 0.3, s0: 1.2, s1: 3.5, a: 0.95, vx: Math.cos(a) * 6, vy: 2 + Math.random() * 3, vz: Math.sin(a) * 6 });
+  }
+  const far = player ? Math.hypot(player.x - s.x, player.z - s.z) : 999;
+  if (far < 80) playCrash(Math.max(5, 16 - far * 0.15));
+  removeShot(s);
+}
+function shotHitCar(s, c) {   // 내 레이저 공이 차에 맞음
+  const sp = Math.hypot(s.vx, s.vz) || 1, nx = s.vx / sp, nz = s.vz / sp;
+  if (c.remote) {   // 친구 차: 친구 기기가 부서지고, 돈은 친구가 알려 줌(paid)
+    const now = performance.now(); room.coopHitT = room.coopHitT || {}; room.coopHitT[c.remote] = now;
+    roomSend({ t: 'bump', to: c.remote, imp: 15, nx: r2(nx), nz: r2(nz), px: r2(s.x), pz: r2(s.z), mass: 5, dmg: LASER_DMG });
+    dentAt(c, s.x, s.z, nx, nz, 0.35);
+  } else {
+    const push = 10 / Math.sqrt(c.spec.mass);
+    c.vx += nx * push; c.vz += nz * push; c.onGround = false; c.vy = Math.max(c.vy || 0, 4);
+    c.byMeT = CHAIN_TIME;   // 같이 하기: 내가 부순 차 → 돈
+    damageCar(c, LASER_DMG, s.x, s.z, -nx, -nz, 15);
+  }
+}
+function updateShots(dt) {
+  if (fireT > 0) fireT = Math.max(0, fireT - dt);
+  const fb = $('fireBtn'), show = state === 'play' && player && player.spec.gun && !(room && room.waiting);
+  fb.classList.toggle('hidden', !show); fb.classList.toggle('wait', fireT > 0);
+  for (const s of shots.slice()) {
+    const n = 3;   // 빠르니까 잘게 나눠 움직임 (얇은 벽을 지나치지 않게)
+    let gone = false;
+    for (let k = 0; k < n && !gone; k++) {
+      const h = dt / n;
+      s.x += s.vx * h; s.z += s.vz * h; s.t += h;
+      if (s.t > SHOT_LIFE || Math.abs(s.x) > 400 || Math.abs(s.z) > 400) { removeShot(s); gone = true; break; }
+      if (s.y < groundAt(s.x, s.z) + 0.1) { shotBoom(s); gone = true; break; }
+      for (const b of boxes) if (s.y < b.h && s.x > b.x0 - SHOT_R && s.x < b.x1 + SHOT_R && s.z > b.z0 - SHOT_R && s.z < b.z1 + SHOT_R) { shotBoom(s); gone = true; break; }
+      if (gone) break;
+      for (const c of circles) if (s.y < c.h && Math.hypot(s.x - c.x, s.z - c.z) < c.r + SHOT_R) { shotBoom(s); gone = true; break; }
+      if (gone) break;
+      for (const c of cars) {
+        if (c.isPlayer || c.bot || c.wrecked && !c.remote) continue;
+        if (s.remote && !c.isPlayer) continue;   // 친구 공은 내 화면에선 보이기만 (맞는 건 쏜 사람 기기가 정함)
+        if (s.y < c.y - 0.3 || s.y > c.y + c.spec.height * c.crushed + 0.5) continue;
+        if (Math.abs(c.x - s.x) > 8 || Math.abs(c.z - s.z) > 8) continue;
+        if (carCircles(c).some(([cx, cz]) => Math.hypot(s.x - cx, s.z - cz) < c.spec.r + SHOT_R)) {
+          if (!s.remote) shotHitCar(s, c);
+          shotBoom(s); gone = true; break;
+        }
+      }
+      if (!gone && s.remote && player && !player.wrecked && carCircles(player).some(([cx, cz]) => Math.hypot(s.x - cx, s.z - cz) < player.spec.r + SHOT_R) && s.y > player.y - 0.3 && s.y < player.y + player.spec.height + 0.5) { shotBoom(s); gone = true; }   // 친구 공이 내 차에: 펑만 (부서짐은 bump로 옴)
+    }
+    if (!gone) { s.mesh.position.set(s.x, s.y, s.z); if (Math.random() < 0.6) emit(firePool, s.x, s.y, s.z, { color: 0x67e8f9, life: 0.25, s0: 0.6, s1: 0.1, a: 0.8, vx: 0, vy: 0, vz: 0 }); }
+  }
+}
+tapButton('fireBtn', () => fireGun());
+
 function addBlinkers(car) {
   car.group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(car.group);   // 아직 제자리(0,0)라 차 크기 그대로
@@ -3056,6 +3163,7 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyV') toggleView();
     if (e.code === 'KeyR' && !chal && !(room && room.waiting)) newCar();
     if (e.code === 'KeyM') setSound(!save.sound);
+    if (e.code === 'KeyF') fireGun();       // 💥 탱크 총
     if (e.code === 'Comma') setBlink(-1);    // 쉼표(<) = 왼쪽 깜빡이 (2026-12-05 아이가 고름)
     if (e.code === 'Period') setBlink(1);    // 마침표(>) = 오른쪽 깜빡이
   } else if (e.code === 'Enter' || e.code === 'Space') start();
@@ -3102,9 +3210,35 @@ function shopCard(key) {
   return card;
 }
 // 상점: 맵마다 구역. 아직 안 가 본 맵은 "들어가면 새 탈것이 나와요", 안 열린 맵은 바로 다음 것만 자물쇠로
+// ---------- 👑 운영자 메뉴 (2026-12-05 밤 아이가 고름: 탈것·트랙 다 열기 + 돈 마음대로 넣기) — 서버가 운영자라고 한 계정만 ----------
+const OP_MONEY_MAX = 10000000;
+function opBox() {
+  const d = document.createElement('div'); d.id = 'opBox';
+  const t = document.createElement('b'); t.textContent = '👑 운영자'; d.appendChild(t);
+  const u = document.createElement('button'); u.id = 'opUnlockBtn'; u.textContent = '🔓 탈것·트랙 다 열기';
+  u.addEventListener('click', opUnlockAll); d.appendChild(u);
+  const inp = document.createElement('input'); inp.id = 'opMoney'; inp.inputMode = 'numeric'; inp.placeholder = '넣을 돈'; inp.maxLength = 8; d.appendChild(inp);
+  const m = document.createElement('button'); m.id = 'opMoneyBtn'; m.textContent = '💰 넣기';
+  m.addEventListener('click', () => opAddMoney(inp.value)); d.appendChild(m);
+  return d;
+}
+function opUnlockAll() {
+  if (!account || !account.op) return;
+  for (const k of VEHICLE_ORDER) if (!save.owned.includes(k)) save.owned.push(k);
+  save.maps = [1, 2, 3, 4, 5]; save.visited = [1, 2, 3, 4, 5];
+  saveNow(); renderShop(); $('shopMsg').textContent = '👑 탈것 ' + VEHICLE_ORDER.length + '대와 트랙 5개를 다 열었어요';
+}
+function opAddMoney(text) {
+  if (!account || !account.op) return;
+  const n = Math.floor(Number(String(text).replace(/[,s원]/g, '')));
+  if (!Number.isFinite(n) || n <= 0 || n > OP_MONEY_MAX) { $('shopMsg').textContent = '1원부터 ' + won(OP_MONEY_MAX) + '까지 숫자로 적어 주세요'; return; }
+  save.money += n; saveNow(); renderShop(); updateTitleMoney && updateTitleMoney();
+  $('shopMsg').textContent = '👑 ' + won(n) + '을 넣었어요';
+}
 function renderShop() {
   $('shopMoney').textContent = '💰 ' + won(save.money);
   const list = $('shopList'); list.innerHTML = '';
+  if (account && account.op) list.appendChild(opBox());
   for (let n = 1; n <= MAP_COUNT; n++) {
     const M = MAPS[n], keys = shopCars(n);
     if (!save.maps.includes(n)) {
@@ -3590,7 +3724,7 @@ async function roomOpen(mode, code) {
   const ws = new WebSocket(SERVER.replace('https', 'wss') + '/busu/' + code + '/ws?mode=' + mode);
   room = { ws, id: 0, code, host: 0, map: 1, phase: 'play', players: new Map(), remotes: new Map(), sendT: 0, lastSent: '', lastT: 0, offset: 0, rejected: '',
     wantMap: mode === 'create' ? save.map : 0 };   // 방을 만든 사람의 맵에서 시작
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', nick: coopNick(), color: '#888888', type: save.current }));
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', nick: coopNick(), color: '#888888', type: save.current, token: account ? account.token : undefined }));   // 열쇠: 서버가 진짜 👑 운영자인지 확인
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (room && room.ws === ws) onRoomMsg(m); };
   ws.onclose = () => {
     if (!room || room.ws !== ws) return;
@@ -3648,6 +3782,7 @@ function onRoomMsg(m) {
   else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
   else if (m.t === 'race') { if (!room.waiting) { closeCoop(); startRace(m.at); } }
   else if (m.t === 'raceResult') raceResult(m);
+  else if (m.t === 'shot') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vz].every(Number.isFinite)) addShot(m.x, m.y, m.z, m.vx, m.vz, true); }
   else if (m.t === 'meteor') { if (builtMap === 5 && typeof m.x === 'number' && typeof m.z === 'number') spawnMeteor(m.x, m.z, false); }
   else if (m.t === 'free') {   // 방장이 자유주행으로 바꿈: 대결 그만 (순위 없음)
     if (room.waiting) coopWait(false);
@@ -3804,6 +3939,7 @@ function nameTag(text, color) {
   sp.scale.set(4, 1, 1); sp.renderOrder = 10;
   return sp;
 }
+function coopTagText(id) { const p = room && room.players.get(id); return p ? (p.op ? '👑 ' : '') + p.nick : '친구'; }
 function updateRemote(m) {
   if (!VEHICLES[m.type]) return;
   let c = room.remotes.get(m.id);
@@ -3812,10 +3948,11 @@ function updateRemote(m) {
     c = newCarState(m.type, null, m.x, m.z, m.h, false);
     c.remote = m.id; c.gen = m.g; c.y = m.y;
     const p = room.players.get(m.id);
-    c.tag = nameTag(p ? p.nick : '친구', coopColor(m.id));
+    c.tag = nameTag(coopTagText(m.id), coopColor(m.id)); c.tagText = coopTagText(m.id);
     c.tag.position.set(0, c.spec.height + 1.6, 0); c.group.add(c.tag);
     room.remotes.set(m.id, c);
   }
+  if (c.tagText !== coopTagText(m.id)) { c.group.remove(c.tag); c.tag.material.map.dispose(); c.tag.material.dispose(); c.tag = nameTag(coopTagText(m.id), coopColor(m.id)); c.tagText = coopTagText(m.id); c.tag.position.set(0, c.spec.height + 1.6, 0); c.group.add(c.tag); }
   c.target = { x: m.x, y: m.y, z: m.z, h: m.h, p: m.p || 0, r: m.r || 0, vx: m.vx || 0, vz: m.vz || 0 };
   c.crushed = m.c || 1;
   if (m.d > c.damage) c.damage = m.d;
@@ -3888,7 +4025,7 @@ function renderCoop() {
     d.appendChild(db); d.appendChild(rb); d.appendChild(fb); H.appendChild(d);
   } else {
     const M = MAPS[room.map], t = document.createElement('div');
-    t.textContent = '🗺 지금 맵: ' + M.icon + ' ' + M.name + ' · 맵과 놀이는 👑 방장이 골라요';
+    t.textContent = '🗺 지금 맵: ' + M.icon + ' ' + M.name + ' · 맵과 놀이는 🏠 방장이 골라요';
     H.appendChild(t);
   }
   updateDuelFreeBtn();
@@ -3897,7 +4034,7 @@ function renderCoop() {
     const d = document.createElement('div');
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = coopColor(id);
     d.appendChild(dot);
-    d.appendChild(document.createTextNode((id === room.host ? '👑 ' : '') + p.nick + (id === room.id ? ' (나)' : '') + ' · ' + (VEHICLES[p.type] ? VEHICLES[p.type].icon + ' ' + VEHICLES[p.type].name : '')));
+    d.appendChild(document.createTextNode((id === room.host ? '🏠 ' : '') + (p.op ? '👑 ' : '') + p.nick + (id === room.id ? ' (나)' : '') + ' · ' + (VEHICLES[p.type] ? VEHICLES[p.type].icon + ' ' + VEHICLES[p.type].name : '')));
     L.appendChild(d);
   }
 }
@@ -3945,7 +4082,7 @@ function refreshSync() {
   el.textContent = !account ? '' : pushDirty ? '☁️ 저장하는 중… (인터넷이 없으면 나중에 올려요)' : '☁️ 서버에 저장됐어요';
 }
 function refreshWho() {
-  $('whoBtn').textContent = account ? '👤 ' + account.nick + ' · ☁️ 저장 중' : '👤 손님 · 별명으로 저장하기';
+  $('whoBtn').textContent = account ? (account.op ? '👑 ' : '👤 ') + account.nick + ' · ☁️ 저장 중' : '👤 손님 · 별명으로 저장하기';
   $('accOut').classList.toggle('hidden', !!account);
   $('accIn').classList.toggle('hidden', !account);
   if (account) $('accName').textContent = account.nick;
@@ -3976,7 +4113,7 @@ async function doLogin(create, keep) {
   }
   if (!j.ok) { hint.textContent = j.error || '들어가지 못했어요'; return; }
   const before = copyOf(save);   // 손님으로 하던 기록
-  account = { nick: j.nick, token: j.token };
+  account = { nick: j.nick, token: j.token, op: !!j.op };
   try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {}
   // 이 기기에 남은 그 별명 기록 / 서버 기록 / (이 게임은 처음이면) 지금 하던 기록 중에서 고름
   let local = null; try { local = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (_) {}
@@ -4099,6 +4236,7 @@ function frame(now) {
   updateCamera(dt, false);
   if (weather) weather.update(dt);
   if (state === 'play') { updateChal(dt); updateRace(dt); updateHud(dt); drawMini(); }
+  updateShots(dt);
   if (room) coopTick();
   if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0) saveNow(); }
   renderer.render(scene, camera);
