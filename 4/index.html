@@ -70,7 +70,7 @@
   #banner.show { opacity:1; }
   #pop { position:absolute; left:50%; top:96px; transform:translateX(-50%); color:#fde047; font-size:22px; font-weight:900;
     text-shadow:0 2px 0 #000, 0 0 6px #000; opacity:0; white-space:nowrap; }
-  #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:170px; color:#fff; font-size:12px;
+  #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:224px; color:#fff; font-size:12px;
     background:rgba(0,0,0,.5); padding:2px 6px; border-radius:6px; }
 
   #titleMoney { font-size:18px; font-weight:800; color:#b45309; margin:0 0 12px; }
@@ -102,6 +102,22 @@
   .card .buy.ride { background:#bbf7d0; }
   .card .buy:disabled { background:#e5e7eb; color:#6b7280; box-shadow:none; border-color:#9ca3af; }
   .card .buy.need { font-size:14px; }
+  #mapPick { margin:0 0 4px; }
+  .mapb { font-size:18px; font-weight:800; padding:7px 16px; margin:0 5px; border-radius:14px; border:3px solid #1f2937;
+    background:#f3f4f6; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  .mapb.on { background:#fed7aa; }
+  .mapb.locked { color:#9ca3af; border-color:#9ca3af; box-shadow:0 4px 0 #9ca3af; }
+  #mapHint { font-size:14px; color:#6b7280; min-height:18px; margin:6px 0 10px; }
+  #titleBox .tips { font-size:15px; color:#374151; font-weight:700; margin-top:14px; }
+  #goSite { font-size:16px; font-weight:900; padding:4px 12px; margin-left:8px; border-radius:10px; border:3px solid #1f2937;
+    background:#fed7aa; color:#1f2937; }
+  #mapBtn { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:176px; font-size:16px; font-weight:800; padding:7px 12px;
+    border-radius:14px; border:3px solid #1f2937; background:#fed7aa; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #mapBtn:active { transform:translateY(3px); box-shadow:0 1px 0 #1f2937; }
+  #tireTag { position:absolute; left:50%; bottom:calc(78px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:rgba(234,88,12,.92); color:#fff; font-size:20px; font-weight:900; padding:5px 16px; border-radius:14px;
+    border:3px solid #fff; opacity:0; transition:opacity .2s; white-space:nowrap; }
+  #tireTag.show { opacity:1; }
   #rotate { position:absolute; inset:0; z-index:50; background:#111827; color:#fff; display:none; align-items:center;
     justify-content:center; text-align:center; font-size:24px; font-weight:800; line-height:1.6; }
   #rotate.show { display:flex; }
@@ -119,12 +135,16 @@
     #topRight button { font-size:14px; padding:6px 9px; }
     #banner { font-size:22px; }
     #pop { top:70px; font-size:18px; }
-    #fps { top:118px; }
+    #fps { top:158px; }
     #titleMoney { font-size:14px; margin-bottom:8px; } #shopBtnTitle { font-size:19px; padding:8px 18px; }
     #shopHead { padding:5px 12px; } #shopHead b { font-size:19px; } #shopMoney { font-size:16px; } #shopClose { font-size:15px; padding:5px 14px; }
     #shopMsg { font-size:14px; min-height:18px; padding-top:3px; }
     #shopList { gap:8px; padding:6px 12px 12px; } .card { padding:6px; } .card .ic { font-size:28px; } .card .nm { font-size:15px; }
     .card .st { font-size:11px; } .card .buy { font-size:13px; padding:6px 2px; }
+    #mapBtn { top:122px; font-size:13px; padding:4px 8px; }
+    .mapb { font-size:14px; padding:4px 10px; } #mapHint { font-size:12px; margin:4px 0 6px; min-height:15px; }
+    #titleBox .tips { font-size:12px; margin-top:8px; } #titleBox .keys { display:none; }
+    #tireTag { bottom:calc(52px + env(safe-area-inset-bottom)); font-size:15px; padding:3px 12px; }
   }
 </style>
 </head>
@@ -133,6 +153,7 @@
 
 <div id="hud" class="hidden">
   <canvas id="mini" width="300" height="300"></canvas>
+  <button id="mapBtn" class="hidden">🗺 공사장으로</button>
   <div id="topMid">
     <div id="money">💰 0원</div>
     <div id="dmgWrap">부서짐<span id="dmgBar"><span id="dmgFill" style="display:block"></span></span><span id="dmgPct">0%</span></div>
@@ -145,6 +166,7 @@
   <button class="pad" id="bRight">▶</button>
   <button class="pad" id="bBrake">브레이크</button>
   <button class="pad" id="bGas">액셀</button>
+  <div id="tireTag"></div>
   <div id="banner"></div>
   <div id="pop"></div>
   <div id="fps" class="hidden"></div>
@@ -155,7 +177,10 @@
     <h1>부수기</h1>
     <p>풀밭과 도시를 달리며 벽·나무·다른 차·<b>부수는 기계</b>에 부딪혀 봐!<br>많이 부술수록 돈이 쌓여요. 완전히 부서지면 새 차가 나와요.</p>
     <div id="titleMoney"></div>
+    <div id="mapPick"></div>
+    <div id="mapHint"></div>
     <button id="startBtn">시작</button><button id="shopBtnTitle">🛒 상점</button>
+    <div class="tips">💨 드리프트: 빠를 때 방향 + 브레이크 &nbsp;·&nbsp; 🔥 공회전: 멈춰서 액셀 + 브레이크</div>
     <div class="keys">키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크 · V 시점 바꾸기 · R 새 차</div>
   </div>
 </div>
@@ -201,7 +226,11 @@ const MONEY_OTHER_CAR = 2;   // 다른 차가 1% 부서질 때 버는 돈
 const WRECK_BONUS = 50;      // 완전히 부서지면 더 주는 돈
 const CRUSH_BONUS = 150;     // 기계로 납작해지면 더 주는 돈
 const NEW_CAR_DELAY = 3;     // 완전히 부서진 뒤 새 차가 나올 때까지 (초)
-const SPAWN = { x: -12, z: 0, h: -Math.PI / 2 };
+const DRIFT_START = 12;      // 이 속도(m/초, 43km/h)보다 빠를 때 방향 + 브레이크 → 드리프트
+const DRIFT_TURN = 1.7;      // 드리프트 중 도는 빠르기 (보통의 몇 배)
+const DRIFT_GRIP = 2.2;      // 드리프트 중 옆으로 미끄러지는 정도 (작을수록 많이 미끄러짐, 보통은 6)
+const DRIFT_ANGLE = 0.75;    // 차가 옆으로 돌아가는 가장 큰 각도 (0.75 = 약 43도)
+const DRIFT_SLOW = 3;        // 드리프트 중 느려지는 힘 (브레이크 20보다 훨씬 약함)
 
 // ---------- 3D 화면 준비 ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -232,14 +261,23 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 resize();
 
 // =========================================================
-//  장소(맵) 만들기 — 왼쪽 풀밭, 오른쪽 도시
+//  장소(맵) 만들기 — 맵 1: 왼쪽 풀밭·오른쪽 도시 / 맵 2: 공사장 (탈것을 모두 사면 열림)
 // =========================================================
 const WORLD = 200;
 const boxes = [];     // 부딪히는 네모 {x0,x1,z0,z1,h}
 const circles = [];   // 부딪히는 동그라미 {x,z,r,h}
 const ramps = [];     // 점프대 {x,z,a,len,wid,h}
 const plateaus = [];  // 살짝 높은 바닥(인도) {x0,x1,z0,z1,h}
+const mounds = [];    // 둥근 흙더미 {x,z,r,h}
+const props = [];     // 부딪히면 날아가는 물건 (고깔·드럼통·나무 상자)
+const spinners = [];  // 천천히 도는 것 (크레인 팔)
 const mapDraw = [];   // 작은 지도에 그릴 것
+const MAPS = {
+  1: { name: '풀밭·도시', icon: '🌳', ground: 0x6dbb4a, mapBg: '#6dbb4a', spawn: { x: -12, z: 0, h: -Math.PI / 2 }, crusher: [-60, 70] },
+  2: { name: '공사장', icon: '🚧', ground: 0xc9a46c, mapBg: '#c9a46c', spawn: { x: -160, z: -160, h: Math.PI / 4 }, crusher: [60, -60] },
+};
+let world = new THREE.Group(); scene.add(world);   // 지금 맵의 모든 것 (맵을 바꾸면 통째로 바꿈)
+let SPAWN = MAPS[1].spawn;
 
 let seed = 7;
 function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -247,7 +285,7 @@ function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483
 function addBoxMesh(x0, x1, z0, z1, h, mat, y0 = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h - y0, z1 - z0), mat);
   m.position.set((x0 + x1) / 2, (h + y0) / 2, (z0 + z1) / 2);
-  scene.add(m);
+  world.add(m);
   return m;
 }
 function addWall(x0, x1, z0, z1, h, color = 0xa8a29e) {
@@ -255,16 +293,6 @@ function addWall(x0, x1, z0, z1, h, color = 0xa8a29e) {
   boxes.push({ x0, x1, z0, z1, h });
   mapDraw.push({ t: 'rect', x0, x1, z0, z1, c: '#d6d3d1' });
 }
-
-// 바닥
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2 + 200, WORLD * 2 + 200), lam(0x6dbb4a));
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
-const CITY_X0 = 24;
-const road = new THREE.Mesh(new THREE.PlaneGeometry(WORLD - CITY_X0, WORLD * 2), lam(0x555b63));
-road.rotation.x = -Math.PI / 2;
-road.position.set((CITY_X0 + WORLD) / 2, 0.02, 0);
-scene.add(road);
 
 // 건물 창문 그림
 function windowTexture() {
@@ -295,53 +323,13 @@ function addBuilding(cx, cz, w, d, h, colorIdx) {
   const mat = buildMats[colorIdx % buildMats.length];
   const m = new THREE.Mesh(geo, [mat, mat, roofMat, roofMat, mat, mat]);
   m.position.set(cx, h / 2 + 0.2, cz);
-  scene.add(m);
+  world.add(m);
   boxes.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h: h + 0.2 });
   mapDraw.push({ t: 'rect', x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, c: '#9ca3af' });
 }
-
-// 도시: 길 가운데 x = 30,70,110,150,190 / z = -180 … 180 (40m 간격), 사이사이 28m 네모 블록
 const sidewalkMat = lam(0xb8bcc2);
-const BLOCK_X = [50, 90, 130, 170];
-const BLOCK_Z = [-160, -120, -80, -40, 0, 40, 80, 120, 160];
-const PLAZA = '90,0', PARKING = '130,-80';
-for (const bx of BLOCK_X) for (const bz of BLOCK_Z) {
-  const key = bx + ',' + bz;
-  const sw = new THREE.Mesh(new THREE.BoxGeometry(28, 0.2, 28), key === PLAZA ? lam(0xd6c7a1) : sidewalkMat);
-  sw.position.set(bx, 0.1, bz);
-  scene.add(sw);
-  plateaus.push({ x0: bx - 14, x1: bx + 14, z0: bz - 14, z1: bz + 14, h: 0.2 });
-  mapDraw.push({ t: 'rect', x0: bx - 14, x1: bx + 14, z0: bz - 14, z1: bz + 14, c: key === PLAZA ? '#d6c7a1' : '#b8bcc2' });
-  if (key === PLAZA || key === PARKING) continue;
-  const ci = Math.floor(rnd() * 7);
-  if (rnd() < 0.55) {
-    addBuilding(bx, bz, 16 + rnd() * 6, 16 + rnd() * 6, 10 + rnd() * 32, ci);
-  } else {
-    addBuilding(bx - 5.5, bz, 9, 20, 8 + rnd() * 20, ci);
-    addBuilding(bx + 5.5, bz, 9, 20, 8 + rnd() * 20, ci + 3);
-  }
-}
-// 주차장 표시
-{
-  const pk = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), lam(0x4b5563));
-  pk.rotation.x = -Math.PI / 2; pk.position.set(130, 0.21, -80); scene.add(pk);
-}
-// 차선 점선 (한 번에 그리기)
-{
-  const dashes = [];
-  for (const rx of [30, 70, 110, 150, 190]) for (let z = -196; z < 196; z += 8) dashes.push([rx, z, 0]);
-  for (let rz = -180; rz <= 180; rz += 40) for (let x = 28; x < 196; x += 8) dashes.push([x, rz, 1]);
-  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.35, 3.2), lam(0xf8fafc), dashes.length);
-  const o = new THREE.Object3D();
-  dashes.forEach((d, i) => {
-    o.position.set(d[0], 0.04, d[1]);
-    o.rotation.set(-Math.PI / 2, 0, d[2] ? Math.PI / 2 : 0);
-    o.updateMatrix(); im.setMatrixAt(i, o.matrix);
-  });
-  scene.add(im);
-}
 
-// 점프대
+// 점프대 (2026-12-05 태영이 요청으로 흰 줄 없앰)
 function addRamp(x, z, a, len, wid, h, color = 0xf59e0b) {
   const L = len / 2, W = wid / 2;
   const A = [-W, 0, -L], B = [W, 0, -L], C = [-W, 0, L], D = [W, 0, L], E = [-W, h, L], F = [W, h, L];
@@ -351,59 +339,72 @@ function addRamp(x, z, a, len, wid, h, color = 0xf59e0b) {
   geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
   m.position.set(x, 0.01, z); m.rotation.y = a;
-  scene.add(m);
-  // 흰 줄 두 개 (어디로 올라가는지 보이게)
-  for (const s of [-0.5, 0.5]) {
-    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.5, Math.hypot(len, h) * 0.9), lam(0xffffff));
-    stripe.position.set(s * W, h / 2 + 0.03, 0);
-    stripe.rotation.x = -Math.PI / 2 + Math.atan2(h, len);
-    m.add(stripe);
-  }
+  world.add(m);
   ramps.push({ x, z, a, len, wid, h, sa: Math.sin(a), ca: Math.cos(a) });
   mapDraw.push({ t: 'ramp', x, z, a, len, wid });
 }
-addRamp(-45, 0, -Math.PI / 2, 14, 8, 3.2);
-addRamp(-135, 70, -Math.PI / 2, 22, 10, 7, 0xef4444);
-addRamp(-90, -90, Math.PI, 14, 8, 3.5);
-addRamp(-160, -140, 0, 16, 9, 4.5);
-addRamp(-30, -70, Math.PI / 2, 12, 8, 2.6);
-addRamp(-150, 150, Math.PI / 2, 16, 9, 4);
-addRamp(90, -3, 0, 14, 10, 3.5);
 
-// 벽·기둥
-addWall(-112, -110, -42, 2, 2.6);
-addWall(-72, -50, -31, -29, 2.6);
-addWall(-25, -23, 100, 130, 2.6);
-for (let z = 90; z <= 140; z += 10) {
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 4, 14), lam(0xe7e5e4));
-  p.position.set(-100, 2, z); scene.add(p);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 0.5, 14), lam(0xdc2626));
-  band.position.set(-100, 3.2, z); scene.add(band);
-  circles.push({ x: -100, z, r: 0.9, h: 4 });
-  mapDraw.push({ t: 'dot', x: -100, z, r: 1.6, c: '#e7e5e4' });
+// 둥근 흙더미 (넘어갈 수 있는 언덕)
+function addMound(x, z, r, h, color = 0xb08850) {
+  const pts = [];
+  for (let i = 0; i <= 12; i++) { const d = r * i / 12; pts.push(new THREE.Vector2(d, h * (1 - (d / r) * (d / r)))); }
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 22), new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  m.position.set(x, 0.01, z);
+  world.add(m);
+  mounds.push({ x, z, r, h });
+  mapDraw.push({ t: 'dot', x, z, r, c: '#a07a45' });
 }
-// 세상 끝 벽
-for (const w of [[-WORLD - 1, -WORLD + 1, -WORLD - 1, WORLD + 1], [WORLD - 1, WORLD + 1, -WORLD - 1, WORLD + 1],
-                 [-WORLD - 1, WORLD + 1, -WORLD - 1, -WORLD + 1], [-WORLD - 1, WORLD + 1, WORLD - 1, WORLD + 1]]) {
-  addBoxMesh(w[0], w[1], w[2], w[3], 1.6, lam(0xf87171));
-  boxes.push({ x0: w[0], x1: w[1], z0: w[2], z1: w[3], h: 99 });
+
+// ---------- 부딪히면 날아가는 물건 (공사장) ----------
+//  r = 부딪히는 크기 · ext = 바닥에서 가운데까지 · mass = 무게 · money = 처음 부딪히면 버는 돈 · lie = 넘어졌을 때 높이
+const PROP_KINDS = {
+  cone:   { r: 0.4,  ext: 0.475, lie: 0.38, mass: 0.08, money: 3, make: () => new THREE.ConeGeometry(0.4, 0.95, 10) },
+  barrel: { r: 0.48, ext: 0.575, lie: 0.48, mass: 0.3,  money: 5, make: () => new THREE.CylinderGeometry(0.48, 0.48, 1.15, 12) },
+  crate:  { r: 0.7,  ext: 0.6,   lie: 0.6,  mass: 0.35, money: 5, make: () => new THREE.BoxGeometry(1.2, 1.2, 1.2) },
+};
+const PROP_RESPAWN = 25;   // 날아간 물건이 제자리에 다시 생기기까지 (초)
+const propObj = new THREE.Object3D(); propObj.rotation.order = 'YXZ';
+const tmpColor = new THREE.Color();
+function addProp(kind, x, z, color, opt = {}) {
+  const K = PROP_KINDS[kind];
+  const cy = opt.cy != null ? opt.cy : groundAt(x, z) + K.ext;
+  const ry = opt.ry != null ? opt.ry : rnd() * 6.28;
+  const p = { kind, K, x, z, cy, rx: 0, ry, rz: 0, color, on: opt.on || null,
+              vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, active: false, hit: false, hitT: 0, o: { x, z, cy, ry } };
+  props.push(p);
+  return p;
+}
+function setPropMatrix(p) {
+  propObj.position.set(p.x, p.cy, p.z); propObj.rotation.set(p.rx, p.ry, p.rz); propObj.updateMatrix();
+  p.im.setMatrixAt(p.k, propObj.matrix); p.im.instanceMatrix.needsUpdate = true;
+}
+function finishProps() {   // 같은 물건끼리 한 번에 그리기
+  for (const kind of Object.keys(PROP_KINDS)) {
+    const list = props.filter(p => p.kind === kind);
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(PROP_KINDS[kind].make(), new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length);
+    im.frustumCulled = false;
+    list.forEach((p, i) => { p.im = im; p.k = i; im.setColorAt(i, tmpColor.setHex(p.color)); setPropMatrix(p); });
+    im.instanceColor.needsUpdate = true;
+    world.add(im);
+  }
 }
 
 // ---------- 부수는 기계 (위에서 쾅 누르는 기계) ----------
 const crusher = { x: -60, z: 70, half: 4, t: 0, bottom: 8, prevBottom: 8 };
-{
-  const cx = crusher.x, cz = crusher.z;
+function buildCrusher(cx, cz) {
+  crusher.x = cx; crusher.z = cz; crusher.t = 0; crusher.bottom = crusher.prevBottom = 8;
   const base = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 10), lam(0x374151));
-  base.position.set(cx, 0.06, cz); scene.add(base);
+  base.position.set(cx, 0.06, cz); world.add(base);
   const postMat = lam(0xfacc15);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const px = cx + sx * 4.8, pz = cz + sz * 4.8;
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.9, 11, 0.9), postMat);
-    post.position.set(px, 5.5, pz); scene.add(post);
+    post.position.set(px, 5.5, pz); world.add(post);
     circles.push({ x: px, z: pz, r: 0.65, h: 11 });
   }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.2, 10.6), lam(0x4b5563));
-  beam.position.set(cx, 11.4, cz); scene.add(beam);
+  beam.position.set(cx, 11.4, cz); world.add(beam);
   // 노랑·검정 줄무늬 누르개
   const c = document.createElement('canvas'); c.width = 128; c.height = 32;
   const g = c.getContext('2d'); g.fillStyle = '#facc15'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#111827';
@@ -411,16 +412,16 @@ const crusher = { x: -60, z: 70, half: 4, t: 0, bottom: 8, prevBottom: 8 };
   const stripeTex = new THREE.CanvasTexture(c); stripeTex.wrapS = THREE.RepeatWrapping; stripeTex.repeat.set(3, 1);
   const sideMat = new THREE.MeshLambertMaterial({ map: stripeTex });
   crusher.press = new THREE.Mesh(new THREE.BoxGeometry(8, 1.6, 8), [sideMat, sideMat, lam(0x6b7280), lam(0x1f2937), sideMat, sideMat]);
-  scene.add(crusher.press);
+  world.add(crusher.press);
   crusher.rod = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 12), lam(0xd1d5db));
-  scene.add(crusher.rod);
+  world.add(crusher.rod);
   // 표지판
   const sc = document.createElement('canvas'); sc.width = 256; sc.height = 72;
   const sg = sc.getContext('2d'); sg.fillStyle = '#dc2626'; sg.fillRect(0, 0, 256, 72);
   sg.fillStyle = '#fff'; sg.font = 'bold 40px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
   sg.fillText('부수는 기계', 128, 38);
   const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sc) }));
-  sign.scale.set(9, 2.5, 1); sign.position.set(cx, 14, cz); scene.add(sign);
+  sign.scale.set(9, 2.5, 1); sign.position.set(cx, 14, cz); world.add(sign);
   mapDraw.push({ t: 'rect', x0: cx - 5, x1: cx + 5, z0: cz - 5, z1: cz + 5, c: '#facc15' });
 }
 function crusherBottom(t) {
@@ -433,8 +434,79 @@ function crusherBottom(t) {
   return DOWN + (UP - DOWN) * ((T - 3.8) / 2.2);
 }
 
-// ---------- 나무 (한 번에 그리기) ----------
-{
+// =========================================================
+//  맵 1 — 왼쪽 풀밭, 오른쪽 도시
+// =========================================================
+const CITY_X0 = 24;
+function buildFields() {
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(WORLD - CITY_X0, WORLD * 2), lam(0x555b63));
+  road.rotation.x = -Math.PI / 2;
+  road.position.set((CITY_X0 + WORLD) / 2, 0.02, 0);
+  world.add(road);
+
+  // 도시: 길 가운데 x = 30,70,110,150,190 / z = -180 … 180 (40m 간격), 사이사이 28m 네모 블록
+  const BLOCK_X = [50, 90, 130, 170];
+  const BLOCK_Z = [-160, -120, -80, -40, 0, 40, 80, 120, 160];
+  const PLAZA = '90,0', PARKING = '130,-80';
+  for (const bx of BLOCK_X) for (const bz of BLOCK_Z) {
+    const key = bx + ',' + bz;
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(28, 0.2, 28), key === PLAZA ? lam(0xd6c7a1) : sidewalkMat);
+    sw.position.set(bx, 0.1, bz);
+    world.add(sw);
+    plateaus.push({ x0: bx - 14, x1: bx + 14, z0: bz - 14, z1: bz + 14, h: 0.2 });
+    mapDraw.push({ t: 'rect', x0: bx - 14, x1: bx + 14, z0: bz - 14, z1: bz + 14, c: key === PLAZA ? '#d6c7a1' : '#b8bcc2' });
+    if (key === PLAZA || key === PARKING) continue;
+    const ci = Math.floor(rnd() * 7);
+    if (rnd() < 0.55) {
+      addBuilding(bx, bz, 16 + rnd() * 6, 16 + rnd() * 6, 10 + rnd() * 32, ci);
+    } else {
+      addBuilding(bx - 5.5, bz, 9, 20, 8 + rnd() * 20, ci);
+      addBuilding(bx + 5.5, bz, 9, 20, 8 + rnd() * 20, ci + 3);
+    }
+  }
+  // 주차장 표시
+  {
+    const pk = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), lam(0x4b5563));
+    pk.rotation.x = -Math.PI / 2; pk.position.set(130, 0.21, -80); world.add(pk);
+  }
+  // 차선 점선 (한 번에 그리기)
+  {
+    const dashes = [];
+    for (const rx of [30, 70, 110, 150, 190]) for (let z = -196; z < 196; z += 8) dashes.push([rx, z, 0]);
+    for (let rz = -180; rz <= 180; rz += 40) for (let x = 28; x < 196; x += 8) dashes.push([x, rz, 1]);
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.35, 3.2), lam(0xf8fafc), dashes.length);
+    const o = new THREE.Object3D();
+    dashes.forEach((d, i) => {
+      o.position.set(d[0], 0.04, d[1]);
+      o.rotation.set(-Math.PI / 2, 0, d[2] ? Math.PI / 2 : 0);
+      o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+    });
+    im.frustumCulled = false;
+    world.add(im);
+  }
+
+  addRamp(-45, 0, -Math.PI / 2, 14, 8, 3.2);
+  addRamp(-135, 70, -Math.PI / 2, 22, 10, 7, 0xef4444);
+  addRamp(-90, -90, Math.PI, 14, 8, 3.5);
+  addRamp(-160, -140, 0, 16, 9, 4.5);
+  addRamp(-30, -70, Math.PI / 2, 12, 8, 2.6);
+  addRamp(-150, 150, Math.PI / 2, 16, 9, 4);
+  addRamp(90, -3, 0, 14, 10, 3.5);
+
+  // 벽·기둥
+  addWall(-112, -110, -42, 2, 2.6);
+  addWall(-72, -50, -31, -29, 2.6);
+  addWall(-25, -23, 100, 130, 2.6);
+  for (let z = 90; z <= 140; z += 10) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 4, 14), lam(0xe7e5e4));
+    p.position.set(-100, 2, z); world.add(p);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 0.5, 14), lam(0xdc2626));
+    band.position.set(-100, 3.2, z); world.add(band);
+    circles.push({ x: -100, z, r: 0.9, h: 4 });
+    mapDraw.push({ t: 'dot', x: -100, z, r: 1.6, c: '#e7e5e4' });
+  }
+
+  // 나무 (한 번에 그리기)
   const avoid = [[-45, 0, 16], [-135, 70, 20], [-90, -90, 14], [-160, -140, 14], [-30, -70, 12], [-150, 150, 14],
                  [-60, 70, 12], [-111, -20, 26], [-61, -30, 14], [-24, 115, 20], [-100, 115, 30], [-30, 0, 22], [-95, -25, 14]];
   const trees = [];
@@ -455,10 +527,136 @@ function crusherBottom(t) {
     circles.push({ x: t[0], z: t[1], r: 0.55 * t[2], h: 7 });
     mapDraw.push({ t: 'dot', x: t[0], z: t[1], r: 2.2, c: '#2f7d32' });
   });
-  scene.add(trunk); scene.add(leaf);
+  trunk.frustumCulled = leaf.frustumCulled = false;   // 멀리 있는 나무가 사라지지 않게
+  world.add(trunk); world.add(leaf);
 }
 
-// 바닥 높이 (점프대·인도)
+// =========================================================
+//  맵 2 — 공사장 (짓다 만 건물·크레인·컨테이너·흙더미·날아가는 물건)
+// =========================================================
+function buildSite() {
+  // 콘크리트 바닥 (건물 짓는 자리)
+  for (const [x0, x1, z0, z1] of [[70, 112, 82, 118], [-56, -22, 114, 146], [100, 136, -134, -86]]) {
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), lam(0xa8a29e));
+    pad.rotation.x = -Math.PI / 2; pad.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); world.add(pad);
+    mapDraw.push({ t: 'rect', x0, x1, z0, z1, c: '#a8a29e' });
+  }
+  // 짓다 만 건물: 기둥 + 층 바닥 (기둥 사이로 지나갈 수 있음)
+  const pillars = [];
+  function skeleton(cx, cz, nx, nz, floors) {
+    const S = 7, x0 = cx - nx * S / 2, z0 = cz - nz * S / 2, top = floors * 4.6;
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      const px = x0 + i * S, pz = z0 + j * S;
+      pillars.push([px, pz, top]);
+      circles.push({ x: px, z: pz, r: 0.5, h: 99 });
+      mapDraw.push({ t: 'dot', x: px, z: pz, r: 1.3, c: '#57534e' });
+    }
+    for (let f = 1; f <= floors; f++) {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(nx * S + 1, 0.4, nz * S + 1), lam(0xd6d3d1));
+      slab.position.set(cx, f * 4.6, cz); world.add(slab);
+    }
+  }
+  skeleton(91, 100, 4, 3, 3);
+  skeleton(-39, 130, 3, 3, 2);
+  skeleton(118, -110, 3, 4, 4);
+  {
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 1, 0.8), lam(0x9ca3af), pillars.length);
+    const o = new THREE.Object3D();
+    pillars.forEach((p, i) => { o.position.set(p[0], p[2] / 2, p[1]); o.scale.set(1, p[2], 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+    im.frustumCulled = false; world.add(im);
+  }
+  // 타워 크레인 (팔이 천천히 돔)
+  function crane(x, z, rot) {
+    addBoxMesh(x - 2, x + 2, z - 2, z + 2, 1.5, lam(0x9ca3af));
+    boxes.push({ x0: x - 2, x1: x + 2, z0: z - 2, z1: z + 2, h: 99 });
+    mapDraw.push({ t: 'rect', x0: x - 2, x1: x + 2, z0: z - 2, z1: z + 2, c: '#facc15' });
+    const yel = lam(0xfacc15);
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(1.6, 34, 1.6), yel); mast.position.set(x, 18.5, z); world.add(mast);
+    const top = new THREE.Group(); top.position.set(x, 35.5, z); top.rotation.y = rot; world.add(top);
+    const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); top.add(m); };
+    add(new THREE.BoxGeometry(1.2, 1.2, 36), yel, 0, 0, 14);                     // 긴 팔
+    add(new THREE.BoxGeometry(1.2, 1.2, 10), yel, 0, 0, -6);                     // 짧은 팔
+    add(new THREE.BoxGeometry(2.4, 2.2, 3), lam(0x6b7280), 0, -1, -9.5);         // 무게추
+    add(new THREE.BoxGeometry(2, 2, 2), lam(0xf8fafc), 1.4, -1, 1);              // 운전칸
+    add(new THREE.BoxGeometry(0.08, 18, 0.08), lam(0x111827), 0, -9.6, 24);      // 줄
+    add(new THREE.BoxGeometry(1, 1, 1), lam(0xdc2626), 0, -19, 24);              // 고리
+    add(new THREE.BoxGeometry(0.6, 0.6, 7), lam(0x7c2d12), 0, -20, 24);          // 매달린 철근
+    spinners.push({ obj: top, speed: 0.06 });
+  }
+  crane(40, 60, 0.5);
+  crane(-90, -100, 2.2);
+  // 컨테이너 (쌓여 있는 큰 쇠 상자)
+  const CONT = [0x2563eb, 0xdc2626, 0x16a34a, 0xea580c, 0x0891b2];
+  function container(x, z, along, stack, ci) {   // along: 길쭉한 쪽이 앞뒤(z)
+    const w = along ? 2.5 : 6, d = along ? 6 : 2.5;
+    for (let s = 0; s < stack; s++) addBoxMesh(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 2.6 * (s + 1) - 0.05, lam(CONT[(ci + s) % CONT.length]), 2.6 * s);
+    boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h: 2.6 * stack });
+    mapDraw.push({ t: 'rect', x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, c: '#60a5fa' });
+  }
+  for (let i = 0; i < 5; i++) container(-122, -40 + i * 6.4, true, 1 + (i % 2), i);
+  for (let i = 0; i < 3; i++) container(150, 14 + i * 2.6, false, 1 + i, i + 2);
+  container(-20, -62, false, 1, 3);
+  container(60, 150, true, 2, 1);
+  // 큰 콘크리트 관 (누워 있음)
+  function pipes(x, z) {
+    for (const dz of [-2.6, 0, 2.6]) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 5, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0xb8b2a7, side: THREE.DoubleSide }));
+      m.rotation.z = Math.PI / 2; m.position.set(x, 1.2, z + dz); world.add(m);
+    }
+    boxes.push({ x0: x - 2.5, x1: x + 2.5, z0: z - 3.8, z1: z + 3.8, h: 2.4 });
+    mapDraw.push({ t: 'rect', x0: x - 2.5, x1: x + 2.5, z0: z - 3.8, z1: z + 3.8, c: '#d6d3d1' });
+  }
+  pipes(-20, -120);
+  pipes(170, -170);
+  // 흙더미
+  addMound(-100, -60, 10, 3.5);
+  addMound(30, -28, 8, 2.5);
+  addMound(-70, 40, 12, 4.2);
+  addMound(165, 150, 9, 3.2);
+  addMound(-150, 110, 8, 3);
+  // 점프대 (나무판 색)
+  addRamp(-138, -138, Math.PI / 4, 12, 8, 2.8, 0xa16207);
+  addRamp(0, -150, 0, 14, 9, 3.5, 0xa16207);
+  addRamp(-150, 60, Math.PI / 2, 18, 10, 5.5, 0xef4444);
+  addRamp(100, 0, -Math.PI / 2, 14, 9, 3.2, 0xa16207);
+  addRamp(-30, 70, Math.PI, 14, 9, 3.6, 0xa16207);
+  // 날아가는 물건
+  for (let z = -160; z <= -110; z += 5) addProp('cone', -60 + ((z / 5) % 2 ? 1.5 : -1.5), z, 0xf97316);   // 지그재그 고깔
+  for (let x = 0; x <= 60; x += 6) addProp('cone', x, -10, 0xf97316);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; addProp('cone', 60 + Math.cos(a) * 9, -60 + Math.sin(a) * 9, 0xf97316); }
+  for (const [bx, bz] of [[20, -100], [-20, 10], [150, -30]])
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) addProp('barrel', bx + i * 1.1, bz + j * 1.1, (i + j) % 2 ? 0x2563eb : 0xea580c);
+  for (const [sx, sz] of [[-110, 140], [130, 50], [40, -150]]) {
+    const base = [-1.25, 0, 1.25].map(dx => addProp('crate', sx + dx, sz, 0xb7791f, { ry: 0 }));
+    const mid = [-0.625, 0.625].map((dx, i) => addProp('crate', sx + dx, sz, 0xc2873a, { ry: 0, cy: 1.8, on: [base[i], base[i + 1]] }));
+    addProp('crate', sx, sz, 0xb7791f, { ry: 0, cy: 3.0, on: mid });
+  }
+  finishProps();
+}
+
+// 맵 만들기 (맵을 바꾸면 전에 있던 것을 다 치우고 새로 만듦)
+function buildWorld(n) {
+  scene.remove(world);
+  world.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  world = new THREE.Group(); scene.add(world);
+  for (const a of [boxes, circles, ramps, plateaus, mounds, props, spinners, mapDraw]) a.length = 0;
+  seed = n === 2 ? 11 : 7;
+  const M = MAPS[n];
+  SPAWN = M.spawn;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2 + 200, WORLD * 2 + 200), lam(M.ground));
+  ground.rotation.x = -Math.PI / 2;
+  world.add(ground);
+  if (n === 2) buildSite(); else buildFields();
+  // 세상 끝 벽
+  for (const w of [[-WORLD - 1, -WORLD + 1, -WORLD - 1, WORLD + 1], [WORLD - 1, WORLD + 1, -WORLD - 1, WORLD + 1],
+                   [-WORLD - 1, WORLD + 1, -WORLD - 1, -WORLD + 1], [-WORLD - 1, WORLD + 1, WORLD - 1, WORLD + 1]]) {
+    addBoxMesh(w[0], w[1], w[2], w[3], 1.6, lam(n === 2 ? 0xf97316 : 0xf87171));
+    boxes.push({ x0: w[0], x1: w[1], z0: w[2], z1: w[3], h: 99 });
+  }
+  buildCrusher(M.crusher[0], M.crusher[1]);
+}
+
+// 바닥 높이 (점프대·인도·흙더미)
 function groundAt(x, z) {
   let g = 0;
   for (const p of plateaus) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) { g = p.h; break; }
@@ -470,6 +668,10 @@ function groundAt(x, z) {
       const hh = r.h * (u + r.len / 2) / r.len;
       if (hh > g) g = hh;
     }
+  }
+  for (const m of mounds) {
+    const dx = x - m.x, dz = z - m.z, d2 = dx * dx + dz * dz, rr = m.r * m.r;
+    if (d2 < rr) { const hh = m.h * (1 - d2 / rr); if (hh > g) g = hh; }
   }
   return g;
 }
@@ -499,6 +701,12 @@ const VEHICLE_ORDER = ['car', 'rc', 'bike', 'truck', 'bus', 's4', 's1'];
 if (!Array.isArray(save.owned)) save.owned = ['car'];
 if (!save.owned.includes('car')) save.owned.unshift('car');
 if (!VEHICLES[save.current] || !save.owned.includes(save.current)) save.current = 'car';
+// 맵: 탈것을 모두 사면 맵 2(공사장)가 열림
+function ownedCount() { return VEHICLE_ORDER.filter(k => save.owned.includes(k)).length; }
+function allOwned() { return ownedCount() === VEHICLE_ORDER.length; }
+if (!Array.isArray(save.maps)) save.maps = [1];
+if (allOwned() && !save.maps.includes(2)) save.maps.push(2);
+if (!save.maps.includes(save.map)) save.map = 1;
 
 // ---------- 탈것 모양 만들기 도우미 ----------
 function segBox(w, h, l) {
@@ -700,14 +908,24 @@ const OTHER_CARS = [
   ['car', 0x111827, -96, -12, Math.PI / 2], ['car', 0xec4899, -96, -20, Math.PI / 2], ['car', 0x6b7280, -96, -28, Math.PI / 2],
   ['car', 0x0d9488, -30, 40, 0.4], ['truck', null, -150, 10, 1.2],
 ];
-for (const o of OTHER_CARS) newCarState(o[0], o[1], o[2], o[3], o[4], false);
+// 공사장의 차들 (노란 공사 트럭 포함)
+const OTHER_CARS_2 = [
+  ['truck', 0xeab308, -40, -40, 0.3], ['truck', 0xf97316, 120, 40, Math.PI], ['truck', 0xeab308, 60, 120, -1.2],
+  ['car', 0x2563eb, -130, -170, 0], ['car', 0x16a34a, -100, 0, 1.2], ['car', 0x9333ea, 170, -100, Math.PI],
+  ['car', 0x6b7280, 20, 170, 2], ['bus', null, -170, 170, Math.PI / 2], ['car', 0xec4899, 150, 170, -2],
+];
 let player = null;
 function spawnPlayer() {
   // 출발 자리 근처에 부서진 차가 있으면 치움
   for (const c of cars.slice()) if (!c.isPlayer && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 12) removeCar(c);
   player = newCarState(save.current, null, SPAWN.x, SPAWN.z, SPAWN.h, true);
 }
-spawnPlayer();
+function populate(n) {
+  for (const o of (n === 2 ? OTHER_CARS_2 : OTHER_CARS)) newCarState(o[0], o[1], o[2], o[3], o[4], false);
+  spawnPlayer();
+}
+buildWorld(save.map);
+populate(save.map);
 
 // =========================================================
 //  연기·불 알갱이
@@ -731,7 +949,7 @@ function makePool(n, additive) {
   }
   return { arr, i: 0 };
 }
-const smokePool = makePool(110, false), firePool = makePool(70, true);
+const smokePool = makePool(130, false), firePool = makePool(70, true);
 function emit(pool, x, y, z, o) {
   const s = pool.arr[pool.i++ % pool.arr.length];
   s.visible = true; s.position.set(x, y, z);
@@ -943,6 +1161,73 @@ function collideCars() {
   }
 }
 
+// 공사장 물건(고깔·드럼통·상자)에 부딪히기 → 툭 날아감
+function collideProps() {
+  for (const car of cars) {
+    if (car.vx * car.vx + car.vz * car.vz < 0.3) continue;
+    const cc = carCircles(car), R = car.spec.r;
+    for (const p of props) {
+      if (Math.abs(p.x - car.x) > 9 || Math.abs(p.z - car.z) > 9) continue;
+      if (p.cy - p.K.ext > car.y + car.spec.height * car.crushed || p.cy + p.K.ext < car.y + 0.05) continue;
+      for (const [cx, cz] of cc) {
+        const dx = p.x - cx, dz = p.z - cz, rr = R + p.K.r, d2 = dx * dx + dz * dz;
+        if (d2 >= rr * rr) continue;
+        const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d;
+        p.x = cx + nx * rr; p.z = cz + nz * rr;
+        const vn = (car.vx - p.vx) * nx + (car.vz - p.vz) * nz;
+        if (vn > 0.5) {
+          const kick = vn * 1.4 + 1;
+          p.vx += nx * kick + car.vx * 0.25; p.vz += nz * kick + car.vz * 0.25;
+          p.vy = Math.max(p.vy, 1.5 + vn * 0.3 + rnd() * 1.5);
+          p.wx = (rnd() - 0.5) * 14; p.wy = (rnd() - 0.5) * 6; p.wz = (rnd() - 0.5) * 14;
+          const slow = Math.min(0.4, p.K.mass / car.spec.mass * 0.5);   // 가벼운 탈것은 더 많이 느려짐
+          car.vx -= nx * vn * slow; car.vz -= nz * vn * slow;
+          if (!p.hit && car.isPlayer) { addMoney(p.K.money); playCrash(Math.min(14, 4 + vn * 0.5)); }
+          p.hit = true; p.hitT = 0; p.active = true;
+        } else if (!p.active) setPropMatrix(p);
+        break;
+      }
+    }
+  }
+}
+function updateProps(dt) {
+  for (const p of props) {
+    if (p.hit) p.hitT += dt;
+    if (!p.active) {
+      if (p.on && !p.hit && p.on.some(q => q.hit)) {          // 아래 상자가 날아가면 위 상자가 떨어짐
+        p.active = true; p.hit = true; p.hitT = 0;
+        p.wx = (rnd() - 0.5) * 3; p.wz = (rnd() - 0.5) * 3;
+      } else {
+        if (p.hit && p.hitT > PROP_RESPAWN && Math.hypot(player.x - p.o.x, player.z - p.o.z) > 25 && !(p.on && p.on.some(q => q.hit))) {
+          p.x = p.o.x; p.z = p.o.z; p.cy = p.o.cy; p.rx = 0; p.ry = p.o.ry; p.rz = 0; p.hit = false;   // 제자리에 다시
+          setPropMatrix(p);
+        }
+        continue;
+      }
+    }
+    p.vy -= GRAVITY * dt;
+    p.x += p.vx * dt; p.z += p.vz * dt; p.cy += p.vy * dt;
+    p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
+    for (const b of boxes) if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.cy < b.h) {   // 벽에 막힘
+      p.x -= p.vx * dt; p.z -= p.vz * dt; p.vx *= -0.4; p.vz *= -0.4; break;
+    }
+    const g = groundAt(p.x, p.z);
+    if (p.cy < g + p.K.ext) {
+      p.cy = g + p.K.ext;
+      if (p.vy < -2.5) { p.vy = -p.vy * 0.35; p.wx *= 0.7; p.wz *= 0.7; } else p.vy = 0;
+      const f = Math.exp(-4 * dt);
+      p.vx *= f; p.vz *= f; p.wx *= f; p.wy *= f; p.wz *= f;
+      if (p.vy === 0 && p.vx * p.vx + p.vz * p.vz < 0.2) {   // 멈춤 (넘어진 채로)
+        p.active = false; p.vx = p.vz = 0;
+        if (p.kind === 'crate') { const q = Math.PI / 2; p.rx = Math.round(p.rx / q) * q; p.rz = Math.round(p.rz / q) * q; }
+        else { p.rx = Math.PI / 2; p.rz = 0; p.cy = g + p.K.lie; }
+      }
+    }
+    p.x = Math.max(-WORLD + 1.5, Math.min(WORLD - 1.5, p.x)); p.z = Math.max(-WORLD + 1.5, Math.min(WORLD - 1.5, p.z));
+    setPropMatrix(p);
+  }
+}
+
 // =========================================================
 //  움직이기
 // =========================================================
@@ -962,28 +1247,51 @@ function moveCar(car, dt) {
   let vl = car.vx * rx + car.vz * rz;
   const drive = car.isPlayer && !car.wrecked && state === 'play' && !shopOpen;
   let throttle = 0;
+  if (!drive || !car.onGround) { car.drifting = false; car.burn = false; }
   if (car.onGround) {
     if (drive) {
       const maxV = car.spec.top * (1 - car.damage / 300) * (car.lostWheels ? 0.8 : 1);
-      if (ctrl('gas')) {
-        throttle = 1;
-        if (vf < -0.3) vf += BRAKE * dt; else vf += car.spec.accel * Math.max(0, 1 - vf / maxV) * dt;
-      } else if (ctrl('brake')) {
-        if (vf > 0.3) vf -= BRAKE * dt; else vf = Math.max(vf - 6 * dt, -REVERSE_MAX);
-      } else {
-        vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.5 * dt);
-      }
-      // 방향 바꾸기
+      const gas = ctrl('gas'), brake = ctrl('brake');
       const want = (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0);
+      const speed = Math.hypot(vf, vl);
+      car.burn = gas && brake && Math.abs(vf) < 2;   // 공회전: 멈춰서 액셀 + 브레이크 → 바퀴만 헛돎
+      car.drifting = !car.burn && brake && want !== 0 && vf > 0 && speed > (car.drifting ? 6 : DRIFT_START);
       car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
-      let turn = car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 5) * (1 - 0.45 * Math.min(1, Math.abs(vf) / car.spec.top));
-      turn += car.pull * Math.min(1, Math.abs(vf) / 10);      // 바퀴가 빠지면 한쪽으로 쏠림
-      car.h -= turn * Math.sign(vf || 1) * dt;
+      if (car.burn) {
+        throttle = 1;
+        vf -= Math.sign(vf) * Math.min(Math.abs(vf), 10 * dt);
+      } else if (car.drifting) {
+        // 드리프트: 차 머리만 돌고 가던 방향은 그대로 → 뒤가 옆으로 미끄러짐
+        throttle = gas ? 1 : 0.7;
+        const wx = vf * fx + vl * rx, wz = vf * fz + vl * rz;
+        car.h -= car.steerS * car.spec.turn * DRIFT_TURN * dt;
+        const av = Math.atan2(wx, wz);
+        let d = car.h - av; d = Math.atan2(Math.sin(d), Math.cos(d));
+        if (Math.abs(d) > DRIFT_ANGLE) car.h = av + Math.sign(d) * DRIFT_ANGLE;   // 너무 많이 돌아가지 않게
+        const f2x = Math.sin(car.h), f2z = Math.cos(car.h), r2x = -Math.cos(car.h), r2z = Math.sin(car.h);
+        vf = wx * f2x + wz * f2z; vl = wx * r2x + wz * r2z;
+        if (!gas) vf -= DRIFT_SLOW * dt;
+        vf += Math.abs(vl) * (1 - Math.exp(-DRIFT_GRIP * dt)) * 0.6;   // 미끄러지던 힘 일부가 앞으로 (빠르기 유지)
+        vf = Math.min(vf, maxV);
+      } else {
+        if (gas) {
+          throttle = 1;
+          if (vf < -0.3) vf += BRAKE * dt; else vf += car.spec.accel * Math.max(0, 1 - vf / maxV) * dt;
+        } else if (brake) {
+          if (vf > 0.3) vf -= BRAKE * dt; else vf = Math.max(vf - 6 * dt, -REVERSE_MAX);
+        } else {
+          vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.5 * dt);
+        }
+        // 방향 바꾸기
+        let turn = car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 5) * (1 - 0.45 * Math.min(1, Math.abs(vf) / car.spec.top));
+        turn += car.pull * Math.min(1, Math.abs(vf) / 10);      // 바퀴가 빠지면 한쪽으로 쏠림
+        car.h -= turn * Math.sign(vf || 1) * dt;
+      }
     } else {
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), (car.wrecked ? 7 : 4) * dt);
       car.steerS *= 0.9;
     }
-    vl *= Math.exp(-(car.wrecked ? 5 : 6) * dt);
+    vl *= Math.exp(-(car.wrecked ? 5 : car.drifting ? DRIFT_GRIP : 6) * dt);
     car.w *= Math.exp(-4 * dt);
   } else {
     car.w *= Math.exp(-0.5 * dt);
@@ -1058,6 +1366,7 @@ function updateCrusher(dt) {
 function syncCar(car, dt) {
   const g = car.group;
   g.position.set(car.x, car.y, car.z);
+  if (car.burn) g.position.y += Math.sin(performance.now() * 0.06) * 0.025;   // 공회전하면 부르르 떨림
   g.rotation.y = car.h;
   const vy = car.onGround ? car.groundVy : car.vy;
   const sp = Math.max(4, Math.abs(car.vf || 0));
@@ -1075,7 +1384,7 @@ function syncCar(car, dt) {
   for (const w of car.wheels) {
     if (w.lost) continue;
     if (w.front) w.pivot.rotation.y = -car.steerS * 0.45;
-    w.spin.rotation.x += (car.vf || 0) * dt / (w.r || 0.42);
+    w.spin.rotation.x += (car.burn && !w.front ? 40 : (car.vf || 0)) * dt / (w.r || 0.42);   // 공회전: 뒷바퀴만 빙빙
   }
   if (car.spec.steerAxis === 'y') car.steer.rotation.y = -car.steerS * 0.5;   // 오토바이 핸들
   else car.steer.rotation.z = car.steerS * 1.3;   // 오른쪽 누르면 운전대도 오른쪽(시계 방향)
@@ -1107,6 +1416,48 @@ function carEffects(car, dt) {
           vx: -car.vx * 0.3, vy: 2.5 + rnd() * 1.5, vz: -car.vz * 0.3 });
     }
   }
+}
+
+// 드리프트·공회전: 바퀴 연기 + 바퀴 자국 + 끼익 소리
+const SKID_N = 320;
+const skidMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x1f2937, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), SKID_N);
+skidMesh.frustumCulled = false; skidMesh.count = 0;
+scene.add(skidMesh);
+let skidIdx = 0;
+const skidObj = new THREE.Object3D();
+function addSkid(x, z, len, w, a) {
+  skidObj.position.set(x, groundAt(x, z) + 0.05, z); skidObj.rotation.set(0, a, 0); skidObj.scale.set(w, 1, len); skidObj.updateMatrix();
+  skidMesh.setMatrixAt(skidIdx % SKID_N, skidObj.matrix); skidMesh.instanceMatrix.needsUpdate = true;
+  skidIdx++; skidMesh.count = Math.min(SKID_N, skidIdx);
+}
+function clearSkids() { skidIdx = 0; skidMesh.count = 0; }
+function tireEffects(car, dt) {
+  const on = (car.drifting || car.burn) && car.onGround && !car.wrecked && state === 'play' && !shopOpen;
+  const tag = $('tireTag'), text = on ? (car.burn ? '🔥 공회전!' : '💨 드리프트!') : '';
+  if (tag.dataset.t !== text) { tag.dataset.t = text; if (text) tag.textContent = text; tag.classList.toggle('show', !!text); }
+  updateTireSound(on ? (car.burn ? 0.35 : 0.5) : 0, car.burn);
+  if (!on) { car.skidPts = null; return; }
+  const c = Math.cos(car.h), s = Math.sin(car.h);
+  const rear = car.wheels.filter(w => !w.front && !w.lost);
+  const pts = rear.map(w => { const lx = w.pivot.position.x, lz = w.pivot.position.z; return [car.x + lx * c + lz * s, car.z - lx * s + lz * c, w]; });
+  car.tireSmoke = (car.tireSmoke || 0) + dt * (car.burn ? 20 : 14);
+  while (car.tireSmoke > 1 && pts.length) {
+    car.tireSmoke -= 1;
+    const q = pts[Math.floor(rnd() * pts.length)];
+    emit(smokePool, q[0], car.y + 0.3, q[1], { color: 0xe5e7eb, life: car.burn ? 1.3 : 1, s0: 0.6, s1: car.burn ? 3.6 : 2.8, a: 0.6,
+      vx: (rnd() - 0.5) * 1.5 - car.vx * 0.1, vy: 0.8 + rnd(), vz: (rnd() - 0.5) * 1.5 - car.vz * 0.1 });
+  }
+  // 바퀴 자국
+  if (!car.skidPts || car.skidPts.length !== pts.length) car.skidPts = pts.map(q => [q[0], q[1]]);
+  car.skidT = (car.skidT || 0) + dt;
+  pts.forEach((q, i) => {
+    const last = car.skidPts[i], dx = q[0] - last[0], dz = q[1] - last[1], d = Math.hypot(dx, dz);
+    const w = Math.max(0.12, q[2].r * (car.type === 'bike' || car.type === 'rc' ? 0.5 : 0.75));
+    if (d > 0.5) { addSkid((q[0] + last[0]) / 2, (q[1] + last[1]) / 2, d + 0.1, w, Math.atan2(dx, dz)); car.skidPts[i] = [q[0], q[1]]; }
+    else if (car.burn && car.skidT > 0.4) addSkid(q[0], q[1], q[2].r * 1.6, w, car.h);
+  });
+  if (car.skidT > 0.4) car.skidT = 0;
 }
 
 // =========================================================
@@ -1146,10 +1497,10 @@ const mini = $('mini'), mg = mini.getContext('2d');
 const MS = 300 / (WORLD * 2);
 const mapX = x => (x + WORLD) * MS, mapY = z => (WORLD - z) * MS;
 const mapBg = document.createElement('canvas'); mapBg.width = mapBg.height = 300;
-{
+function drawMapBg() {
   const g = mapBg.getContext('2d');
-  g.fillStyle = '#6dbb4a'; g.fillRect(0, 0, 300, 300);
-  g.fillStyle = '#555b63'; g.fillRect(mapX(CITY_X0), 0, 300 - mapX(CITY_X0), 300);
+  g.fillStyle = MAPS[save.map].mapBg; g.fillRect(0, 0, 300, 300);
+  if (save.map === 1) { g.fillStyle = '#555b63'; g.fillRect(mapX(CITY_X0), 0, 300 - mapX(CITY_X0), 300); }
   for (const d of mapDraw) {
     if (d.t === 'rect') { g.fillStyle = d.c; g.fillRect(mapX(d.x0), mapY(d.z1), (d.x1 - d.x0) * MS, (d.z1 - d.z0) * MS); }
     else if (d.t === 'dot') { g.fillStyle = d.c; g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.fill(); }
@@ -1159,6 +1510,7 @@ const mapBg = document.createElement('canvas'); mapBg.width = mapBg.height = 300
     g.fillStyle = '#f59e0b'; g.fillRect(-d.wid / 2 * MS, -d.len / 2 * MS, d.wid * MS, d.len * MS); g.restore();
   }
 }
+drawMapBg();
 function drawMini() {
   mg.drawImage(mapBg, 0, 0);
   for (const c of cars) {
@@ -1177,7 +1529,7 @@ function drawMini() {
 // =========================================================
 //  소리 (엔진 부릉 · 쾅)
 // =========================================================
-let ac = null, eng = null, noiseBuf = null;
+let ac = null, eng = null, noiseBuf = null, tire = null;
 function initAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   try {
@@ -1194,6 +1546,14 @@ function initAudio() {
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate);
     const ch = noiseBuf.getChannelData(0);
     for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 2);
+    // 끼익 소리 (드리프트·공회전)
+    const tb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), td = tb.getChannelData(0);
+    for (let i = 0; i < td.length; i++) td[i] = Math.random() * 2 - 1;
+    const ts = ac.createBufferSource(); ts.buffer = tb; ts.loop = true;
+    const tbp = ac.createBiquadFilter(); tbp.type = 'bandpass'; tbp.frequency.value = 2400; tbp.Q.value = 5;
+    const tg = ac.createGain(); tg.gain.value = 0;
+    ts.connect(tbp); tbp.connect(tg); tg.connect(ac.destination); ts.start();
+    tire = { bp: tbp, gn: tg };
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: '자동차 효과음', artist: '부수기' });
     }
@@ -1207,6 +1567,12 @@ function updateEngineSound(rpm, throttle) {
   eng.o2.frequency.setTargetAtTime(rpm / 60 * player.spec.pitch, t, 0.05);
   eng.f.frequency.setTargetAtTime(300 + rpm / 8, t, 0.05);
   eng.gn.gain.setTargetAtTime(on ? 0.05 + 0.05 * throttle : 0, t, 0.08);
+}
+function updateTireSound(v, burn) {
+  if (!tire) return;
+  const t = ac.currentTime;
+  tire.gn.gain.setTargetAtTime(save.sound ? v : 0, t, 0.05);
+  tire.bp.frequency.setTargetAtTime(burn ? 1500 : 2300 + Math.random() * 400, t, 0.05);
 }
 let crashCool = 0;
 function playCrash(imp) {
@@ -1265,6 +1631,7 @@ function calcRpm(dt) {
   let rpm;
   if (v < 0.5) rpm = 900 + (player.throttle ? 1600 : 0);
   else { const inGear = (v % band) / band; rpm = 1300 + inGear * 4700 + (v > band * 4 ? 400 : 0); }
+  if (player.burn) rpm = 5600 + Math.sin(performance.now() * 0.012) * 500;   // 공회전: 부릉부릉
   if (!player.onGround) rpm = player.throttle ? 6500 : 3000;
   currentRpm += (rpm - currentRpm) * Math.min(1, dt * 8);
 }
@@ -1359,6 +1726,11 @@ function buy(key) {
   save.owned.push(key);
   ride(key);
   $('shopMsg').textContent = '🎉 ' + v.name + (hasBatchim(v.name) ? '을' : '를') + ' 샀어요! 이제 ' + v.name + rideJosa(v.name) + ' 달려요';
+  if (allOwned() && !save.maps.includes(2)) {   // 탈것을 모두 모으면 공사장이 열림
+    save.maps.push(2); saveNow(); renderMapPick();
+    $('shopMsg').innerHTML = '🎉 탈것을 모두 모았어요! <b>🚧 공사장</b> 맵이 열렸어요! <button id="goSite">🚧 공사장 가기</button>';
+    $('goSite').addEventListener('click', () => { closeShop(); switchMap(2); });
+  }
 }
 function ride(key) {
   save.current = key; saveNow();
@@ -1385,10 +1757,47 @@ function updateTitleMoney() {
   const v = VEHICLES[save.current];
   $('titleMoney').textContent = '💰 ' + won(save.money) + ' · 타는 탈것: ' + v.icon + ' ' + v.name;
 }
+// 맵 고르기·바꾸기
+function renderMapPick() {
+  const box = $('mapPick'); box.innerHTML = '';
+  for (const n of [1, 2]) {
+    const M = MAPS[n], open = save.maps.includes(n);
+    const b = document.createElement('button');
+    b.className = 'mapb' + (save.map === n ? ' on' : '') + (open ? '' : ' locked');
+    b.textContent = (open ? M.icon : '🔒') + ' ' + M.name;
+    b.addEventListener('click', () => {
+      if (!open) { $('mapHint').textContent = '🛒 상점에서 탈것을 모두 사면 열려요! (지금 ' + ownedCount() + '/' + VEHICLE_ORDER.length + ')'; return; }
+      if (save.map !== n) switchMap(n);
+    });
+    box.appendChild(b);
+  }
+  $('mapHint').textContent = save.maps.includes(2) ? '' : '탈것 ' + VEHICLE_ORDER.length + '가지를 모두 사면 🚧 공사장이 열려요 (지금 ' + ownedCount() + '/' + VEHICLE_ORDER.length + ')';
+  $('mapBtn').classList.toggle('hidden', save.maps.length < 2);
+  const other = MAPS[save.map === 1 ? 2 : 1].name;
+  $('mapBtn').textContent = '🗺 ' + other + rideJosa(other);
+}
+function switchMap(n) {
+  if (!save.maps.includes(n)) return;
+  save.map = n; saveNow();
+  for (const c of cars.slice()) removeCar(c);
+  for (const d of debris) scene.remove(d.obj);
+  debris.length = 0;
+  for (const pool of [smokePool, firePool]) for (const sp of pool.arr) sp.visible = false;
+  clearSkids();
+  buildWorld(n);
+  populate(n);
+  drawMapBg();
+  playerWreckT = 0;
+  updateCamera(0, true);
+  renderMapPick();
+  if (state === 'play') showBanner(MAPS[n].icon + ' ' + MAPS[n].name + '에 왔어요!');
+}
+tapButton('mapBtn', () => switchMap(save.map === 1 ? 2 : 1));
 tapButton('shopBtn', openShop);
 $('shopBtnTitle').addEventListener('click', openShop);
 $('shopClose').addEventListener('click', closeShop);
 updateTitleMoney();
+renderMapPick();
 
 let state = 'title';
 function start() {
@@ -1426,8 +1835,11 @@ function frame(now) {
     for (const c of cars) moveCar(c, h);
     for (const c of cars) collideStatic(c);
     collideCars();
+    if (props.length) collideProps();
   }
   updateCrusher(dt);
+  if (props.length) updateProps(dt);
+  for (const sp of spinners) sp.obj.rotation.y += sp.speed * dt;
   for (const c of cars.slice()) {
     if (c.wrecked) c.wreckT += dt;
     if (!c.isPlayer && c.removeAt && c.wreckT > c.removeAt) {
@@ -1454,6 +1866,7 @@ function frame(now) {
   }
   updatePool(smokePool, dt); updatePool(firePool, dt);
   updateDebris(dt);
+  tireEffects(player, dt);
   calcRpm(dt);
   updateEngineSound(currentRpm, player.throttle || 0);
   updateCamera(dt, false);
