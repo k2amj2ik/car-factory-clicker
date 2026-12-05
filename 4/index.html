@@ -118,6 +118,11 @@
   #bombBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(126px + env(safe-area-inset-bottom)); width:96px; height:60px; z-index:6;
     border-radius:18px; border:4px solid #1f2937; box-shadow:0 5px 0 #1f2937; background:#374151; color:#fff; font-size:19px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
   #bombBtn.wait { background:#9ca3af; }
+  #nukeBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(198px + env(safe-area-inset-bottom)); width:96px; height:52px; z-index:6;
+    border-radius:16px; border:4px solid #1f2937; box-shadow:0 4px 0 #1f2937; background:#facc15; color:#1f2937; font-size:16px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
+  #nukeBtn.wait { background:#9ca3af; color:#fff; }
+  #nukeFlash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:30; transition:opacity 1.6s ease-out; }
+  #nukeFlash.on { opacity:1; transition:none; }
   .flyB { position:absolute; right:calc(124px + env(safe-area-inset-right)); width:96px; height:52px; z-index:6; border-radius:16px; border:4px solid #1f2937; box-shadow:0 4px 0 #1f2937;
     background:#bae6fd; color:#0c4a6e; font-size:17px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
   #upBtn { bottom:calc(186px + env(safe-area-inset-bottom)); } #downBtn { bottom:calc(126px + env(safe-area-inset-bottom)); }
@@ -228,6 +233,7 @@
     #bGas { font-size:19px; }
     #fireBtn { width:76px; height:46px; font-size:15px; bottom:calc(94px + env(safe-area-inset-bottom)); }
     #bombBtn { width:76px; height:46px; font-size:15px; bottom:calc(94px + env(safe-area-inset-bottom)); }
+    #nukeBtn { width:76px; height:40px; font-size:13px; bottom:calc(148px + env(safe-area-inset-bottom)); }
     .flyB { width:76px; height:40px; font-size:13px; right:calc(100px + env(safe-area-inset-right)); } #upBtn { bottom:calc(140px + env(safe-area-inset-bottom)); } #downBtn { bottom:calc(94px + env(safe-area-inset-bottom)); }
     #meter { font-size:17px; padding:6px 14px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     .sig { width:52px; height:46px; font-size:22px; bottom:calc(10px + env(safe-area-inset-bottom)); }
@@ -290,7 +296,9 @@
   <button class="pad" id="bGas">액셀</button>
   <button id="fireBtn" class="hidden">💥 쏘기</button>
   <button id="bombBtn" class="hidden">💣 폭탄</button>
+  <button id="nukeBtn" class="hidden">☢ 핵폭탄</button>
   <button id="upBtn" class="flyB hidden">⬆ 위로</button>
+  <div id="nukeFlash"></div>
   <button id="downBtn" class="flyB hidden">⬇ 아래로</button>
   <div id="tireTag"></div>
   <div id="banner"></div>
@@ -559,7 +567,8 @@ const MAP_COUNT = 5;
 let mapGrip = 1;      // 지금 맵의 눈길 미끄러움
 let weather = null;   // 눈 내리기·별 하늘 (매 장면 움직임)
 let world = new THREE.Group(); scene.add(world);
-const bombs = [];   // 💣 로켓이 떨어뜨린 폭탄 (맵 바꿀 때 같이 치움)
+const bombs = [];
+let cityBackT = 0, nukeDrop = null, nukeCloud = null;   // ☢ 건물이 다시 생길 때까지 · 떨어지는 핵폭탄 · 버섯구름 (맵 만들 때 치움)   // 💣 로켓이 떨어뜨린 폭탄 (맵 바꿀 때 같이 치움)
 const shots = [];   // 💥 탱크가 쏜 레이저 공 (맵을 만들 때 치워야 해서 여기서 만듦)   // 지금 맵의 모든 것 (맵을 바꾸면 통째로 바꿈)
 let SPAWN = MAPS[1].spawn;
 let builtMap = 0;   // 지금 만들어져 있는 맵
@@ -609,8 +618,9 @@ function addBuilding(cx, cz, w, d, h, colorIdx) {
   const m = new THREE.Mesh(geo, [mat, mat, roofMat, roofMat, mat, mat]);
   m.position.set(cx, h / 2 + 0.2, cz);
   world.add(m);
-  boxes.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h: h + 0.2 });
-  mapDraw.push({ t: 'rect', x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, c: '#9ca3af' });
+  const md = { t: 'rect', x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, c: '#9ca3af' };
+  boxes.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h: h + 0.2, bld: m, md });   // bld·md: ☢ 핵폭탄으로 없앴다 되돌릴 때
+  mapDraw.push(md);
 }
 const sidewalkMat = lam(0xb8bcc2);
 
@@ -1353,6 +1363,7 @@ function buildWorld(n) {
   world.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   world = new THREE.Group(); scene.add(world);
   for (const a of [boxes, circles, ramps, plateaus, mounds, props, spinners, mapDraw, ices, craters]) a.length = 0;
+  cityBackT = 0; clearNuke();   // ☢ 새 맵은 건물이 다 있음
   const M = MAPS[n];
   seed = M.seed;
   SPAWN = M.spawn;
@@ -1952,7 +1963,7 @@ function buildRocket(g, color) {
   const wheels = [];
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) addWheel(g, wheels, sx * 0.98, 0.38, sz * 1.4, 0.38, 0.32, sz > 0, sx, sz);
   const steer = addSteerWheel(g, 0, 1.1, 0.55, 0.1, -0.4);
-  return { body, cab, doors: fins, bumpers: [lip, wing], wheels, steer, flame };
+  return { body, cab, doors: fins, bumpers: [lip, wing], wheels, steer, flame, wingParts: [wing, ...fins] };
 }
 
 const BUILDERS = { truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: buildBike, s4: buildFormula, s1: buildFormula, bolt: buildFormula, sonic: buildFormula,
@@ -1962,12 +1973,14 @@ const BUILDERS = { truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: bu
 function buildSkyCar(g, color) {   // 자동차 + 양옆 날개 + 꼬리 날개 + 뒤 불꽃
   const v = buildCar(g, color, 1, false);
   const wm = new THREE.MeshLambertMaterial({ color: 0xf8fafc }), tip = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const wingParts = [];   // 🪽 부러지면 떨어져 나갈 날개들
   for (const sd of [-1, 1]) {
     const w = part(g, new THREE.BoxGeometry(2.2, 0.1, 1.2), wm, sd * 2.0, 0.95, -0.1); w.rotation.z = sd * 0.08;
-    part(g, new THREE.BoxGeometry(0.25, 0.12, 1.25), tip, sd * 3.05, 1.03, -0.1);
+    wingParts.push(w, part(g, new THREE.BoxGeometry(0.25, 0.12, 1.25), tip, sd * 3.05, 1.03, -0.1));
   }
-  part(g, new THREE.BoxGeometry(0.1, 0.9, 0.8), wm, 0, 1.9, -1.9);
-  part(g, new THREE.BoxGeometry(1.6, 0.08, 0.6), wm, 0, 1.55, -2.0);
+  wingParts.push(part(g, new THREE.BoxGeometry(0.1, 0.9, 0.8), wm, 0, 1.9, -1.9));
+  wingParts.push(part(g, new THREE.BoxGeometry(1.6, 0.08, 0.6), wm, 0, 1.55, -2.0));
+  v.wingParts = wingParts;
   const flame = new THREE.Group(); flame.position.set(0, 0.7, -2.4); g.add(flame);
   flame.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.6, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.8), new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
   flame.visible = false;
@@ -2196,6 +2209,7 @@ function damageCar(car, amount, px, pz, nx, nz, imp) {
   for (let i = 0; i < Math.min(8, 2 + imp / 3); i++)
     emit(smokePool, px, car.y + 0.8, pz, { color: 0xd1d5db, life: 0.8, s0: 0.8, s1: 2.6, a: 0.7,
       vx: nx * 2 + (rnd() - 0.5) * 2, vy: 1 + rnd() * 2, vz: nz * 2 + (rnd() - 0.5) * 2 });
+  if (car.damage >= WING_BREAK && (car.spec.fly || car.spec.jet)) breakWings(car, nx, nz);   // 🪽
   if (car.damage >= 100) wreck(car, nx, nz);
 }
 function dentAt(car, px, pz, nx, nz, strength) {
@@ -2220,6 +2234,7 @@ function loseWheel(car, L, nx, nz) {
 }
 function wreck(car, nx, nz) {
   car.wrecked = true; car.wreckT = 0;
+  if (car.isPlayer && (car.spec.fly || car.spec.jet) && car.y - groundAt(car.x, car.z) > 0.8) { breakWings(car, nx, nz); car.wingFall = true; car.jetOn = false; }   // 🪽 하늘에서 부서지면 떨어짐
   ejectRider(car);
   for (const d of car.doors) detach(car, d, nx, nz);
   for (const b of car.bumpers) detach(car, b, nx, nz);
@@ -2331,6 +2346,7 @@ function hitStatic(car, nx, nz, depth, px, pz) {
   // 부딪힌 자리에 따라 살짝 돌기
   const rx = px - car.x, rz = pz - car.z;
   car.w += (rx * nz - rz * nx) * imp * 0.05;
+  if (imp > WING_HIT && car.isPlayer && (car.spec.fly || car.spec.jet && car.jetOn) && car.y - groundAt(car.x, car.z) > 0.8) breakWings(car, nx, nz);   // 🪽 날다가 벽에 쾅
   if (imp > HIT_SAFE) {
     damageCar(car, (imp - HIT_SAFE) * HIT_DAMAGE, px, pz, nx, nz, imp);
     if (car.isPlayer || Math.hypot(car.x - player.x, car.z - player.z) < 60) playCrash(imp);
@@ -2520,6 +2536,31 @@ function gripAt(car) {
   if (onIce(car)) k = car.spec.iceProof ? 1 : k * ICE_GRIP;   // 눈썰매 자동차는 얼음에서 꽉 붙잡음
   return k;
 }
+// ---------- 🪽 날개가 부러지면 추락 (2026-12-06 아이가 고름: 부서짐 50% 또는 날다가 건물에 세게 부딪히면 / 빙글빙글 돌며 추락 → 땅에 닿으면 콰광) ----------
+const WING_BREAK = 50, WING_HIT = 8, FALL_SPIN = 4.5;   // 부서짐 50% · 이 속도(m/초)보다 세게 벽에 부딪히면 · 떨어질 때 도는 빠르기
+function breakWings(car, nx, nz) {
+  if (car.wingBroken || !car.isPlayer || !(car.spec.fly || car.spec.jet)) return;
+  car.wingBroken = true; car.jetOn = false;
+  for (const w of car.wingParts || []) detach(car, w, nx || 0, nz || 0);
+  for (let i = 0; i < 10; i++) emit(smokePool, car.x, car.y + 1, car.z, { color: 0x374151, life: 1.2, s0: 1, s1: 3.5, a: 0.8, vx: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 4 });
+  playCrash(18);
+  const air = car.y - groundAt(car.x, car.z) > 0.8;
+  if (air) { car.wingFall = true; showBanner('💥 날개가 부러졌어요! 추락해요!', 2.5); }
+  else showBanner('🪽 날개가 부러져서 못 날아요 (🔄 새 차로 다시)', 3);
+}
+function fallCar(car, dt) {   // 빙글빙글 돌며 떨어짐 → 땅에 닿으면 콰광
+  car.vy = (car.vy || 0) - gravity * dt;
+  const k = Math.exp(-0.4 * dt); car.vx *= k; car.vz *= k;
+  car.x += car.vx * dt; car.z += car.vz * dt; car.y += car.vy * dt;
+  car.h += FALL_SPIN * dt; car.w = FALL_SPIN; car.throttle = 0; car.onGround = false; car.vf = 0;
+  if (Math.random() < 0.5) emit(smokePool, car.x, car.y + 1, car.z, { color: 0x4b5563, life: 1, s0: 0.8, s1: 3, a: 0.75, vx: 0, vy: 1.5, vz: 0 });
+  const g = groundAt(car.x, car.z);
+  if (car.y <= g) {
+    car.y = g; car.vy = 0; car.onGround = true; car.groundVy = 0; car.wingFall = false; car.vx *= 0.3; car.vz *= 0.3; car.w = 0;
+    for (let i = 0; i < 24; i++) emit(firePool, car.x, car.y + 0.8, car.z, { color: i % 2 ? 0xff7a1a : 0xffc93c, life: 0.8 + Math.random() * 0.4, s0: 2, s1: 6, a: 0.95, vx: (Math.random() - 0.5) * 12, vy: 2 + Math.random() * 6, vz: (Math.random() - 0.5) * 12 });
+    if (!car.wrecked) { car.damage = 100; wreck(car, 0, 0); } else playCrash(30);
+  }
+}
 const FLY_CLIMB = 9, FLY_MAX = 60;
 const JET_FUEL = 10, JET_REFILL = 3, JET_GLIDE = 3;   // 🚀 연료 10초, 땅에서 3초면 가득, 연료 없거나 손 떼면 초속 3m로 천천히 내려옴   // 🛩 오르내리는 빠르기(m/초)·가장 높이
 function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸로 움직임 (⬆/⬇, 손 떼면 그 높이에 떠 있음)
@@ -2543,7 +2584,8 @@ function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸
   if (car.spec.jet && drive && ctrl('up') && car.fuel > 0) car.throttle = 1;   // 날 때 뒤 불꽃
   // 위아래: ⬆/⬇를 누르는 만큼, 손 떼면 멈춰 떠 있음
   let vyT = drive ? (ctrl('up') ? FLY_CLIMB : 0) - (ctrl('down') ? FLY_CLIMB : 0) : (car.onGround ? 0 : -FLY_CLIMB);
-  if (car.spec.jet) {   // 🚀 연료가 있을 때만 올라감, 아니면 천천히 내려옴
+  if (car.wingBroken) vyT = -FLY_CLIMB;   // 🪽 날개가 없으면 못 뜸
+  else if (car.spec.jet) {   // 🚀 연료가 있을 때만 올라감, 아니면 천천히 내려옴
     const burn = drive && ctrl('up') && !ctrl('down') && car.fuel > 0;
     if (burn) { car.fuel = Math.max(0, car.fuel - dt); vyT = FLY_CLIMB; car.throttle = 1; }
     else vyT = drive && ctrl('down') ? -FLY_CLIMB : -JET_GLIDE;
@@ -2557,11 +2599,12 @@ function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸
 }
 function moveCar(car, dt) {
   if (car.remote) return;   // 같이 하기: 친구 차는 친구 기기가 보낸 위치로만
+  if (car.wingFall) return fallCar(car, dt);   // 🪽 날개가 부러져 추락 중
   if (car.spec.fly) return flyCar(car, dt);
   if (car.spec.jet && car.isPlayer) {   // 🚀 로켓: 땅에 있으면 연료가 다시 참, ⬆를 누르면 불꽃으로 날기
     if (car.fuel == null) car.fuel = JET_FUEL;
     if (race || car.wrecked) car.jetOn = false;
-    else if (!car.jetOn && state === 'play' && !shopOpen && ctrl('up') && car.fuel > 0.1) car.jetOn = true;
+    else if (!car.jetOn && !car.wingBroken && state === 'play' && !shopOpen && ctrl('up') && car.fuel > 0.1) car.jetOn = true;
     if (car.jetOn) return flyCar(car, dt);
     if (car.onGround) car.fuel = Math.min(JET_FUEL, car.fuel + dt * JET_FUEL / JET_REFILL);
   }
@@ -2875,6 +2918,7 @@ function drawMapBg() {
   g.fillStyle = MAPS[builtMap].mapBg; g.fillRect(0, 0, 300, 300);
   if (builtMap === 1) { g.fillStyle = '#555b63'; g.fillRect(mapX(CITY_X0), 0, 300 - mapX(CITY_X0), 300); }
   for (const d of mapDraw) {
+    if (d.gone) continue;   // ☢ 핵폭탄으로 없어진 건물
     if (d.t === 'rect') { g.fillStyle = d.c; g.fillRect(mapX(d.x0), mapY(d.z1), (d.x1 - d.x0) * MS, (d.z1 - d.z0) * MS); }
     else if (d.t === 'dot') { g.fillStyle = d.c; g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.fill(); }
     else if (d.t === 'ring') { g.strokeStyle = d.c; g.lineWidth = Math.max(2, d.r * MS * 0.4); g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.stroke(); }
@@ -2972,8 +3016,10 @@ function updateTireSound(v, burn) {
   tire.gn.gain.setTargetAtTime(save.sound ? v : 0, t, 0.05);
   tire.bp.frequency.setTargetAtTime(burn ? 1500 : 2300 + Math.random() * 400, t, 0.05);
 }
-let crashCool = 0;
+let crashCool = 0, crashCalls = 0;   // crashCalls: 쾅 소리를 내러 들어온 횟수 (☢ 조용히 시험용)
 function playCrash(imp) {
+  if (typeof nukeQuietT !== 'undefined' && nukeQuietT > 0) return;   // ☢ 핵폭탄 뒤 조용히
+  crashCalls++;
   if (!ac || !save.sound || crashCool > 0) return;
   crashCool = 0.08;
   const t = ac.currentTime;
@@ -3131,7 +3177,7 @@ const BOMB_GAP = 2, BOMB_R = 8, BOMB_LIFE = 8;   // 터지는 넓이 반지름 8
 let bombT = 0;
 const bombGeo = new THREE.SphereGeometry(0.5, 12, 8);
 function canBomb() {
-  return state === 'play' && !shopOpen && player && !player.wrecked && player.spec.jet && !player.onGround && !race &&
+  return state === 'play' && !shopOpen && player && !player.wrecked && !player.wingBroken && player.spec.jet && !player.onGround && !race &&
     !(chal && chal.cd > 0) && !(room && room.waiting);
 }
 function addBomb(x, y, z, vx, vy, vz, remote) {
@@ -3208,6 +3254,103 @@ function updateBombs(dt) {
   }
 }
 tapButton('bombBtn', () => dropBomb());
+// ---------- ☢ 하늘 자동차 핵폭탄 (2026-12-06 아이 요청·고름: 맵 맨 위에서만, ☢ 버튼 + N, 버섯구름 + 도시 건물 다 사라짐 + 차 다 부서짐, 30초 뒤 건물 다시, 30초마다, 같이 하기에서도) ----------
+const NUKE_GAP = 30, NUKE_BACK = 30, NUKE_TOP = 1.5;   // 다시 쏘기까지 · 건물이 다시 생기기까지(초) · 맨 위에서 이만큼 안이면 쏠 수 있음(m)
+let nukeT = 0, nukeFlashes = 0, nukeQuietT = 0;
+function atTop(c) { return c.y - groundAt(c.x, c.z) >= FLY_MAX - NUKE_TOP; }
+function canNuke() {
+  return state === 'play' && !shopOpen && player && player.spec.fly && !player.wrecked && !player.wingBroken && atTop(player) && !race &&
+    !(chal && chal.cd > 0) && !(room && room.waiting);
+}
+function makeNukeMesh() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 16), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.5, 16), new THREE.MeshLambertMaterial({ color: 0x111827 }));
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 10), new THREE.MeshLambertMaterial({ color: 0xfacc15 })); nose.position.y = -1.3;
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(2, 0.08, 0.6), new THREE.MeshLambertMaterial({ color: 0x111827 })); fin.position.y = 1.3;
+  g.add(body, band, nose, fin); return g;
+}
+function dropNuke() {
+  if (!canNuke() || nukeT > 0) return false;
+  nukeT = NUKE_GAP;
+  const c = player;
+  startNukeDrop(c.x, c.y - 1, c.z, false);
+  playTick(false);
+  if (room) roomSend({ t: 'nuke', x: r2(c.x), y: r2(c.y - 1), z: r2(c.z) });
+  return true;
+}
+function startNukeDrop(x, y, z, remote) {
+  if (nukeDrop) { world.remove(nukeDrop.mesh); }
+  const mesh = makeNukeMesh(); mesh.position.set(x, y, z); world.add(mesh);
+  nukeDrop = { x, y, z, vy: -4, mesh, remote };
+}
+function setCityGone(gone) {
+  for (const b of boxes) if (b.bld) {
+    if (gone) { if (b.h > 0) { b.saveH = b.h; b.h = -1; } } else if (b.h < 0) b.h = b.saveH;
+    b.bld.visible = !gone; b.md.gone = gone;
+  }
+  drawMapBg();
+}
+function nukeBoom(x, z, remote) {
+  nukeFlashes++;
+  const fl = $('nukeFlash'); fl.classList.add('on'); void fl.offsetWidth; requestAnimationFrame(() => fl.classList.remove('on'));
+  nukeQuietT = 3;   // 2026-12-06 아이 요청: 핵폭탄 터지는 소리 안 나게 (차들이 한꺼번에 부서지는 쾅 소리도 3초 동안 끔)
+  const g = groundAt(x, z);
+  // 버섯구름: 기둥 + 머리, 점점 커지다 사라짐
+  if (nukeCloud) world.remove(nukeCloud.grp);
+  const grp = new THREE.Group(); grp.position.set(x, g, z);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xfdba74, emissive: 0x7c2d12, transparent: true, opacity: 0.95 });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(9, 16, 36, 18), mat); stem.position.y = 18;   // 2026-12-06 아이 요청: 더 크게 (머리 꼭대기는 맨 위 60m보다 아래라 내려다보임)
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(32, 24, 16), mat); cap.position.y = 40; cap.scale.y = 0.45;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(36, 8, 12, 28), mat); ring.rotation.x = Math.PI / 2; ring.position.y = 34;
+  grp.add(stem, cap, ring); grp.scale.setScalar(0.05); world.add(grp);
+  nukeCloud = { grp, mat, t: 0 };
+  for (let j = 0; j < 40; j++) {
+    const a = j / 40 * Math.PI * 2, sp = 18 + Math.random() * 14;
+    emit(firePool, x, g + 2, z, { color: j % 2 ? 0xfde047 : 0xf97316, life: 1 + Math.random() * 0.6, s0: 4, s1: 12, a: 0.95, vx: Math.cos(a) * sp, vy: 4 + Math.random() * 10, vz: Math.sin(a) * sp });
+  }
+  // 도시 건물이 다 사라짐 → 30초 뒤 다시
+  setCityGone(true); cityBackT = NUKE_BACK;
+  if (remote) return;   // 친구 핵폭탄: 부서지는 건 쏜 사람이 정함 (친구 차는 bump로)
+  for (const c of cars) {
+    if (c.isPlayer || c.bot) continue;
+    const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d;
+    if (c.remote) {
+      const now = performance.now(); room.coopHitT = room.coopHitT || {}; room.coopHitT[c.remote] = now;
+      roomSend({ t: 'bump', to: c.remote, imp: 30, nx: r2(nx), nz: r2(nz), px: r2(c.x - nx), pz: r2(c.z - nz), mass: 5, dmg: 999 });
+      continue;
+    }
+    if (c.wrecked) continue;
+    c.vx += nx * 12 / Math.sqrt(c.spec.mass); c.vz += nz * 12 / Math.sqrt(c.spec.mass); c.onGround = false; c.vy = Math.max(c.vy || 0, 8);
+    c.byMeT = CHAIN_TIME;
+    damageCar(c, 999 * c.spec.armor, c.x - nx, c.z - nz, nx, nz, 30);
+  }
+}
+function clearNuke() {
+  if (nukeDrop) { world.remove(nukeDrop.mesh); nukeDrop = null; }
+  if (nukeCloud) { world.remove(nukeCloud.grp); nukeCloud = null; }
+}
+function updateNuke(dt) {
+  if (nukeT > 0) nukeT = Math.max(0, nukeT - dt);
+  if (nukeQuietT > 0) nukeQuietT = Math.max(0, nukeQuietT - dt);
+  const nb = $('nukeBtn'), show = state === 'play' && player && player.spec.fly && !player.wrecked && !player.wingBroken && atTop(player) && !race && !(room && room.waiting);
+  nb.classList.toggle('hidden', !show); nb.classList.toggle('wait', nukeT > 0);
+  const txt = nukeT > 0 ? '☢ ' + Math.ceil(nukeT) + '초' : '☢ 핵폭탄';
+  if (nb.textContent !== txt) nb.textContent = txt;
+  if (nukeDrop) {
+    const d = nukeDrop; d.vy -= gravity * dt; d.y += d.vy * dt;
+    d.mesh.position.set(d.x, d.y, d.z); d.mesh.rotation.y += dt * 2;
+    if (d.y <= groundAt(d.x, d.z) + 0.6) { world.remove(d.mesh); nukeDrop = null; nukeBoom(d.x, d.z, d.remote); }
+  }
+  if (nukeCloud) {
+    const c = nukeCloud; c.t += dt;
+    c.grp.scale.setScalar(Math.min(1, 0.05 + c.t / 3));
+    c.mat.opacity = c.t < 6 ? 0.95 : Math.max(0, 0.95 - (c.t - 6) / 4);
+    if (c.t > 10) { world.remove(c.grp); nukeCloud = null; }
+  }
+  if (cityBackT > 0) { cityBackT -= dt; if (cityBackT <= 0) { cityBackT = 0; setCityGone(false); showBanner('🏙 건물이 다시 생겼어요', 2); } }
+}
+tapButton('nukeBtn', () => dropNuke());
 function fireGun() {
   if (!canFire() || fireT > 0) return false;
   fireT = FIRE_GAP;
@@ -3254,14 +3397,15 @@ function updateShots(dt) {
   if (fireT > 0) fireT = Math.max(0, fireT - dt);
   const fb = $('fireBtn'), show = state === 'play' && player && player.spec.gun && !(room && room.waiting);
   fb.classList.toggle('hidden', !show); fb.classList.toggle('wait', fireT > 0);
-  const jet = state === 'play' && player && player.spec.jet && !race && !player.wrecked && !(room && room.waiting);
-  const fly = state === 'play' && player && player.spec.fly && !(room && room.waiting) || jet;
+  const jet = state === 'play' && player && player.spec.jet && !race && !player.wrecked && !player.wingBroken && !(room && room.waiting);
+  const fly = state === 'play' && player && player.spec.fly && !player.wingBroken && !(room && room.waiting) || jet;
   $('upBtn').classList.toggle('hidden', !fly); $('downBtn').classList.toggle('hidden', !fly);
   const ub = $('upBtn'), fp = jet ? Math.round(100 * (player.fuel == null ? JET_FUEL : player.fuel) / JET_FUEL) : -1;   // 🚀 ⬆ 버튼이 연료 눈금 (주황이 남은 연료)
   if (ub.dataset.fp !== String(fp)) { ub.dataset.fp = fp; ub.style.background = fp < 0 ? '' : 'linear-gradient(to top, #fdba74 ' + fp + '%, #e5e7eb ' + fp + '%)'; }
   if (bombT > 0) bombT = Math.max(0, bombT - dt);
   const bb = $('bombBtn'); bb.classList.toggle('hidden', !(jet && !player.onGround)); bb.classList.toggle('wait', bombT > 0);
   updateBombs(dt);
+  updateNuke(dt);
   for (const s of shots.slice()) {
     const n = 3;   // 빠르니까 잘게 나눠 움직임 (얇은 벽을 지나치지 않게)
     let gone = false;
@@ -3377,6 +3521,7 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyM') setSound(!save.sound);
     if (e.code === 'KeyF') fireGun();       // 💥 탱크 총
     if (e.code === 'KeyB') dropBomb();      // 💣 로켓 폭탄
+    if (e.code === 'KeyN') dropNuke();      // ☢ 하늘 자동차 핵폭탄
     if (e.code === 'Comma') { if (keys.Period) setHazard(); else setBlink(-1); }    // 쉼표(<) = 왼쪽 깜빡이 (2026-12-05 아이가 고름), 마침표와 같이 = ⚠ 비상등
     if (e.code === 'Period') { if (keys.Comma) setHazard(); else setBlink(1); }    // 마침표(>) = 오른쪽 깜빡이
   } else if (e.code === 'Enter' || e.code === 'Space') start();
@@ -3535,7 +3680,7 @@ function trackBuyButton(n, then, msgId) {
 }
 // 🚀🛩 날 수 있는 탈것을 타면 나는 방법을 글로 알려 줌 (2026-12-05 밤 아이가 고름)
 let flyHintPending = false;
-function flyHintText(v) { return v.fly ? '🛩️ ⬆ 위로(E) · ⬇ 아래로(Q)로 날아요! 손을 떼면 떠 있어요' : v.jet ? '🚀 ⬆ 위로(E)를 누르고 있으면 날아요! 연료는 10초' : ''; }
+function flyHintText(v) { return v.fly ? '🛩️ ⬆ 위로(E) · ⬇ 아래로(Q)로 날아요! 맨 위에선 ☢ 핵폭탄(N)' : v.jet ? '🚀 ⬆ 위로(E)를 누르고 있으면 날아요! 연료는 10초' : ''; }
 function showFlyHint() { flyHintPending = false; const t = player && !race && flyHintText(player.spec); if (t) showBanner(t, 3.5); }
 function ride(key) {
   save.current = key; saveNow();
@@ -4031,6 +4176,7 @@ function onRoomMsg(m) {
   else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
   else if (m.t === 'race') { if (!room.waiting) { closeCoop(); startRace(m.at); } }
   else if (m.t === 'raceResult') raceResult(m);
+  else if (m.t === 'nuke') { if (!room.waiting && [m.x, m.y, m.z].every(Number.isFinite)) startNukeDrop(m.x, m.y, m.z, true); }
   else if (m.t === 'bomb') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vy, m.vz].every(Number.isFinite)) addBomb(m.x, m.y, m.z, m.vx, m.vy, m.vz, true); }
   else if (m.t === 'shot') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vz].every(Number.isFinite)) addShot(m.x, m.y, m.z, m.vx, m.vz, true, Number.isFinite(m.vy) ? m.vy : 0); }
   else if (m.t === 'meteor') { if (builtMap === 5 && typeof m.x === 'number' && typeof m.z === 'number') spawnMeteor(m.x, m.z, false); }
