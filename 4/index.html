@@ -115,6 +115,13 @@
   #fireBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(126px + env(safe-area-inset-bottom)); width:96px; height:60px; z-index:6;
     border-radius:18px; border:4px solid #1f2937; box-shadow:0 5px 0 #1f2937; background:#f87171; color:#fff; font-size:19px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
   #fireBtn.wait { background:#9ca3af; }
+  #bombBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(126px + env(safe-area-inset-bottom)); width:96px; height:60px; z-index:6;
+    border-radius:18px; border:4px solid #1f2937; box-shadow:0 5px 0 #1f2937; background:#374151; color:#fff; font-size:19px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
+  #bombBtn.wait { background:#9ca3af; }
+  .flyB { position:absolute; right:calc(124px + env(safe-area-inset-right)); width:96px; height:52px; z-index:6; border-radius:16px; border:4px solid #1f2937; box-shadow:0 4px 0 #1f2937;
+    background:#bae6fd; color:#0c4a6e; font-size:17px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
+  #upBtn { bottom:calc(186px + env(safe-area-inset-bottom)); } #downBtn { bottom:calc(126px + env(safe-area-inset-bottom)); }
+  .flyB.on { background:#7dd3fc; }
   /* 깜빡이 (2026-12-05 아이 요청): 계기판 양옆 */
   .sig { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); width:64px; height:56px; border-radius:16px; padding:0;
     border:3px solid #1f2937; background:rgba(17,24,39,.85); color:#f59e0b; font-size:28px; font-weight:900; box-shadow:0 4px 0 #1f2937; }
@@ -220,6 +227,8 @@
     #bRight { left:calc(100px + env(safe-area-inset-left)); } #bBrake { right:calc(100px + env(safe-area-inset-right)); font-size:15px; }
     #bGas { font-size:19px; }
     #fireBtn { width:76px; height:46px; font-size:15px; bottom:calc(94px + env(safe-area-inset-bottom)); }
+    #bombBtn { width:76px; height:46px; font-size:15px; bottom:calc(94px + env(safe-area-inset-bottom)); }
+    .flyB { width:76px; height:40px; font-size:13px; right:calc(100px + env(safe-area-inset-right)); } #upBtn { bottom:calc(140px + env(safe-area-inset-bottom)); } #downBtn { bottom:calc(94px + env(safe-area-inset-bottom)); }
     #meter { font-size:17px; padding:6px 14px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     .sig { width:52px; height:46px; font-size:22px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     #sigL { left:calc(50% - 184px); } #sigR { right:calc(50% - 184px); }
@@ -280,6 +289,9 @@
   <button class="pad" id="bBrake">브레이크</button>
   <button class="pad" id="bGas">액셀</button>
   <button id="fireBtn" class="hidden">💥 쏘기</button>
+  <button id="bombBtn" class="hidden">💣 폭탄</button>
+  <button id="upBtn" class="flyB hidden">⬆ 위로</button>
+  <button id="downBtn" class="flyB hidden">⬇ 아래로</button>
   <div id="tireTag"></div>
   <div id="banner"></div>
   <div id="pop"></div>
@@ -547,6 +559,7 @@ const MAP_COUNT = 5;
 let mapGrip = 1;      // 지금 맵의 눈길 미끄러움
 let weather = null;   // 눈 내리기·별 하늘 (매 장면 움직임)
 let world = new THREE.Group(); scene.add(world);
+const bombs = [];   // 💣 로켓이 떨어뜨린 폭탄 (맵 바꿀 때 같이 치움)
 const shots = [];   // 💥 탱크가 쏜 레이저 공 (맵을 만들 때 치워야 해서 여기서 만듦)   // 지금 맵의 모든 것 (맵을 바꾸면 통째로 바꿈)
 let SPAWN = MAPS[1].spawn;
 let builtMap = 0;   // 지금 만들어져 있는 맵
@@ -1450,9 +1463,12 @@ const VEHICLES = {
                circles: [1.0, -1.0], r: 1.1, height: 2.4, eye: [0, 2.1, -0.2], look: [0, 1.6, 12], cam: [8, 3.6], hood: [0, 1.2], pitch: 1.4, blob: [1.4, 2.0] },
   spacetank: { map: 5, name: '우주 탱크', icon: '🛡️', price: 9000, color: 0x6d28d9, seat: [0, 2.4, -0.4], rider: 'pop', gun: true, top: 19, accel: 6, armor: 4.5, mass: 5, turn: 1.2,
                circles: [1.6, 0, -1.6], r: 1.45, height: 2.6, eye: [0, 2.8, 0.4], look: [0, 2.2, 14], cam: [11, 5], hood: [-1.8, 1.8], pitch: 0.5, blob: [1.8, 2.7] },
-  rocket:    { map: 5, name: '로켓 자동차', icon: '🚀', price: 12000, color: 0xdc2626, seat: [0, 1.1, -0.2], rider: 'pop', top: 70, accel: 22, armor: 0.8, mass: 1, turn: 1.5,
+  rocket:    { jet: true, map: 5, name: '로켓 자동차', icon: '🚀', price: 12000, color: 0xdc2626, seat: [0, 1.1, -0.2], rider: 'pop', top: 70, accel: 22, armor: 0.8, mass: 1, turn: 1.5,
                circles: [1.6, -1.4], r: 0.9, height: 1.6, eye: [0, 1.52, -0.15], look: [0, 1.2, 12], cam: [9, 3.2], hood: [-2.6, 0.9], pitch: 1.9, blob: [1.1, 3.0] },
 };
+// 🛩 하늘 자동차 — 👑 운영자만 (2026-12-05 밤 아이가 고름: ⬆/⬇로 날고 손 떼면 떠 있음(호버), 레이저 공, 부딪히면 다른 차 한 방에)
+VEHICLES.sky = { opOnly: true, fly: true, gun: true, ram: true, name: '하늘 자동차', icon: '🛩️', price: 0, color: 0x38bdf8, seat: [-0.42, 1.0, -0.2], rider: 'pop',
+  top: 62.5, accel: 16, armor: 8, mass: 3, turn: 1.6, circles: [1.25, -1.25], r: 1.0, height: 1.75, eye: [-0.42, 1.68, -0.3], look: [-0.42, 1.4, 12], cam: [9, 3.6], hood: [1.4, 1.1], pitch: 1, blob: [1.25, 2.4] };
 const VEHICLE_ORDER = ['car', 'rc', 'cycle', 'bike', 'truck', 'bus', 'tank', 's4', 's1', 'bolt', 'sonic', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
                        'junk', 'garbage', 'monster', 'rover', 'spacetank', 'rocket'];
 // 맵(트랙)은 차례대로 사서 엶 (2026-12-05 아이 요청: 탈것을 다 사는 대신 트랙을 사면 열림)
@@ -1482,6 +1498,7 @@ function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 �
   save.owned = save.owned.filter(k => VEHICLES[k]);
   if (!save.owned.includes('car')) save.owned.unshift('car');
   if (!VEHICLES[save.current] || !save.owned.includes(save.current)) save.current = 'car';
+  if (VEHICLES[save.current].opOnly && !(typeof account !== 'undefined' && account && account.op)) save.current = 'car';   // 🛩 운영자만
   if (!Array.isArray(save.maps)) save.maps = [1];
   save.maps = save.maps.filter(n => MAPS[n]);
   if (!save.maps.includes(1)) save.maps.unshift(1);
@@ -1942,12 +1959,28 @@ const BUILDERS = { truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: bu
   dump: buildDump, dozer: buildDozer, excavator: buildExcavator, snowmobile: buildSnowmobile, sled: buildSled, plow: buildPlow,
   junk: buildJunk, garbage: buildGarbage, monster: buildMonster, rover: buildRover, spacetank: buildSpaceTank, tank: buildSpaceTank, rocket: buildRocket };
 
+function buildSkyCar(g, color) {   // 자동차 + 양옆 날개 + 꼬리 날개 + 뒤 불꽃
+  const v = buildCar(g, color, 1, false);
+  const wm = new THREE.MeshLambertMaterial({ color: 0xf8fafc }), tip = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  for (const sd of [-1, 1]) {
+    const w = part(g, new THREE.BoxGeometry(2.2, 0.1, 1.2), wm, sd * 2.0, 0.95, -0.1); w.rotation.z = sd * 0.08;
+    part(g, new THREE.BoxGeometry(0.25, 0.12, 1.25), tip, sd * 3.05, 1.03, -0.1);
+  }
+  part(g, new THREE.BoxGeometry(0.1, 0.9, 0.8), wm, 0, 1.9, -1.9);
+  part(g, new THREE.BoxGeometry(1.6, 0.08, 0.6), wm, 0, 1.55, -2.0);
+  const flame = new THREE.Group(); flame.position.set(0, 0.7, -2.4); g.add(flame);
+  flame.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.6, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.8), new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
+  flame.visible = false;
+  v.flame = flame;
+  return v;
+}
 function makeVehicle(type, color) {
   const spec = VEHICLES[type];
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';
   let v;
   if (type === 'rc') v = buildCar(g, color, 0.45, true);
+  else if (type === 'sky') v = buildSkyCar(g, color);
   else if (BUILDERS[type]) v = BUILDERS[type](g, color);
   else v = buildCar(g, color, 1, false);
   // 그림자
@@ -2354,7 +2387,11 @@ function collideCars() {
       A.vx -= jimp / mA * nx; A.vz -= jimp / mA * nz; B.vx += jimp / mB * nx; B.vz += jimp / mB * nz;
       const imp = -vrel;
       A.w += (rnd() - 0.5) * imp * 0.12; B.w += (rnd() - 0.5) * imp * 0.12;
-      if (imp > HIT_SAFE) {
+      if (imp > HIT_SAFE && (A.spec.ram || B.spec.ram)) {   // 🛩 하늘 자동차: 부딪힌 차는 한 방에 부서지고 나는 멀쩡
+        const R = A.spec.ram ? A : B, O = R === A ? B : A, px = (pa[0] + pb[0]) / 2, pz = (pa[1] + pb[1]) / 2, sg = R === A ? 1 : -1;
+        if (!O.spec.ram && !O.wrecked) damageCar(O, 999, px, pz, nx * sg, nz * sg, imp + 20);
+        if (R.isPlayer || O.isPlayer) playCrash(imp + 10);
+      } else if (imp > HIT_SAFE) {
         const px = (pa[0] + pb[0]) / 2, pz = (pa[1] + pb[1]) / 2;
         const dmg = (imp - HIT_SAFE) * HIT_DAMAGE * 0.8;
         trafficHitting = (A.traffic || B.traffic) && !A.isPlayer && !B.isPlayer && !(A.byMeT > 0) && !(B.byMeT > 0);
@@ -2455,7 +2492,7 @@ function updateProps(dt) {
 // =========================================================
 //  움직이기
 // =========================================================
-const input = { left: false, right: false, gas: false, brake: false };
+const input = { left: false, right: false, gas: false, brake: false, up: false, down: false };
 const keys = {};
 function ctrl(name) {
   if (chal && chal.cd > 0) return false;
@@ -2465,6 +2502,8 @@ function ctrl(name) {
   if (name === 'right') return input.right || keys.ArrowRight || keys.KeyD;
   if (name === 'gas') return input.gas || keys.ArrowUp || keys.KeyW;
   if (name === 'brake') return input.brake || keys.ArrowDown || keys.KeyS;
+  if (name === 'up') return input.up || keys.KeyE;       // 🛩 위로
+  if (name === 'down') return input.down || keys.KeyQ;   // 🛩 아래로
 }
 
 // 옆으로 버티는 힘 (1 = 보통). 눈길은 덜 버티고 얼음 호수는 훨씬 덜 버팀. 눈 탈것(snow)은 눈길에서도 괜찮음
@@ -2481,8 +2520,51 @@ function gripAt(car) {
   if (onIce(car)) k = car.spec.iceProof ? 1 : k * ICE_GRIP;   // 눈썰매 자동차는 얼음에서 꽉 붙잡음
   return k;
 }
+const FLY_CLIMB = 9, FLY_MAX = 60;
+const JET_FUEL = 10, JET_REFILL = 3, JET_GLIDE = 3;   // 🚀 연료 10초, 땅에서 3초면 가득, 연료 없거나 손 떼면 초속 3m로 천천히 내려옴   // 🛩 오르내리는 빠르기(m/초)·가장 높이
+function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸로 움직임 (⬆/⬇, 손 떼면 그 높이에 떠 있음)
+  const drive = car.isPlayer && !car.wrecked && state === 'play' && !shopOpen;
+  const fx = Math.sin(car.h), fz = Math.cos(car.h), rx = -Math.cos(car.h), rz = Math.sin(car.h);
+  let vf = car.vx * fx + car.vz * fz, vl = car.vx * rx + car.vz * rz;
+  const gas = drive && ctrl('gas'), brake = drive && ctrl('brake');
+  const want = drive ? (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0) : 0;
+  const top = car.spec.top * (1 - car.damage / 300);
+  if (gas) vf = Math.min(top, vf + car.spec.accel * dt);
+  else if (brake) vf = vf > 0 ? Math.max(0, vf - BRAKE * dt) : Math.max(-REVERSE_MAX, vf - car.spec.accel * 0.5 * dt);
+  else vf -= Math.sign(vf) * Math.min(Math.abs(vf), (car.onGround ? 3 : 1.2) * dt);
+  vl *= Math.exp(-6 * dt);   // 옆으로 안 미끄러짐
+  car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
+  car.w = car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 6 + (car.onGround ? 0 : 0.4)) * (vf < -0.5 ? -1 : 1);
+  car.h += car.w * dt;
+  const nfx = Math.sin(car.h), nfz = Math.cos(car.h), nrx = -Math.cos(car.h), nrz = Math.sin(car.h);
+  car.vx = vf * nfx + vl * nrx; car.vz = vf * nfz + vl * nrz; car.vf = vf;
+  car.throttle = gas ? 1 : 0; car.drifting = false; car.burn = false;
+  car.x += car.vx * dt; car.z += car.vz * dt;
+  if (car.spec.jet && drive && ctrl('up') && car.fuel > 0) car.throttle = 1;   // 날 때 뒤 불꽃
+  // 위아래: ⬆/⬇를 누르는 만큼, 손 떼면 멈춰 떠 있음
+  let vyT = drive ? (ctrl('up') ? FLY_CLIMB : 0) - (ctrl('down') ? FLY_CLIMB : 0) : (car.onGround ? 0 : -FLY_CLIMB);
+  if (car.spec.jet) {   // 🚀 연료가 있을 때만 올라감, 아니면 천천히 내려옴
+    const burn = drive && ctrl('up') && !ctrl('down') && car.fuel > 0;
+    if (burn) { car.fuel = Math.max(0, car.fuel - dt); vyT = FLY_CLIMB; car.throttle = 1; }
+    else vyT = drive && ctrl('down') ? -FLY_CLIMB : -JET_GLIDE;
+  }
+  car.vy = (car.vy || 0) + (vyT - (car.vy || 0)) * Math.min(1, dt * (vyT === 0 ? 14 : 5));   // 손 떼면 금방 멈춰 떠 있음
+  car.y += car.vy * dt;
+  const g = groundAt(car.x, car.z);
+  car.y = Math.min(car.y, g + FLY_MAX);
+  if (car.y <= g) { car.y = g; car.vy = Math.max(0, car.vy); car.onGround = true; car.groundVy = 0; if (car.spec.jet && !(drive && ctrl('up') && car.fuel > 0)) car.jetOn = false; }
+  else car.onGround = false;
+}
 function moveCar(car, dt) {
   if (car.remote) return;   // 같이 하기: 친구 차는 친구 기기가 보낸 위치로만
+  if (car.spec.fly) return flyCar(car, dt);
+  if (car.spec.jet && car.isPlayer) {   // 🚀 로켓: 땅에 있으면 연료가 다시 참, ⬆를 누르면 불꽃으로 날기
+    if (car.fuel == null) car.fuel = JET_FUEL;
+    if (race || car.wrecked) car.jetOn = false;
+    else if (!car.jetOn && state === 'play' && !shopOpen && ctrl('up') && car.fuel > 0.1) car.jetOn = true;
+    if (car.jetOn) return flyCar(car, dt);
+    if (car.onGround) car.fuel = Math.min(JET_FUEL, car.fuel + dt * JET_FUEL / JET_REFILL);
+  }
   const fx = Math.sin(car.h), fz = Math.cos(car.h);
   const rx = -Math.cos(car.h), rz = Math.sin(car.h);   // 차의 오른쪽
   let vf = car.vx * fx + car.vz * fz;
@@ -2866,6 +2948,24 @@ function updateEngineSound(rpm, throttle) {
   eng.f.frequency.setTargetAtTime(300 + rpm / 8, t, 0.05);
   eng.gn.gain.setTargetAtTime(on ? 0.05 + 0.05 * throttle : 0, t, 0.08);
 }
+// 🚲 자전거 페달 체인 소리: 밟는 동안 드르륵, 빨리 갈수록 자주 (2026-12-05 밤 아이가 고름)
+let chainT = 0, chainTicks = 0;
+function updateChainSound(dt) {
+  const v = Math.hypot(player.vx, player.vz);
+  if (!(player.spec.quiet && state === 'play' && !player.wrecked && !shopOpen && player.throttle > 0 && player.onGround)) { chainT = 0; return; }
+  chainT += dt * (8 + Math.min(v, 12) * 1.6);   // 1초에 8번 + 빠르기만큼 더
+  while (chainT >= 1) { chainT -= 1; playChainClick(); }
+}
+function playChainClick() {
+  chainTicks++;
+  if (!ac || !save.sound) return;
+  const t = ac.currentTime, len = Math.floor(ac.sampleRate * 0.018), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2600 + Math.random() * 600; bp.Q.value = 3;
+  g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+  src.connect(bp); bp.connect(g); g.connect(ac.destination); src.start(t);
+}
 function updateTireSound(v, burn) {
   if (!tire) return;
   const t = ac.currentTime;
@@ -2980,6 +3080,13 @@ function driveTraffic(c, dt) {
     t.from = t.to; t.to = nb[Math.floor(Math.random() * nb.length)];
     tg = laneTarget(t);
   }
+  let avoid = false;   // ⚠ 비상등 켜고 서 있는 내 차 → 왼쪽으로 비켜서 지나감 (2026-12-05 밤 아이가 고름)
+  const P = player;
+  if (P && blink === 2 && !P.wrecked && Math.hypot(P.vx, P.vz) < 2) {
+    const lfx = Math.sin(tg.h), lfz = Math.cos(tg.h), lrx = -Math.cos(tg.h), lrz = Math.sin(tg.h);
+    const dx = P.x - c.x, dz = P.z - c.z, ahead = dx * lfx + dz * lfz, side = dx * lrx + dz * lrz;
+    if (ahead > -3 && ahead < 18 && Math.abs(side) < 3.6) { avoid = true; tg = { x: P.x - lrx * 4.6 + lfx * 4, z: P.z - lrz * 4.6 + lfz * 4, h: tg.h }; }
+  }
   const want = Math.atan2(tg.x - c.x, tg.z - c.z);
   let dh = want - c.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   c.h += Math.max(-2.2 * dt, Math.min(2.2 * dt, dh));
@@ -2988,7 +3095,7 @@ function driveTraffic(c, dt) {
   let blocked = false;
   if (t.pushT > 0) t.pushT -= dt;
   else for (const o of cars) {
-    if (o === c || o.remote) continue;
+    if (o === c || o.remote || avoid && o === P) continue;
     const ox = o.x - c.x, oz = o.z - c.z, ahead = ox * fx + oz * fz;
     if (ahead > 0 && ahead < 12 && Math.abs(ox * rx + oz * rz) < 2.4) { blocked = true; break; }
   }
@@ -3000,7 +3107,7 @@ function driveTraffic(c, dt) {
 }
 
 // ---------- 깜빡이 (2026-12-05 아이 요청: ◀ ▶ 버튼, 딸깍 소리, 한 번 더 누르면 꺼짐) ----------
-let blink = 0, blinkT = 0, blinkOnPhase = false, blinkTicks = 0;   // blink: -1 왼쪽 / 0 꺼짐 / 1 오른쪽
+let blink = 0, blinkT = 0, blinkOnPhase = false, blinkTicks = 0;   // blink: -1 왼쪽 / 0 꺼짐 / 1 오른쪽 / 2 비상등(양쪽)
 // ---------- 💥 탱크 총: 빛나는 레이저 공 (2026-12-05 밤 아이가 고름: 「💥 쏘기」 버튼 + F, 1초마다, 맞으면 펑·부서짐·돈, 같이 하기에서도) ----------
 const FIRE_GAP = 1, SHOT_SPEED = 55, SHOT_LIFE = 1.8, SHOT_R = 0.35, LASER_DMG = 35;
 let fireT = 0;
@@ -3009,26 +3116,109 @@ function canFire() {
   return state === 'play' && !shopOpen && player && !player.wrecked && player.spec.gun &&
     !(chal && chal.cd > 0) && !(race && raceT() < 0) && !(room && room.waiting);
 }
-function addShot(x, y, z, vx, vz, remote) {
+function addShot(x, y, z, vx, vz, remote, vy) {
   const mesh = new THREE.Mesh(shotGeo, new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
   const halo = new THREE.Mesh(shotGeo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.35, depthWrite: false }));
   halo.scale.setScalar(1.9); mesh.add(halo);
   mesh.position.set(x, y, z); world.add(mesh);
-  const s = { x, y, z, vx, vz, t: 0, mesh, remote: !!remote };
+  const s = { x, y, z, vx, vz, vy: vy || 0, t: 0, mesh, remote: !!remote };
   shots.push(s); return s;
 }
 function removeShot(s) { const i = shots.indexOf(s); if (i >= 0) shots.splice(i, 1); world.remove(s.mesh); s.mesh.material.dispose(); s.mesh.children[0].material.dispose(); }
-function clearShots() { for (const s of shots.slice()) removeShot(s); }
+function clearShots() { for (const s of shots.slice()) removeShot(s); for (const bm of bombs.slice()) removeBomb(bm); }
+// ---------- 💣 로켓 폭탄 (2026-12-05 밤 아이가 고름: 「💣 폭탄」 버튼 + B, 넓게 펑!, 2초마다) ----------
+const BOMB_GAP = 2, BOMB_R = 8, BOMB_LIFE = 8;   // 터지는 넓이 반지름 8m (차 2~3대 크기)
+let bombT = 0;
+const bombGeo = new THREE.SphereGeometry(0.5, 12, 8);
+function canBomb() {
+  return state === 'play' && !shopOpen && player && !player.wrecked && player.spec.jet && !player.onGround && !race &&
+    !(chal && chal.cd > 0) && !(room && room.waiting);
+}
+function addBomb(x, y, z, vx, vy, vz, remote) {
+  const mesh = new THREE.Mesh(bombGeo, new THREE.MeshLambertMaterial({ color: 0x111827 }));
+  const fuse = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+  fuse.position.y = 0.5; mesh.add(fuse);
+  mesh.position.set(x, y, z); world.add(mesh);
+  const bm = { x, y, z, vx, vy, vz, t: 0, mesh, remote: !!remote };
+  bombs.push(bm); return bm;
+}
+function removeBomb(bm) { const i = bombs.indexOf(bm); if (i >= 0) bombs.splice(i, 1); world.remove(bm.mesh); bm.mesh.material.dispose(); bm.mesh.children[0].material.dispose(); bm.mesh.children[0].geometry.dispose(); }
+function dropBomb() {
+  if (!canBomb() || bombT > 0) return false;
+  bombT = BOMB_GAP;
+  const c = player, x = c.x, y = c.y - 0.4, z = c.z, vx = c.vx * 0.6, vz = c.vz * 0.6, vy = -2;
+  addBomb(x, y, z, vx, vy, vz, false);
+  playTick(false);
+  if (room) roomSend({ t: 'bomb', x: r2(x), y: r2(y), z: r2(z), vx: r2(vx), vy: r2(vy), vz: r2(vz) });
+  return true;
+}
+function bombBoom(bm) {
+  for (let j = 0; j < 26; j++) {
+    const a = j / 26 * Math.PI * 2, sp = 6 + Math.random() * 8;
+    emit(firePool, bm.x, bm.y + 0.5, bm.z, { color: j % 3 ? 0xf97316 : 0xfde047, life: 0.6 + Math.random() * 0.4, s0: 2, s1: 6, a: 0.95, vx: Math.cos(a) * sp, vy: 3 + Math.random() * 6, vz: Math.sin(a) * sp });
+  }
+  for (let j = 0; j < 10; j++) emit(smokePool, bm.x, bm.y + 1, bm.z, { color: 0x6b7280, life: 1.4, s0: 2, s1: 7, a: 0.7, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 6 });
+  const far = player ? Math.hypot(player.x - bm.x, player.z - bm.z) : 999;
+  if (far < 120) playCrash(Math.max(6, 24 - far * 0.15));
+  if (!bm.remote) {   // 내가 떨어뜨린 폭탄만 부숨 (친구 차는 bump로 알려 줌)
+    for (const c of cars) {
+      if (c.isPlayer || c.bot) continue;
+      const dx = c.x - bm.x, dz = c.z - bm.z, d = Math.hypot(dx, dz);
+      if (d > BOMB_R || c.y > bm.y + 6) continue;
+      const f = 1 - d / BOMB_R, nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0;
+      const dmg = 30 + 130 * f, imp = 10 + 20 * f;
+      if (c.remote) {
+        const now = performance.now(); room.coopHitT = room.coopHitT || {}; room.coopHitT[c.remote] = now;
+        roomSend({ t: 'bump', to: c.remote, imp: r2(imp), nx: r2(nx), nz: r2(nz), px: r2(c.x - nx), pz: r2(c.z - nz), mass: 5, dmg: r2(dmg) });
+        continue;
+      }
+      if (c.wrecked) continue;
+      const push = (6 + 14 * f) / Math.sqrt(c.spec.mass);
+      c.vx += nx * push; c.vz += nz * push; c.onGround = false; c.vy = Math.max(c.vy || 0, 5 + 8 * f);
+      c.byMeT = CHAIN_TIME;
+      damageCar(c, dmg, c.x - nx, c.z - nz, nx, nz, imp);
+    }
+    for (const pr of props) {   // 고깔·상자·눈사람도 날아감
+      if (pr.hit) continue;
+      const dx = pr.x - bm.x, dz = pr.z - bm.z, d = Math.hypot(dx, dz);
+      if (d > BOMB_R) continue;
+      const f = 1 - d / BOMB_R, nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0;
+      if (pr.K.burst) { burstProp(pr, { vx: nx * 8, vz: nz * 8, isPlayer: true }); continue; }
+      pr.vx += nx * (5 + 10 * f); pr.vz += nz * (5 + 10 * f); pr.vy = 5 + 7 * f;
+      pr.wx = (Math.random() - 0.5) * 14; pr.wy = (Math.random() - 0.5) * 6; pr.wz = (Math.random() - 0.5) * 14;
+      addMoney(pr.K.money); if (room) roomSend({ t: 'hitprop', i: props.indexOf(pr), vx: r2(pr.vx), vy: r2(pr.vy), vz: r2(pr.vz) });
+      pr.hit = true; pr.hitT = 0; pr.active = true;
+    }
+  }
+  removeBomb(bm);
+}
+function updateBombs(dt) {
+  for (const bm of bombs.slice()) {
+    bm.vy -= gravity * dt; bm.x += bm.vx * dt; bm.y += bm.vy * dt; bm.z += bm.vz * dt; bm.t += dt;
+    if (bm.t > BOMB_LIFE) { removeBomb(bm); continue; }
+    let hit = bm.y < groundAt(bm.x, bm.z) + 0.3;
+    if (!hit) for (const b of boxes) if (bm.y < b.h && bm.x > b.x0 && bm.x < b.x1 && bm.z > b.z0 && bm.z < b.z1) { hit = true; break; }
+    if (!hit) for (const c of cars) {
+      if (c.isPlayer && !bm.remote) continue;
+      if (bm.y > c.y + c.spec.height * c.crushed + 0.3 || bm.y < c.y - 0.3) continue;
+      if (Math.abs(c.x - bm.x) < 3 && Math.abs(c.z - bm.z) < 3 && carCircles(c).some(([cx, cz]) => Math.hypot(bm.x - cx, bm.z - cz) < c.spec.r + 0.5)) { hit = true; break; }
+    }
+    if (hit) { bombBoom(bm); continue; }
+    bm.mesh.position.set(bm.x, bm.y, bm.z); bm.mesh.rotation.x += dt * 4;
+  }
+}
+tapButton('bombBtn', () => dropBomb());
 function fireGun() {
   if (!canFire() || fireT > 0) return false;
   fireT = FIRE_GAP;
   const c = player, fx = Math.sin(c.h), fz = Math.cos(c.h);
   const x = c.x + fx * 3.4, z = c.z + fz * 3.4, y = c.y + 2.15 * c.crushed;
   const vx = fx * SHOT_SPEED + c.vx, vz = fz * SHOT_SPEED + c.vz;
-  addShot(x, y, z, vx, vz, false);
+  const alt = y - groundAt(x, z), vy = c.spec.fly && alt > 3 ? -Math.min(30, alt * 1.6) : 0;   // 🛩 하늘에서 쏘면 아래로 비스듬히
+  addShot(x, y, z, vx, vz, false, vy);
   playZap();
   c.vx -= fx * 1.2; c.vz -= fz * 1.2;   // 쏘면 살짝 뒤로 밀림
-  if (room) roomSend({ t: 'shot', x: r2(x), y: r2(y), z: r2(z), vx: r2(vx), vz: r2(vz) });
+  if (room) roomSend({ t: 'shot', x: r2(x), y: r2(y), z: r2(z), vx: r2(vx), vz: r2(vz), vy: r2(vy) });
   return true;
 }
 function playZap() {   // 뿅
@@ -3064,12 +3254,20 @@ function updateShots(dt) {
   if (fireT > 0) fireT = Math.max(0, fireT - dt);
   const fb = $('fireBtn'), show = state === 'play' && player && player.spec.gun && !(room && room.waiting);
   fb.classList.toggle('hidden', !show); fb.classList.toggle('wait', fireT > 0);
+  const jet = state === 'play' && player && player.spec.jet && !race && !player.wrecked && !(room && room.waiting);
+  const fly = state === 'play' && player && player.spec.fly && !(room && room.waiting) || jet;
+  $('upBtn').classList.toggle('hidden', !fly); $('downBtn').classList.toggle('hidden', !fly);
+  const ub = $('upBtn'), fp = jet ? Math.round(100 * (player.fuel == null ? JET_FUEL : player.fuel) / JET_FUEL) : -1;   // 🚀 ⬆ 버튼이 연료 눈금 (주황이 남은 연료)
+  if (ub.dataset.fp !== String(fp)) { ub.dataset.fp = fp; ub.style.background = fp < 0 ? '' : 'linear-gradient(to top, #fdba74 ' + fp + '%, #e5e7eb ' + fp + '%)'; }
+  if (bombT > 0) bombT = Math.max(0, bombT - dt);
+  const bb = $('bombBtn'); bb.classList.toggle('hidden', !(jet && !player.onGround)); bb.classList.toggle('wait', bombT > 0);
+  updateBombs(dt);
   for (const s of shots.slice()) {
     const n = 3;   // 빠르니까 잘게 나눠 움직임 (얇은 벽을 지나치지 않게)
     let gone = false;
     for (let k = 0; k < n && !gone; k++) {
       const h = dt / n;
-      s.x += s.vx * h; s.z += s.vz * h; s.t += h;
+      s.x += s.vx * h; s.z += s.vz * h; s.y += s.vy * h; s.t += h;
       if (s.t > SHOT_LIFE || Math.abs(s.x) > 400 || Math.abs(s.z) > 400) { removeShot(s); gone = true; break; }
       if (s.y < groundAt(s.x, s.z) + 0.1) { shotBoom(s); gone = true; break; }
       for (const b of boxes) if (s.y < b.h && s.x > b.x0 - SHOT_R && s.x < b.x1 + SHOT_R && s.z > b.z0 - SHOT_R && s.z < b.z1 + SHOT_R) { shotBoom(s); gone = true; break; }
@@ -3112,12 +3310,13 @@ function playTick(hi) {   // 딸깍
   o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.04);
 }
 function setBlink(side) {
-  blink = blink === side ? 0 : side; blinkT = 0; blinkOnPhase = false;
+  blink = blink === side || blink === 2 ? 0 : side; blinkT = 0; blinkOnPhase = false;   // 비상등일 때 아무 쪽이나 누르면 꺼짐
   if (blink) updateBlink(0); else { playTick(false); showBlink(false); }
 }
 function showBlink(on) {
-  if (player && player.blinkers) { for (const m of player.blinkers.L) m.visible = on && blink === -1; for (const m of player.blinkers.R) m.visible = on && blink === 1; }
-  $('sigL').classList.toggle('lit', on && blink === -1); $('sigR').classList.toggle('lit', on && blink === 1);
+  const L = on && (blink === -1 || blink === 2), R = on && (blink === 1 || blink === 2);
+  if (player && player.blinkers) { for (const m of player.blinkers.L) m.visible = L; for (const m of player.blinkers.R) m.visible = R; }
+  $('sigL').classList.toggle('lit', L); $('sigR').classList.toggle('lit', R);
 }
 function updateBlink(dt) {
   if (!blink) return;
@@ -3126,8 +3325,16 @@ function updateBlink(dt) {
   if (on !== blinkOnPhase) { blinkOnPhase = on; playTick(on); }
   showBlink(on);
 }
-$('sigL').addEventListener('click', () => setBlink(-1));
-$('sigR').addEventListener('click', () => setBlink(1));
+// ⚠ 비상등 (2026-12-05 밤 아이가 고름: ⇦ ⇨ 둘 다 누르면 켜짐, 아무 쪽이나 한 번 더 누르면 꺼짐)
+function setHazard() { blink = blink === 2 ? 0 : 2; blinkT = 0; blinkOnPhase = false; if (blink) updateBlink(0); else { playTick(false); showBlink(false); } }
+const sigDown = { sigL: false, sigR: false };
+let hazardSkip = 0;   // 두 손가락으로 켰을 때 뒤따라오는 '누름'은 깜빡이로 치지 않음
+for (const [id, other] of [['sigL', 'sigR'], ['sigR', 'sigL']]) {
+  const el = $(id);
+  el.addEventListener('pointerdown', () => { if (sigDown[other]) { setHazard(); hazardSkip = 2; } else if (!sigDown[id]) hazardSkip = 0; sigDown[id] = true; });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, () => { sigDown[id] = false; });
+  el.addEventListener('click', () => { if (hazardSkip > 0) { hazardSkip--; return; } setBlink(id === 'sigL' ? -1 : 1); });
+}
 
 function bindHold(id, key) {
   const el = $(id);
@@ -3138,6 +3345,7 @@ function bindHold(id, key) {
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 bindHold('bLeft', 'left'); bindHold('bRight', 'right'); bindHold('bGas', 'gas'); bindHold('bBrake', 'brake');
+bindHold('upBtn', 'up'); bindHold('downBtn', 'down');   // 🛩 하늘 자동차
 
 function toggleView() {
   firstPerson = !firstPerson;
@@ -3168,8 +3376,9 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyR' && !chal && !(room && room.waiting)) newCar();
     if (e.code === 'KeyM') setSound(!save.sound);
     if (e.code === 'KeyF') fireGun();       // 💥 탱크 총
-    if (e.code === 'Comma') setBlink(-1);    // 쉼표(<) = 왼쪽 깜빡이 (2026-12-05 아이가 고름)
-    if (e.code === 'Period') setBlink(1);    // 마침표(>) = 오른쪽 깜빡이
+    if (e.code === 'KeyB') dropBomb();      // 💣 로켓 폭탄
+    if (e.code === 'Comma') { if (keys.Period) setHazard(); else setBlink(-1); }    // 쉼표(<) = 왼쪽 깜빡이 (2026-12-05 아이가 고름), 마침표와 같이 = ⚠ 비상등
+    if (e.code === 'Period') { if (keys.Comma) setHazard(); else setBlink(1); }    // 마침표(>) = 오른쪽 깜빡이
   } else if (e.code === 'Enter' || e.code === 'Space') start();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -3219,6 +3428,8 @@ const OP_MONEY_MAX = 10000000;
 function opBox() {
   const d = document.createElement('div'); d.id = 'opBox';
   const t = document.createElement('b'); t.textContent = '👑 운영자'; d.appendChild(t);
+  const sk = document.createElement('button'); sk.id = 'opSkyBtn'; sk.textContent = save.current === 'sky' ? '🛩️ 하늘 자동차 타는 중' : '🛩️ 하늘 자동차 타기';
+  sk.addEventListener('click', () => { if (!account || !account.op) return; if (!save.owned.includes('sky')) save.owned.push('sky'); ride('sky'); }); d.appendChild(sk);
   const u = document.createElement('button'); u.id = 'opUnlockBtn'; u.textContent = '🔓 탈것·트랙 다 열기';
   u.addEventListener('click', opUnlockAll); d.appendChild(u);
   const inp = document.createElement('input'); inp.id = 'opMoney'; inp.inputMode = 'numeric'; inp.placeholder = '넣을 돈'; inp.maxLength = 8; d.appendChild(inp);
@@ -3322,8 +3533,13 @@ function trackBuyButton(n, then, msgId) {
   } else { btn.textContent = won(price - Math.floor(save.money)) + ' 더 모으기'; btn.disabled = true; }
   return btn;
 }
+// 🚀🛩 날 수 있는 탈것을 타면 나는 방법을 글로 알려 줌 (2026-12-05 밤 아이가 고름)
+let flyHintPending = false;
+function flyHintText(v) { return v.fly ? '🛩️ ⬆ 위로(E) · ⬇ 아래로(Q)로 날아요! 손을 떼면 떠 있어요' : v.jet ? '🚀 ⬆ 위로(E)를 누르고 있으면 날아요! 연료는 10초' : ''; }
+function showFlyHint() { flyHintPending = false; const t = player && !race && flyHintText(player.spec); if (t) showBanner(t, 3.5); }
 function ride(key) {
   save.current = key; saveNow();
+  if (VEHICLES[key].fly || VEHICLES[key].jet) flyHintPending = true;
   if (player.type !== key) {
     removeCar(player); playerWreckT = 0; spawnPlayer(); updateCamera(0, true);
   }
@@ -3341,6 +3557,7 @@ function openShop() {
 function closeShop() {
   shopOpen = false;
   $('shop').classList.add('hidden');
+  if (flyHintPending) showFlyHint();
   updateTitleMoney();
 }
 function updateTitleMoney() {
@@ -3574,6 +3791,7 @@ function startRace(at) {
   shopOpen = false; for (const id of ['shop', 'mapPanel', 'coopPanel', 'chalEnd', 'raceEnd']) $(id).classList.add('hidden');
   if (saveTimer > 0) { saveTimer = 0; saveNow(); }
   endRaceLocal(true);
+  if (save.current === 'sky' || VEHICLES[save.current].opOnly) { save.current = 'car'; saveNow(); if (player) { removeCar(player); spawnPlayer(); } showBanner('🏁 경주는 하늘 자동차 말고 빨간 자동차로!', 2.5); }   // 🛩 경주는 너무 쉬워서
   coopEnterMap(1, false);
   race = { at, lap: 0, gate: 1, done: false, ms: 0, said: '', result: null };
   const sl = raceSlot();
@@ -3813,7 +4031,8 @@ function onRoomMsg(m) {
   else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
   else if (m.t === 'race') { if (!room.waiting) { closeCoop(); startRace(m.at); } }
   else if (m.t === 'raceResult') raceResult(m);
-  else if (m.t === 'shot') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vz].every(Number.isFinite)) addShot(m.x, m.y, m.z, m.vx, m.vz, true); }
+  else if (m.t === 'bomb') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vy, m.vz].every(Number.isFinite)) addBomb(m.x, m.y, m.z, m.vx, m.vy, m.vz, true); }
+  else if (m.t === 'shot') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vz].every(Number.isFinite)) addShot(m.x, m.y, m.z, m.vx, m.vz, true, Number.isFinite(m.vy) ? m.vy : 0); }
   else if (m.t === 'meteor') { if (builtMap === 5 && typeof m.x === 'number' && typeof m.z === 'number') spawnMeteor(m.x, m.z, false); }
   else if (m.t === 'free') {   // 방장이 자유주행으로 바꿈: 대결 그만 (순위 없음)
     if (room.waiting) coopWait(false);
@@ -3943,7 +4162,7 @@ function coopCollide(me, R) {
     const dmg = (imp - HIT_SAFE) * HIT_DAMAGE * 0.8;
     coopHurtMe(id, dmg * 2 * mB / (mA + mB), px, pz, -nx, -nz, imp);
     dentAt(R, px, pz, nx, nz, Math.min(0.45, 0.06 + imp * 0.02));   // 친구 차는 내 화면에서 모양만 찌그러짐
-    roomSend({ t: 'bump', to: id, imp: r2(imp), nx: r2(nx), nz: r2(nz), px: r2(px), pz: r2(pz), mass: mA, dmg: r2(dmg * 2 * mA / (mA + mB)) });
+    roomSend({ t: 'bump', to: id, imp: r2(imp), nx: r2(nx), nz: r2(nz), px: r2(px), pz: r2(pz), mass: mA, dmg: me.spec.ram ? 999 : r2(dmg * 2 * mA / (mA + mB)) });   // 🛩 하늘 자동차는 한 방에
     playCrash(imp);
     return;
   }
@@ -4190,6 +4409,7 @@ function start() {
   initAudio();
   state = 'play';
   setTimeout(checkGifts, 600);   // 👑 운영자가 보낸 돈 알림
+  showFlyHint();
   $('title').classList.add('hidden');
   $('hud').classList.remove('hidden');
   updateCamera(0, true);
@@ -4266,6 +4486,7 @@ function frame(now) {
   tireEffects(player, dt);
   calcRpm(dt);
   updateEngineSound(currentRpm, player.throttle || 0);
+  updateChainSound(dt);
   updateCamera(dt, false);
   if (weather) weather.update(dt);
   if (state === 'play') { updateChal(dt); updateRace(dt); updateHud(dt); drawMini(); }
