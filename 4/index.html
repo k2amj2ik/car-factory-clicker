@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="부수기">
+<meta name="theme-color" content="#ea580c">
+<title>부수기</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ea580c'/%3E%3Cpolygon fill='%23fff' points='32,7 37,22 51,13 44,28 58,32 44,37 51,51 37,43 32,57 27,43 13,51 20,37 6,32 20,28 13,13 27,22'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23fde047'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#000; }
+  body { position:fixed; inset:0; font-family:-apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:none; }
+  #game, #game canvas { position:absolute; inset:0; display:block; width:100%; height:100%; }
+  .hidden { display:none !important; }
+  button { font-family:inherit; -webkit-tap-highlight-color:transparent; touch-action:none; cursor:pointer; }
+
+  /* 처음 화면 (아이 그림 1) */
+  #title { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(20,24,32,.55); z-index:20; }
+  #titleBox { background:#fff; border:5px solid #1f2937; border-radius:28px; padding:28px 48px 30px; text-align:center;
+    box-shadow:0 10px 0 #1f2937; max-width:80vw; }
+  #titleBox h1 { margin:0 0 6px; font-size:64px; letter-spacing:4px; color:#ea580c; text-shadow:3px 3px 0 #1f2937; }
+  #titleBox p { margin:6px 0 18px; font-size:17px; color:#374151; line-height:1.5; }
+  #startBtn { font-size:30px; font-weight:800; padding:12px 64px; border-radius:18px; border:4px solid #1f2937;
+    background:#facc15; color:#1f2937; box-shadow:0 6px 0 #1f2937; }
+  #startBtn:active { transform:translateY(4px); box-shadow:0 2px 0 #1f2937; }
+  #titleBox .keys { font-size:13px; color:#6b7280; margin-top:14px; }
+
+  /* 게임 중 화면 글자 */
+  #hud { position:absolute; inset:0; z-index:10; pointer-events:none; }
+  #hud button { pointer-events:auto; }
+  #mini { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:12px; width:150px; height:150px;
+    border-radius:16px; border:3px solid rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.35); background:#4d8a36; }
+  #topMid { position:absolute; left:50%; top:12px; transform:translateX(-50%); text-align:center; }
+  #money { display:inline-block; background:rgba(17,24,39,.78); color:#fde047; font-weight:800; font-size:22px;
+    padding:6px 16px; border-radius:14px; }
+  #dmgWrap { margin-top:6px; background:rgba(17,24,39,.78); color:#fff; font-size:14px; font-weight:700;
+    padding:5px 10px; border-radius:12px; white-space:nowrap; }
+  #dmgBar { display:inline-block; vertical-align:middle; width:120px; height:12px; background:#374151; border-radius:6px;
+    overflow:hidden; margin:0 6px; }
+  #dmgFill { width:0%; height:100%; background:#22c55e; }
+  #topRight { position:absolute; right:calc(12px + env(safe-area-inset-right)); top:12px; text-align:right; }
+  #topRight button { display:inline-block; margin-left:6px; font-size:17px; font-weight:800; padding:9px 12px;
+    border-radius:14px; border:3px solid #1f2937; background:#fff; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #topRight button:active { transform:translateY(3px); box-shadow:0 1px 0 #1f2937; }
+  #viewBtn { background:#bfdbfe !important; }
+  /* 아이 그림 2: 아래 띠에 rpm · km/h */
+  #meter { position:absolute; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:rgba(17,24,39,.85); color:#fff; font-weight:800; font-size:22px; padding:8px 22px; border-radius:16px;
+    border:3px solid rgba(255,255,255,.85); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #meter b { color:#fde047; display:inline-block; min-width:2.6em; text-align:right; }
+  #meter i { font-style:normal; color:#93c5fd; display:inline-block; min-width:1.8em; text-align:right; }
+  .pad { position:absolute; bottom:calc(16px + env(safe-area-inset-bottom)); width:96px; height:96px; border-radius:22px;
+    border:4px solid #1f2937; background:rgba(255,255,255,.88); color:#1f2937; font-size:38px; font-weight:900;
+    box-shadow:0 6px 0 #1f2937; padding:0; }
+  .pad.on { transform:translateY(4px); box-shadow:0 2px 0 #1f2937; background:#fde68a; }
+  #bLeft { left:calc(16px + env(safe-area-inset-left)); }
+  #bRight { left:calc(124px + env(safe-area-inset-left)); }
+  #bBrake { right:calc(124px + env(safe-area-inset-right)); font-size:19px; background:rgba(254,202,202,.92); }
+  #bGas { right:calc(16px + env(safe-area-inset-right)); font-size:24px; background:rgba(187,247,208,.92); }
+  #bBrake.on { background:#fca5a5; } #bGas.on { background:#86efac; }
+  #banner { position:absolute; left:50%; top:34%; transform:translate(-50%,-50%); background:rgba(220,38,38,.92); color:#fff;
+    font-size:30px; font-weight:900; padding:14px 30px; border-radius:20px; border:4px solid #fff; white-space:nowrap;
+    opacity:0; transition:opacity .25s; }
+  #banner.show { opacity:1; }
+  #pop { position:absolute; left:50%; top:96px; transform:translateX(-50%); color:#fde047; font-size:22px; font-weight:900;
+    text-shadow:0 2px 0 #000, 0 0 6px #000; opacity:0; white-space:nowrap; }
+  #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:170px; color:#fff; font-size:12px;
+    background:rgba(0,0,0,.5); padding:2px 6px; border-radius:6px; }
+
+  #rotate { position:absolute; inset:0; z-index:50; background:#111827; color:#fff; display:none; align-items:center;
+    justify-content:center; text-align:center; font-size:24px; font-weight:800; line-height:1.6; }
+  #rotate.show { display:flex; }
+
+  /* 휴대폰 가로처럼 낮은 화면 */
+  @media (max-height:500px) {
+    #mini { width:104px; height:104px; top:8px; }
+    #titleBox { padding:16px 32px 18px; } #titleBox h1 { font-size:44px; } #titleBox p { font-size:14px; margin:4px 0 10px; }
+    #startBtn { font-size:24px; padding:8px 48px; }
+    .pad { width:76px; height:76px; font-size:30px; bottom:calc(10px + env(safe-area-inset-bottom)); }
+    #bRight { left:calc(100px + env(safe-area-inset-left)); } #bBrake { right:calc(100px + env(safe-area-inset-right)); font-size:15px; }
+    #bGas { font-size:19px; }
+    #meter { font-size:17px; padding:6px 14px; bottom:calc(10px + env(safe-area-inset-bottom)); }
+    #money { font-size:17px; padding:4px 12px; } #dmgWrap { font-size:12px; } #dmgBar { width:80px; }
+    #topRight button { font-size:14px; padding:6px 9px; }
+    #banner { font-size:22px; }
+    #pop { top:70px; font-size:18px; }
+    #fps { top:118px; }
+  }
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud" class="hidden">
+  <canvas id="mini" width="300" height="300"></canvas>
+  <div id="topMid">
+    <div id="money">💰 0원</div>
+    <div id="dmgWrap">부서짐<span id="dmgBar"><span id="dmgFill" style="display:block"></span></span><span id="dmgPct">0%</span></div>
+  </div>
+  <div id="topRight">
+    <button id="viewBtn">👁 1인칭</button><button id="newBtn">🔄 새 차</button><button id="soundBtn">🔊</button>
+  </div>
+  <div id="meter"><b id="rpm">900</b> rpm &nbsp;&nbsp; <i id="kmh">0</i> km/h</div>
+  <button class="pad" id="bLeft">◀</button>
+  <button class="pad" id="bRight">▶</button>
+  <button class="pad" id="bBrake">브레이크</button>
+  <button class="pad" id="bGas">액셀</button>
+  <div id="banner"></div>
+  <div id="pop"></div>
+  <div id="fps" class="hidden"></div>
+</div>
+
+<div id="title">
+  <div id="titleBox">
+    <h1>부수기</h1>
+    <p>풀밭과 도시를 달리며 벽·나무·다른 차·<b>부수는 기계</b>에 부딪혀 봐!<br>많이 부술수록 돈이 쌓여요. 완전히 부서지면 새 차가 나와요.</p>
+    <button id="startBtn">시작</button>
+    <div class="keys">키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크 · V 시점 바꾸기 · R 새 차</div>
+  </div>
+</div>
+
+<div id="rotate"><div>🔄<br>아이패드를 옆으로 돌려 주세요</div></div>
+
+<script src="three.min.js"></script>
+<script>
+'use strict';
+// =========================================================
+//  부수기 — 3D 자동차 부수기 게임 (첫 판)
+//  길이 단위는 m(미터), 시간은 초
+// =========================================================
+const $ = id => document.getElementById(id);
+
+// ---------- 저장 (돈·소리) ----------
+const SAVE_KEY = 'busugi-v1';
+let save = { money: 0, sound: true };
+try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
+let saveTimer = 0;
+function saveNow() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+// ---------- 숫자 메모지 (여기 숫자를 바꾸면 게임 느낌이 바뀜) ----------
+const TOP_SPEED = 30;        // 최고 속도 (m/초) = 108 km/h
+const ACCEL = 9;             // 빨라지는 힘
+const BRAKE = 20;            // 브레이크 힘
+const REVERSE_MAX = 8;       // 뒤로 가는 최고 속도
+const GRAVITY = 20;          // 떨어지는 힘
+const HIT_SAFE = 4;          // 이 속도(m/초)보다 약하게 부딪히면 안 부서짐
+const HIT_DAMAGE = 2.3;      // 부딪힐 때 부서지는 양
+const FALL_SAFE = 9;         // 이 속도보다 세게 떨어지면 부서짐
+const FALL_DAMAGE = 3.2;
+const MONEY_MY_CAR = 1;      // 내 차가 1% 부서질 때 버는 돈
+const MONEY_OTHER_CAR = 2;   // 다른 차가 1% 부서질 때 버는 돈
+const WRECK_BONUS = 50;      // 완전히 부서지면 더 주는 돈
+const CRUSH_BONUS = 150;     // 기계로 납작해지면 더 주는 돈
+const NEW_CAR_DELAY = 3;     // 완전히 부서진 뒤 새 차가 나올 때까지 (초)
+const SPAWN = { x: -12, z: 0, h: -Math.PI / 2 };
+
+// ---------- 3D 화면 준비 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+renderer.setPixelRatio(pixelRatio);
+$('game').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd3f5);
+scene.fog = new THREE.Fog(0x9fd3f5, 110, 330);
+const camera = new THREE.PerspectiveCamera(65, 1, 0.05, 700);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x55703a, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 0.6);
+sun.position.set(60, 100, 40);
+scene.add(sun);
+
+const matCache = {};
+function lam(color) { return matCache[color] || (matCache[color] = new THREE.MeshLambertMaterial({ color })); }
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  $('rotate').classList.toggle('show', h > w);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+resize();
+
+// =========================================================
+//  장소(맵) 만들기 — 왼쪽 풀밭, 오른쪽 도시
+// =========================================================
+const WORLD = 200;
+const boxes = [];     // 부딪히는 네모 {x0,x1,z0,z1,h}
+const circles = [];   // 부딪히는 동그라미 {x,z,r,h}
+const ramps = [];     // 점프대 {x,z,a,len,wid,h}
+const plateaus = [];  // 살짝 높은 바닥(인도) {x0,x1,z0,z1,h}
+const mapDraw = [];   // 작은 지도에 그릴 것
+
+let seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+
+function addBoxMesh(x0, x1, z0, z1, h, mat, y0 = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h - y0, z1 - z0), mat);
+  m.position.set((x0 + x1) / 2, (h + y0) / 2, (z0 + z1) / 2);
+  scene.add(m);
+  return m;
+}
+function addWall(x0, x1, z0, z1, h, color = 0xa8a29e) {
+  addBoxMesh(x0, x1, z0, z1, h, lam(color));
+  boxes.push({ x0, x1, z0, z1, h });
+  mapDraw.push({ t: 'rect', x0, x1, z0, z1, c: '#d6d3d1' });
+}
+
+// 바닥
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2 + 200, WORLD * 2 + 200), lam(0x6dbb4a));
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+const CITY_X0 = 24;
+const road = new THREE.Mesh(new THREE.PlaneGeometry(WORLD - CITY_X0, WORLD * 2), lam(0x555b63));
+road.rotation.x = -Math.PI / 2;
+road.position.set((CITY_X0 + WORLD) / 2, 0.02, 0);
+scene.add(road);
+
+// 건물 창문 그림
+function windowTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#5b6b7f'; g.fillRect(10, 12, 18, 22); g.fillRect(36, 12, 18, 22);
+  g.fillStyle = '#d1d5db'; g.fillRect(0, 54, 64, 10);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const winTex = windowTexture();
+const BUILD_COLORS = [0xf4d6b0, 0xc7d2fe, 0xfecaca, 0xd9f99d, 0xe5e7eb, 0xfde68a, 0xbae6fd];
+const buildMats = BUILD_COLORS.map(c => new THREE.MeshLambertMaterial({ color: c, map: winTex }));
+const roofMat = lam(0x6b7280);
+function addBuilding(cx, cz, w, d, h, colorIdx) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  // 창문 크기가 건물 크기에 맞게
+  const uv = geo.attributes.uv;
+  const faceSize = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k;
+      uv.setXY(i, uv.getX(i) * faceSize[f][0] / 5, uv.getY(i) * faceSize[f][1] / 4);
+    }
+  }
+  const mat = buildMats[colorIdx % buildMats.length];
+  const m = new THREE.Mesh(geo, [mat, mat, roofMat, roofMat, mat, mat]);
+  m.position.set(cx, h / 2 + 0.2, cz);
+  scene.add(m);
+  boxes.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h: h + 0.2 });
+  mapDraw.push({ t: 'rect', x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, c: '#9ca3af' });
+}
+
+// 도시: 길 가운데 x = 30,70,110,150,190 / z = -180 … 180 (40m 간격), 사이사이 28m 네모 블록
+const sidewalkMat = lam(0xb8bcc2);
+const BLOCK_X = [50, 90, 130, 170];
+const BLOCK_Z = [-160, -120, -80, -40, 0, 40, 80, 120, 160];
+const PLAZA = '90,0', PARKING = '130,-80';
+for (const bx of BLOCK_X) for (const bz of BLOCK_Z) {
+  const key = bx + ',' + bz;
+  const sw = new THREE.Mesh(new THREE.BoxGeometry(28, 0.2, 28), key === PLAZA ? lam(0xd6c7a1) : sidewalkMat);
+  sw.position.set(bx, 0.1, bz);
+  scene.add(sw);
+  plateaus.push({ x0: bx - 14, x1: bx + 14, z0: bz - 14, z1: bz + 14, h: 0.2 });
+  mapDraw.push({ t: 'rect', x0: bx - 14, x1: bx + 14, z0: bz - 14, z1: bz + 14, c: key === PLAZA ? '#d6c7a1' : '#b8bcc2' });
+  if (key === PLAZA || key === PARKING) continue;
+  const ci = Math.floor(rnd() * 7);
+  if (rnd() < 0.55) {
+    addBuilding(bx, bz, 16 + rnd() * 6, 16 + rnd() * 6, 10 + rnd() * 32, ci);
+  } else {
+    addBuilding(bx - 5.5, bz, 9, 20, 8 + rnd() * 20, ci);
+    addBuilding(bx + 5.5, bz, 9, 20, 8 + rnd() * 20, ci + 3);
+  }
+}
+// 주차장 표시
+{
+  const pk = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), lam(0x4b5563));
+  pk.rotation.x = -Math.PI / 2; pk.position.set(130, 0.21, -80); scene.add(pk);
+}
+// 차선 점선 (한 번에 그리기)
+{
+  const dashes = [];
+  for (const rx of [30, 70, 110, 150, 190]) for (let z = -196; z < 196; z += 8) dashes.push([rx, z, 0]);
+  for (let rz = -180; rz <= 180; rz += 40) for (let x = 28; x < 196; x += 8) dashes.push([x, rz, 1]);
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.35, 3.2), lam(0xf8fafc), dashes.length);
+  const o = new THREE.Object3D();
+  dashes.forEach((d, i) => {
+    o.position.set(d[0], 0.04, d[1]);
+    o.rotation.set(-Math.PI / 2, 0, d[2] ? Math.PI / 2 : 0);
+    o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+  });
+  scene.add(im);
+}
+
+// 점프대
+function addRamp(x, z, a, len, wid, h, color = 0xf59e0b) {
+  const L = len / 2, W = wid / 2;
+  const A = [-W, 0, -L], B = [W, 0, -L], C = [-W, 0, L], D = [W, 0, L], E = [-W, h, L], F = [W, h, L];
+  const tris = [A, E, F, A, F, B, C, D, F, C, F, E, A, C, E, B, F, D];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  m.position.set(x, 0.01, z); m.rotation.y = a;
+  scene.add(m);
+  // 흰 줄 두 개 (어디로 올라가는지 보이게)
+  for (const s of [-0.5, 0.5]) {
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.5, Math.hypot(len, h) * 0.9), lam(0xffffff));
+    stripe.position.set(s * W, h / 2 + 0.03, 0);
+    stripe.rotation.x = -Math.PI / 2 + Math.atan2(h, len);
+    m.add(stripe);
+  }
+  ramps.push({ x, z, a, len, wid, h, sa: Math.sin(a), ca: Math.cos(a) });
+  mapDraw.push({ t: 'ramp', x, z, a, len, wid });
+}
+addRamp(-45, 0, -Math.PI / 2, 14, 8, 3.2);
+addRamp(-135, 70, -Math.PI / 2, 22, 10, 7, 0xef4444);
+addRamp(-90, -90, Math.PI, 14, 8, 3.5);
+addRamp(-160, -140, 0, 16, 9, 4.5);
+addRamp(-30, -70, Math.PI / 2, 12, 8, 2.6);
+addRamp(-150, 150, Math.PI / 2, 16, 9, 4);
+addRamp(90, -3, 0, 14, 10, 3.5);
+
+// 벽·기둥
+addWall(-112, -110, -42, 2, 2.6);
+addWall(-72, -50, -31, -29, 2.6);
+addWall(-25, -23, 100, 130, 2.6);
+for (let z = 90; z <= 140; z += 10) {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 4, 14), lam(0xe7e5e4));
+  p.position.set(-100, 2, z); scene.add(p);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 0.5, 14), lam(0xdc2626));
+  band.position.set(-100, 3.2, z); scene.add(band);
+  circles.push({ x: -100, z, r: 0.9, h: 4 });
+  mapDraw.push({ t: 'dot', x: -100, z, r: 1.6, c: '#e7e5e4' });
+}
+// 세상 끝 벽
+for (const w of [[-WORLD - 1, -WORLD + 1, -WORLD - 1, WORLD + 1], [WORLD - 1, WORLD + 1, -WORLD - 1, WORLD + 1],
+                 [-WORLD - 1, WORLD + 1, -WORLD - 1, -WORLD + 1], [-WORLD - 1, WORLD + 1, WORLD - 1, WORLD + 1]]) {
+  addBoxMesh(w[0], w[1], w[2], w[3], 1.6, lam(0xf87171));
+  boxes.push({ x0: w[0], x1: w[1], z0: w[2], z1: w[3], h: 99 });
+}
+
+// ---------- 부수는 기계 (위에서 쾅 누르는 기계) ----------
+const crusher = { x: -60, z: 70, half: 4, t: 0, bottom: 8, prevBottom: 8 };
+{
+  const cx = crusher.x, cz = crusher.z;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 10), lam(0x374151));
+  base.position.set(cx, 0.06, cz); scene.add(base);
+  const postMat = lam(0xfacc15);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const px = cx + sx * 4.8, pz = cz + sz * 4.8;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.9, 11, 0.9), postMat);
+    post.position.set(px, 5.5, pz); scene.add(post);
+    circles.push({ x: px, z: pz, r: 0.65, h: 11 });
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.2, 10.6), lam(0x4b5563));
+  beam.position.set(cx, 11.4, cz); scene.add(beam);
+  // 노랑·검정 줄무늬 누르개
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+  const g = c.getContext('2d'); g.fillStyle = '#facc15'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#111827';
+  for (let i = -2; i < 10; i++) { g.beginPath(); g.moveTo(i * 16, 32); g.lineTo(i * 16 + 8, 32); g.lineTo(i * 16 + 24, 0); g.lineTo(i * 16 + 16, 0); g.fill(); }
+  const stripeTex = new THREE.CanvasTexture(c); stripeTex.wrapS = THREE.RepeatWrapping; stripeTex.repeat.set(3, 1);
+  const sideMat = new THREE.MeshLambertMaterial({ map: stripeTex });
+  crusher.press = new THREE.Mesh(new THREE.BoxGeometry(8, 1.6, 8), [sideMat, sideMat, lam(0x6b7280), lam(0x1f2937), sideMat, sideMat]);
+  scene.add(crusher.press);
+  crusher.rod = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 12), lam(0xd1d5db));
+  scene.add(crusher.rod);
+  // 표지판
+  const sc = document.createElement('canvas'); sc.width = 256; sc.height = 72;
+  const sg = sc.getContext('2d'); sg.fillStyle = '#dc2626'; sg.fillRect(0, 0, 256, 72);
+  sg.fillStyle = '#fff'; sg.font = 'bold 40px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  sg.fillText('부수는 기계', 128, 38);
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sc) }));
+  sign.scale.set(9, 2.5, 1); sign.position.set(cx, 14, cz); scene.add(sign);
+  mapDraw.push({ t: 'rect', x0: cx - 5, x1: cx + 5, z0: cz - 5, z1: cz + 5, c: '#facc15' });
+}
+function crusherBottom(t) {
+  // 6초에 한 번: 올라가 있기 → 쾅 내려오기 → 잠깐 누르기 → 천천히 올라가기
+  const T = t % 6;
+  const UP = 8, DOWN = 0.75;
+  if (T < 2.5) return UP;
+  if (T < 2.85) { const k = (T - 2.5) / 0.35; return UP - (UP - DOWN) * k * k; }
+  if (T < 3.8) return DOWN;
+  return DOWN + (UP - DOWN) * ((T - 3.8) / 2.2);
+}
+
+// ---------- 나무 (한 번에 그리기) ----------
+{
+  const avoid = [[-45, 0, 16], [-135, 70, 20], [-90, -90, 14], [-160, -140, 14], [-30, -70, 12], [-150, 150, 14],
+                 [-60, 70, 12], [-111, -20, 26], [-61, -30, 14], [-24, 115, 20], [-100, 115, 30], [-30, 0, 22], [-95, -25, 14]];
+  const trees = [];
+  let tries = 0;
+  while (trees.length < 70 && tries++ < 3000) {
+    const x = -195 + rnd() * 205, z = -195 + rnd() * 390;
+    if (x > 16) continue;
+    if (avoid.some(a => Math.hypot(x - a[0], z - a[1]) < a[2])) continue;
+    if (trees.some(t => Math.hypot(x - t[0], z - t[1]) < 7)) continue;
+    trees.push([x, z, 0.8 + rnd() * 0.6]);
+  }
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.45, 2.4, 8), lam(0x8b5a2b), trees.length);
+  const leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 5, 9), lam(0x2f7d32), trees.length);
+  const o = new THREE.Object3D();
+  trees.forEach((t, i) => {
+    o.position.set(t[0], 1.2 * t[2], t[1]); o.scale.set(t[2], t[2], t[2]); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix);
+    o.position.set(t[0], 4.4 * t[2], t[1]); o.updateMatrix(); leaf.setMatrixAt(i, o.matrix);
+    circles.push({ x: t[0], z: t[1], r: 0.55 * t[2], h: 7 });
+    mapDraw.push({ t: 'dot', x: t[0], z: t[1], r: 2.2, c: '#2f7d32' });
+  });
+  scene.add(trunk); scene.add(leaf);
+}
+
+// 바닥 높이 (점프대·인도)
+function groundAt(x, z) {
+  let g = 0;
+  for (const p of plateaus) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) { g = p.h; break; }
+  for (const r of ramps) {
+    const dx = x - r.x, dz = z - r.z;
+    const u = dx * r.sa + dz * r.ca;        // 올라가는 방향
+    const w = dx * r.ca - dz * r.sa;        // 옆 방향
+    if (Math.abs(u) < r.len / 2 && Math.abs(w) < r.wid / 2) {
+      const hh = r.h * (u + r.len / 2) / r.len;
+      if (hh > g) g = hh;
+    }
+  }
+  return g;
+}
+
+// =========================================================
+//  자동차 만들기
+// =========================================================
+function makeCar(color) {
+  const g = new THREE.Group();
+  g.rotation.order = 'YXZ';
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const c = new THREE.Color(color);
+  const doorMat = new THREE.MeshLambertMaterial({ color: c.clone().multiplyScalar(0.82) });
+  const glass = lam(0x1e3a5f);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.7, 4.2, 6, 3, 12), mat);
+  body.position.y = 0.78; g.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 2.0, 5, 2, 6), mat);
+  cab.position.set(0, 1.44, -0.25); g.add(cab);
+  // 창문 (밖에서만 보임 → 운전석에서는 앞이 보임)
+  const winF = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.48), glass); winF.position.set(0, 1.46, 0.765); g.add(winF);
+  const winB = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.45), glass); winB.position.set(0, 1.46, -1.265); winB.rotation.y = Math.PI; g.add(winB);
+  for (const s of [-1, 1]) {
+    const ws = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), glass);
+    ws.position.set(s * 0.855, 1.47, -0.25); ws.rotation.y = s * Math.PI / 2; g.add(ws);
+  }
+  // 문
+  const doors = [];
+  for (const s of [-1, 1]) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, 1.2), doorMat);
+    d.position.set(s * 1.03, 0.84, -0.15); g.add(d); doors.push(d);
+  }
+  // 범퍼
+  const bumpers = [];
+  for (const s of [1, -1]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.28, 0.24), lam(0x9ca3af));
+    b.position.set(0, 0.55, s * 2.17); g.add(b); bumpers.push(b);
+  }
+  for (const s of [-1, 1]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.06), lam(0xfef9c3));
+    hl.position.set(s * 0.62, 0.92, 2.11); g.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), lam(0xb91c1c));
+    tl.position.set(s * 0.62, 0.92, -2.11); g.add(tl);
+  }
+  // 바퀴 (앞바퀴는 방향 따라 돌아감)
+  const wheels = [];
+  const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 14);
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const pivot = new THREE.Group(); pivot.position.set(sx * 0.98, 0.42, sz * 1.35);
+    const spin = new THREE.Group(); pivot.add(spin);
+    const tire = new THREE.Mesh(tireGeo, lam(0x1f2937)); tire.rotation.z = Math.PI / 2; spin.add(tire);
+    const hub = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.12), lam(0xd1d5db)); spin.add(hub);
+    g.add(pivot);
+    wheels.push({ pivot, spin, front: sz > 0, side: sx, end: sz });
+  }
+  // 운전석 안 (운전대·계기판) — 1인칭 화면에서 보임
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 0.36), lam(0x6b7280));
+  dash.position.set(0, 1.1, 0.58); g.add(dash);
+  const wheelHolder = new THREE.Group(); wheelHolder.position.set(-0.42, 1.27, 0.33); wheelHolder.rotation.x = -0.45; g.add(wheelHolder);
+  const steer = new THREE.Group(); wheelHolder.add(steer);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 22), lam(0x050505)); steer.add(ring);
+  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.03), lam(0x334155)); steer.add(spoke);
+  const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.03), lam(0x334155)); spoke2.position.y = -0.07; steer.add(spoke2);
+  // 그림자
+  const blobGeo = new THREE.CircleGeometry(1, 18); blobGeo.rotateX(-Math.PI / 2);
+  const blob = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
+  blob.scale.set(1.25, 1, 2.4);
+  scene.add(blob);
+  for (const m of [body, cab]) m.userData.orig = m.geometry.attributes.position.array.slice();
+  scene.add(g);
+  return { group: g, body, cab, doors, bumpers, wheels, steer, blob };
+}
+
+const cars = [];
+function newCarState(color, x, z, h, isPlayer) {
+  const v = makeCar(color);
+  const car = Object.assign(v, {
+    color, x, z, y: groundAt(x, z), h, vx: 0, vz: 0, vy: 0, w: 0, onGround: true, groundVy: 0,
+    damage: 0, wrecked: false, wreckT: 0, crushed: 1, isPlayer, steerS: 0, pitch: 0, roll: 0,
+    lostWheels: 0, pull: 0, smokeAcc: 0, fireAcc: 0, origin: { x, z, h }, removeAt: 0, spin: 0,
+  });
+  cars.push(car);
+  return car;
+}
+function removeCar(car) {
+  scene.remove(car.group); scene.remove(car.blob);
+  car.group.traverse(o => { if (o.geometry && (o === car.body || o === car.cab)) o.geometry.dispose(); });
+  const i = cars.indexOf(car); if (i >= 0) cars.splice(i, 1);
+}
+
+// 다른 차들 (부딪혀 부술 수 있음)
+const OTHER_CARS = [
+  [0x2563eb, 74, -130, 0], [0x16a34a, 66, 40, Math.PI], [0xfacc15, 106, -20, Math.PI], [0xffffff, 114, 90, 0],
+  [0x9333ea, 154, -150, 0], [0xf97316, 124, -86, Math.PI / 2], [0x38bdf8, 136, -74, -Math.PI / 2],
+  [0x111827, -96, -12, Math.PI / 2], [0xec4899, -96, -20, Math.PI / 2], [0x6b7280, -96, -28, Math.PI / 2],
+  [0x0d9488, -30, 40, 0.4], [0x7c2d12, -150, 10, 1.2],
+];
+for (const o of OTHER_CARS) newCarState(o[0], o[1], o[2], o[3], false);
+let player = null;
+function spawnPlayer() {
+  // 출발 자리 근처에 부서진 차가 있으면 치움
+  for (const c of cars.slice()) if (!c.isPlayer && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 9) removeCar(c);
+  player = newCarState(0xdc2626, SPAWN.x, SPAWN.z, SPAWN.h, true);
+}
+spawnPlayer();
+
+// =========================================================
+//  연기·불 알갱이
+// =========================================================
+function puffTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const puffTex = puffTexture();
+function makePool(n, additive) {
+  const arr = [];
+  for (let i = 0; i < n; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    s.visible = false; s.userData = { t: 0, life: 1 };
+    scene.add(s); arr.push(s);
+  }
+  return { arr, i: 0 };
+}
+const smokePool = makePool(110, false), firePool = makePool(70, true);
+function emit(pool, x, y, z, o) {
+  const s = pool.arr[pool.i++ % pool.arr.length];
+  s.visible = true; s.position.set(x, y, z);
+  Object.assign(s.userData, { t: 0, life: o.life, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, s0: o.s0, s1: o.s1, a: o.a });
+  s.material.color.setHex(o.color); s.material.opacity = o.a; s.scale.set(o.s0, o.s0, 1);
+}
+function updatePool(pool, dt) {
+  for (const s of pool.arr) {
+    if (!s.visible) continue;
+    const u = s.userData; u.t += dt;
+    if (u.t >= u.life) { s.visible = false; continue; }
+    const k = u.t / u.life;
+    s.position.x += u.vx * dt; s.position.y += u.vy * dt; s.position.z += u.vz * dt;
+    const sc = u.s0 + (u.s1 - u.s0) * k; s.scale.set(sc, sc, 1);
+    s.material.opacity = u.a * (1 - k);
+  }
+}
+
+// 떨어져 나간 부품
+const debris = [];
+function detach(car, obj, nx, nz) {
+  if (!obj || !obj.parent) return;
+  car.group.updateMatrixWorld(true);
+  scene.attach(obj);
+  debris.push({ obj, vx: car.vx * 0.6 + nx * 3 + (rnd() - 0.5) * 3, vy: 3 + rnd() * 4, vz: car.vz * 0.6 + nz * 3 + (rnd() - 0.5) * 3,
+                wx: (rnd() - 0.5) * 10, wy: (rnd() - 0.5) * 10, wz: (rnd() - 0.5) * 10, t: 0 });
+  while (debris.length > 40) { const d = debris.shift(); scene.remove(d.obj); }
+}
+function updateDebris(dt) {
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i]; d.t += dt;
+    if (d.t > 25) { scene.remove(d.obj); debris.splice(i, 1); continue; }
+    const p = d.obj.position;
+    d.vy -= GRAVITY * dt;
+    p.x += d.vx * dt; p.y += d.vy * dt; p.z += d.vz * dt;
+    const gy = groundAt(p.x, p.z) + 0.15;
+    if (p.y < gy) {
+      p.y = gy;
+      if (d.vy < -2) { d.vy = -d.vy * 0.3; } else d.vy = 0;
+      d.vx *= 0.7; d.vz *= 0.7; d.wx *= 0.6; d.wy *= 0.6; d.wz *= 0.6;
+    }
+    d.obj.rotation.x += d.wx * dt; d.obj.rotation.y += d.wy * dt; d.obj.rotation.z += d.wz * dt;
+  }
+}
+
+// =========================================================
+//  부서지기
+// =========================================================
+function toLocal(car, px, pz) {
+  const dx = px - car.x, dz = pz - car.z, c = Math.cos(car.h), s = Math.sin(car.h);
+  return { x: dx * c - dz * s, z: dx * s + dz * c };
+}
+function dentMesh(mesh, lx, ly, lz, nx, nz, strength) {
+  const pos = mesh.geometry.attributes.position, a = pos.array, o = mesh.userData.orig;
+  const mx = mesh.position.x, my = mesh.position.y, mz = mesh.position.z;
+  const R = 1.45; let changed = false;
+  for (let i = 0; i < a.length; i += 3) {
+    const dx = a[i] + mx - lx, dy = a[i + 1] + my - ly, dz = a[i + 2] + mz - lz;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d >= R) continue;
+    const k = 1 - d / R, s = strength * k * k;
+    a[i] += nx * s; a[i + 1] -= s * 0.2; a[i + 2] += nz * s;
+    const ex = a[i] - o[i], ey = a[i + 1] - o[i + 1], ez = a[i + 2] - o[i + 2];
+    const e = Math.sqrt(ex * ex + ey * ey + ez * ez);
+    if (e > 0.7) { const f = 0.7 / e; a[i] = o[i] + ex * f; a[i + 1] = o[i + 1] + ey * f; a[i + 2] = o[i + 2] + ez * f; }
+    changed = true;
+  }
+  if (changed) { pos.needsUpdate = true; mesh.geometry.computeVertexNormals(); }
+}
+
+let moneyPopAcc = 0;
+function addMoney(n) { save.money += n; moneyPopAcc += n; saveTimer = 1; }
+
+function damageCar(car, amount, px, pz, nx, nz, imp) {
+  if (amount <= 0) return;
+  if (car.wrecked) { // 이미 부서진 차도 더 찌그러지기만
+    dentAt(car, px, pz, nx, nz, Math.min(0.35, imp * 0.015));
+    return;
+  }
+  const before = car.damage;
+  car.damage = Math.min(100, car.damage + amount);
+  const got = car.damage - before;
+  addMoney(got * (car.isPlayer ? MONEY_MY_CAR : MONEY_OTHER_CAR));
+  dentAt(car, px, pz, nx, nz, Math.min(0.45, 0.06 + imp * 0.02));
+  const L = toLocal(car, px, pz);
+  const sideIdx = L.x < 0 ? 0 : 1, endIdx = L.z > 0 ? 0 : 1;
+  const dn = car.damage;
+  // 부품 떨어지기
+  if (dn >= 30 || imp > 20) detach(car, car.doors[sideIdx], nx, nz);
+  if (dn >= 45 || imp > 22) detach(car, car.bumpers[endIdx], nx, nz);
+  if (dn >= 60 || imp > 26) loseWheel(car, L, nx, nz);
+  if (dn >= 80) { detach(car, car.doors[1 - sideIdx], nx, nz); detach(car, car.bumpers[1 - endIdx], nx, nz); }
+  // 연기 한 번 퍽
+  for (let i = 0; i < Math.min(8, 2 + imp / 3); i++)
+    emit(smokePool, px, car.y + 0.8, pz, { color: 0xd1d5db, life: 0.8, s0: 0.8, s1: 2.6, a: 0.7,
+      vx: nx * 2 + (rnd() - 0.5) * 2, vy: 1 + rnd() * 2, vz: nz * 2 + (rnd() - 0.5) * 2 });
+  if (car.damage >= 100) wreck(car, nx, nz);
+}
+function dentAt(car, px, pz, nx, nz, strength) {
+  const L = toLocal(car, px, pz);
+  const c = Math.cos(car.h), s = Math.sin(car.h);
+  const lnx = nx * c - nz * s, lnz = nx * s + nz * c;   // 부딪힌 쪽에서 차 안쪽으로
+  dentMesh(car.body, L.x, 0.8, L.z, lnx, lnz, strength);
+  dentMesh(car.cab, L.x, 1.3, L.z, lnx, lnz, strength * 0.8);
+}
+function loseWheel(car, L, nx, nz) {
+  let best = null, bd = 1e9;
+  for (const w of car.wheels) {
+    if (w.lost) continue;
+    const d = Math.hypot(w.pivot.position.x - L.x, w.pivot.position.z - L.z);
+    if (d < bd) { bd = d; best = w; }
+  }
+  if (!best) return;
+  best.lost = true; car.lostWheels++;
+  car.pull += best.side * (best.front ? 0.35 : 0.2);
+  detach(car, best.pivot, nx, nz);
+}
+function wreck(car, nx, nz) {
+  car.wrecked = true; car.wreckT = 0;
+  for (const d of car.doors) detach(car, d, nx, nz);
+  for (const b of car.bumpers) detach(car, b, nx, nz);
+  for (let i = 0; i < 2; i++) { const w = car.wheels.find(w => !w.lost); if (w) { w.lost = true; detach(car, w.pivot, nx, nz); } }
+  for (let i = 0; i < 18; i++)
+    emit(firePool, car.x, car.y + 1, car.z, { color: i % 2 ? 0xff7a1a : 0xffc93c, life: 0.7 + rnd() * 0.4, s0: 1.5, s1: 5,
+      a: 0.9, vx: (rnd() - 0.5) * 8, vy: 2 + rnd() * 5, vz: (rnd() - 0.5) * 8 });
+  addMoney(WRECK_BONUS);
+  playCrash(28);
+  if (car.isPlayer) {
+    showBanner(car.crushed < 0.9 ? '🔨 기계에 납작! 새 차가 나와요' : '💥 완전히 부서졌어요! 새 차가 나와요');
+    playerWreckT = NEW_CAR_DELAY;
+  } else {
+    car.removeAt = 25; // 25초 뒤 새것으로 다시 나옴
+  }
+}
+
+// =========================================================
+//  부딪힘 계산
+// =========================================================
+function carCircles(car) {
+  const fx = Math.sin(car.h), fz = Math.cos(car.h);
+  return [[car.x + fx * 1.25, car.z + fz * 1.25], [car.x - fx * 1.25, car.z - fz * 1.25]];
+}
+const CAR_R = 1.0;
+function hitStatic(car, nx, nz, depth, px, pz) {
+  car.x += nx * depth; car.z += nz * depth;
+  const vn = car.vx * nx + car.vz * nz;
+  if (vn >= 0) return;
+  car.vx -= 1.3 * vn * nx; car.vz -= 1.3 * vn * nz;
+  const imp = -vn;
+  // 부딪힌 자리에 따라 살짝 돌기
+  const rx = px - car.x, rz = pz - car.z;
+  car.w += (rx * nz - rz * nx) * imp * 0.05;
+  if (imp > HIT_SAFE) {
+    damageCar(car, (imp - HIT_SAFE) * HIT_DAMAGE, px, pz, nx, nz, imp);
+    if (car.isPlayer || Math.hypot(car.x - player.x, car.z - player.z) < 60) playCrash(imp);
+  }
+}
+function collideStatic(car) {
+  for (const [cx, cz] of carCircles(car)) {
+    for (const b of boxes) {
+      if (car.y > b.h - 0.3) continue;
+      if (cx < b.x0 - CAR_R || cx > b.x1 + CAR_R || cz < b.z0 - CAR_R || cz > b.z1 + CAR_R) continue;
+      const qx = Math.max(b.x0, Math.min(cx, b.x1)), qz = Math.max(b.z0, Math.min(cz, b.z1));
+      let dx = cx - qx, dz = cz - qz, d2 = dx * dx + dz * dz;
+      if (d2 >= CAR_R * CAR_R) continue;
+      if (d2 > 1e-6) { const d = Math.sqrt(d2); hitStatic(car, dx / d, dz / d, CAR_R - d, qx, qz); }
+      else { // 가운데가 안에 들어감 → 가장 가까운 쪽으로 빼기
+        const opts = [[cx - b.x0, -1, 0], [b.x1 - cx, 1, 0], [cz - b.z0, 0, -1], [b.z1 - cz, 0, 1]].sort((p, q) => p[0] - q[0]);
+        hitStatic(car, opts[0][1], opts[0][2], opts[0][0] + CAR_R, cx, cz);
+      }
+    }
+    for (const c of circles) {
+      if (car.y > c.h - 0.3) continue;
+      const dx = cx - c.x, dz = cz - c.z, rr = CAR_R + c.r, d2 = dx * dx + dz * dz;
+      if (d2 >= rr * rr || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      hitStatic(car, dx / d, dz / d, rr - d, c.x + dx / d * c.r, c.z + dz / d * c.r);
+    }
+  }
+}
+function collideCars() {
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+    const A = cars[i], B = cars[j];
+    if (Math.abs(A.x - B.x) > 6 || Math.abs(A.z - B.z) > 6 || Math.abs(A.y - B.y) > 1.6) continue;
+    const ca = carCircles(A), cb = carCircles(B);
+    for (const pa of ca) for (const pb of cb) {
+      const dx = pb[0] - pa[0], dz = pb[1] - pa[1], d2 = dx * dx + dz * dz, rr = CAR_R * 2;
+      if (d2 >= rr * rr || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, depth = rr - d;
+      A.x -= nx * depth / 2; A.z -= nz * depth / 2; B.x += nx * depth / 2; B.z += nz * depth / 2;
+      const vrel = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz;
+      if (vrel >= 0) continue;
+      const jimp = -1.3 * vrel / 2;
+      A.vx -= jimp * nx; A.vz -= jimp * nz; B.vx += jimp * nx; B.vz += jimp * nz;
+      const imp = -vrel;
+      A.w += (rnd() - 0.5) * imp * 0.12; B.w += (rnd() - 0.5) * imp * 0.12;
+      if (imp > HIT_SAFE) {
+        const px = (pa[0] + pb[0]) / 2, pz = (pa[1] + pb[1]) / 2;
+        const dmg = (imp - HIT_SAFE) * HIT_DAMAGE * 0.8;
+        damageCar(A, dmg, px, pz, -nx, -nz, imp);
+        damageCar(B, dmg, px, pz, nx, nz, imp);
+        if (A.isPlayer || B.isPlayer) playCrash(imp);
+      }
+    }
+  }
+}
+
+// =========================================================
+//  움직이기
+// =========================================================
+const input = { left: false, right: false, gas: false, brake: false };
+const keys = {};
+function ctrl(name) {
+  if (name === 'left') return input.left || keys.ArrowLeft || keys.KeyA;
+  if (name === 'right') return input.right || keys.ArrowRight || keys.KeyD;
+  if (name === 'gas') return input.gas || keys.ArrowUp || keys.KeyW;
+  if (name === 'brake') return input.brake || keys.ArrowDown || keys.KeyS;
+}
+
+function moveCar(car, dt) {
+  const fx = Math.sin(car.h), fz = Math.cos(car.h);
+  const rx = -Math.cos(car.h), rz = Math.sin(car.h);   // 차의 오른쪽
+  let vf = car.vx * fx + car.vz * fz;
+  let vl = car.vx * rx + car.vz * rz;
+  const drive = car.isPlayer && !car.wrecked && state === 'play';
+  let throttle = 0;
+  if (car.onGround) {
+    if (drive) {
+      const maxV = TOP_SPEED * (1 - car.damage / 300) * (car.lostWheels ? 0.8 : 1);
+      if (ctrl('gas')) {
+        throttle = 1;
+        if (vf < -0.3) vf += BRAKE * dt; else vf += ACCEL * Math.max(0, 1 - vf / maxV) * dt;
+      } else if (ctrl('brake')) {
+        if (vf > 0.3) vf -= BRAKE * dt; else vf = Math.max(vf - 6 * dt, -REVERSE_MAX);
+      } else {
+        vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.5 * dt);
+      }
+      // 방향 바꾸기
+      const want = (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0);
+      car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
+      let turn = car.steerS * 1.5 * Math.min(1, Math.abs(vf) / 5) * (1 - 0.45 * Math.min(1, Math.abs(vf) / TOP_SPEED));
+      turn += car.pull * Math.min(1, Math.abs(vf) / 10);      // 바퀴가 빠지면 한쪽으로 쏠림
+      car.h -= turn * Math.sign(vf || 1) * dt;
+    } else {
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), (car.wrecked ? 7 : 4) * dt);
+      car.steerS *= 0.9;
+    }
+    vl *= Math.exp(-(car.wrecked ? 5 : 6) * dt);
+    car.w *= Math.exp(-4 * dt);
+  } else {
+    car.w *= Math.exp(-0.5 * dt);
+  }
+  car.throttle = throttle;
+  car.h += car.w * dt;
+  const nfx = Math.sin(car.h), nfz = Math.cos(car.h), nrx = -Math.cos(car.h), nrz = Math.sin(car.h);
+  car.vx = vf * nfx + vl * nrx; car.vz = vf * nfz + vl * nrz;
+  car.vf = vf;
+
+  const ox = car.x, oz = car.z;
+  car.x += car.vx * dt; car.z += car.vz * dt;
+  // 위아래 (점프대·떨어지기)
+  const g = groundAt(car.x, car.z);
+  if (car.onGround) {
+    if (g - car.y > 0.6) {               // 점프대 옆·뒤 높은 벽에 부딪힘
+      car.x = ox; car.z = oz;
+      const sp = Math.hypot(car.vx, car.vz) || 1;
+      hitStatic(car, -car.vx / sp, -car.vz / sp, 0, car.x + car.vx / sp * 2, car.z + car.vz / sp * 2);
+    } else if (car.y - g > 0.45) {       // 점프대 끝에서 날아오름
+      car.onGround = false; car.vy = Math.max(0, car.groundVy);
+    } else {
+      car.groundVy += ((g - car.y) / dt - car.groundVy) * 0.5;
+      car.y = g;
+    }
+  } else {
+    car.vy -= GRAVITY * dt;
+    car.y += car.vy * dt;
+    if (car.y <= g) {
+      const imp = -car.vy;
+      car.y = g; car.onGround = true; car.vy = 0; car.groundVy = 0;
+      if (imp > FALL_SAFE) {
+        const fx2 = Math.sin(car.h), fz2 = Math.cos(car.h);
+        damageCar(car, (imp - FALL_SAFE) * FALL_DAMAGE, car.x + fx2 * 1.8, car.z + fz2 * 1.8, -fx2, -fz2, imp);
+        if (car.isPlayer) playCrash(imp);
+      }
+      if (imp > 4) for (let i = 0; i < 5; i++)
+        emit(smokePool, car.x + (rnd() - 0.5) * 3, car.y + 0.3, car.z + (rnd() - 0.5) * 3,
+          { color: 0xc8b59a, life: 0.9, s0: 1, s1: 3, a: 0.6, vx: (rnd() - 0.5) * 3, vy: 1, vz: (rnd() - 0.5) * 3 });
+    }
+  }
+}
+
+// 기계에 눌리기
+function updateCrusher(dt) {
+  crusher.t += dt;
+  crusher.prevBottom = crusher.bottom;
+  crusher.bottom = crusherBottom(crusher.t);
+  const b = crusher.bottom;
+  crusher.press.position.set(crusher.x, b + 0.8, crusher.z);
+  const rodLen = 10.8 - (b + 1.6);
+  crusher.rod.scale.y = Math.max(0.05, rodLen);
+  crusher.rod.position.set(crusher.x, b + 1.6 + rodLen / 2, crusher.z);
+  const goingDown = b < crusher.prevBottom;
+  for (const car of cars) {
+    if (Math.abs(car.x - crusher.x) > crusher.half || Math.abs(car.z - crusher.z) > crusher.half) continue;
+    const top = car.y + 1.75 * car.crushed;
+    if (b < top) {
+      const sq = Math.max(0.3, (b - car.y) / 1.75);
+      if (sq < car.crushed) car.crushed = sq;
+      if (goingDown && !car.wrecked) {
+        const was = car.damage;
+        damageCar(car, 100, car.x, car.z + 1, 0, -1, 30);
+        if (car.wrecked && was < 100) { addMoney(CRUSH_BONUS); if (car.isPlayer || Math.hypot(car.x - player.x, car.z - player.z) < 50) playCrash(30); }
+      }
+    }
+  }
+  if (crusher.prevBottom > 1.5 && b <= 1.5 && Math.hypot(player.x - crusher.x, player.z - crusher.z) < 45) playThump();
+}
+
+// 차 모양을 화면에 맞추기
+function syncCar(car, dt) {
+  const g = car.group;
+  g.position.set(car.x, car.y, car.z);
+  g.rotation.y = car.h;
+  const vy = car.onGround ? car.groundVy : car.vy;
+  const sp = Math.max(4, Math.abs(car.vf || 0));
+  let pt = -Math.atan2(vy, sp) * Math.sign(car.vf || 1);
+  pt = Math.max(-0.6, Math.min(0.6, pt));
+  car.pitch += (pt - car.pitch) * Math.min(1, dt * 8);
+  // 바퀴가 빠진 쪽으로 기울기
+  let tilt = 0, nose = 0;
+  for (const w of car.wheels) if (w.lost) { tilt += w.side * 0.09; nose += w.end * 0.06; }
+  g.rotation.x = car.pitch + nose;
+  g.rotation.z = tilt;
+  g.scale.y = car.crushed;
+  for (const w of car.wheels) {
+    if (w.lost) continue;
+    if (w.front) w.pivot.rotation.y = -car.steerS * 0.45;
+    w.spin.rotation.x += (car.vf || 0) * dt / 0.42;
+  }
+  car.steer.rotation.z = -car.steerS * 1.3;
+  car.blob.position.set(car.x, groundAt(car.x, car.z) + 0.04, car.z);
+  car.blob.rotation.y = car.h;
+  car.blob.material.opacity = 0.28 * Math.max(0.2, 1 - (car.y - groundAt(car.x, car.z)) / 8);
+}
+
+// 부서진 차에서 연기·불
+function carEffects(car, dt) {
+  const d = car.damage;
+  if (d < 40) return;
+  const fx = Math.sin(car.h), fz = Math.cos(car.h);
+  const hx = car.x + fx * 1.4, hz = car.z + fz * 1.4, hy = car.y + 1.1 * car.crushed;
+  car.smokeAcc += dt * (car.wrecked ? 14 : d >= 70 ? 9 : 5);
+  while (car.smokeAcc > 1) {
+    car.smokeAcc -= 1;
+    const dark = d >= 70;
+    emit(smokePool, hx + (rnd() - 0.5) * 0.6, hy, hz + (rnd() - 0.5) * 0.6,
+      { color: dark ? 0x2b2b2b : 0x9ca3af, life: 1.6, s0: 0.8, s1: 3.6, a: dark ? 0.75 : 0.55,
+        vx: (rnd() - 0.5) * 0.8 - car.vx * 0.2, vy: 2.2 + rnd(), vz: (rnd() - 0.5) * 0.8 - car.vz * 0.2 });
+  }
+  if (d >= 75) {
+    car.fireAcc += dt * (car.wrecked ? 22 : 12);
+    while (car.fireAcc > 1) {
+      car.fireAcc -= 1;
+      emit(firePool, hx + (rnd() - 0.5) * 0.9, hy - 0.1, hz + (rnd() - 0.5) * 0.9,
+        { color: rnd() < 0.5 ? 0xff6a00 : 0xffc23a, life: 0.45 + rnd() * 0.25, s0: 0.9, s1: 0.3, a: 0.95,
+          vx: -car.vx * 0.3, vy: 2.5 + rnd() * 1.5, vz: -car.vz * 0.3 });
+    }
+  }
+}
+
+// =========================================================
+//  카메라 (뒤에서 / 1인칭)
+// =========================================================
+let firstPerson = false;
+const camPos = new THREE.Vector3(SPAWN.x + 8, 4, SPAWN.z);
+const camLook = new THREE.Vector3();
+const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3();
+function updateCamera(dt, snap) {
+  const car = player;
+  const fp = firstPerson && !car.wrecked;
+  if (fp) {
+    car.group.updateMatrixWorld(true);
+    tmpV.set(-0.42, 1.68, -0.3); car.group.localToWorld(tmpV);
+    tmpL.set(-0.42, 1.4, 12); car.group.localToWorld(tmpL);
+    camera.position.copy(tmpV); camera.lookAt(tmpL);
+    camPos.copy(tmpV);
+    if (camera.fov !== 75) { camera.fov = 75; camera.updateProjectionMatrix(); }
+  } else {
+    const fx = Math.sin(car.h), fz = Math.cos(car.h);
+    tmpV.set(car.x - fx * 8, car.y + 3.4, car.z - fz * 8);
+    if (snap) camPos.copy(tmpV); else camPos.lerp(tmpV, 1 - Math.exp(-5 * dt));
+    camPos.y = Math.max(camPos.y, groundAt(camPos.x, camPos.z) + 1);
+    camLook.set(car.x + fx * 3, car.y + 1.1, car.z + fz * 3);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+    if (camera.fov !== 65) { camera.fov = 65; camera.updateProjectionMatrix(); }
+  }
+}
+
+// =========================================================
+//  작은 지도
+// =========================================================
+const mini = $('mini'), mg = mini.getContext('2d');
+const MS = 300 / (WORLD * 2);
+const mapX = x => (x + WORLD) * MS, mapY = z => (WORLD - z) * MS;
+const mapBg = document.createElement('canvas'); mapBg.width = mapBg.height = 300;
+{
+  const g = mapBg.getContext('2d');
+  g.fillStyle = '#6dbb4a'; g.fillRect(0, 0, 300, 300);
+  g.fillStyle = '#555b63'; g.fillRect(mapX(CITY_X0), 0, 300 - mapX(CITY_X0), 300);
+  for (const d of mapDraw) {
+    if (d.t === 'rect') { g.fillStyle = d.c; g.fillRect(mapX(d.x0), mapY(d.z1), (d.x1 - d.x0) * MS, (d.z1 - d.z0) * MS); }
+    else if (d.t === 'dot') { g.fillStyle = d.c; g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.fill(); }
+  }
+  for (const d of mapDraw) if (d.t === 'ramp') {
+    g.save(); g.translate(mapX(d.x), mapY(d.z)); g.rotate(d.a);
+    g.fillStyle = '#f59e0b'; g.fillRect(-d.wid / 2 * MS, -d.len / 2 * MS, d.wid * MS, d.len * MS); g.restore();
+  }
+}
+function drawMini() {
+  mg.drawImage(mapBg, 0, 0);
+  for (const c of cars) {
+    if (c === player) continue;
+    mg.fillStyle = c.wrecked ? '#111' : '#' + new THREE.Color(c.color).getHexString();
+    mg.strokeStyle = '#000'; mg.lineWidth = 1.5;
+    mg.beginPath(); mg.arc(mapX(c.x), mapY(c.z), 4.5, 0, 7); mg.fill(); mg.stroke();
+  }
+  // 나 (노란 화살표)
+  mg.save(); mg.translate(mapX(player.x), mapY(player.z)); mg.rotate(-player.h + Math.PI);
+  mg.fillStyle = '#fde047'; mg.strokeStyle = '#111'; mg.lineWidth = 2.5;
+  mg.beginPath(); mg.moveTo(0, 11); mg.lineTo(8, -8); mg.lineTo(0, -4); mg.lineTo(-8, -8); mg.closePath(); mg.fill(); mg.stroke();
+  mg.restore();
+}
+
+// =========================================================
+//  소리 (엔진 부릉 · 쾅)
+// =========================================================
+let ac = null, eng = null, noiseBuf = null;
+function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const o1 = ac.createOscillator(), o2 = ac.createOscillator();
+    o1.type = 'sawtooth'; o2.type = 'square';
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+    const gn = ac.createGain(); gn.gain.value = 0;
+    const g2 = ac.createGain(); g2.gain.value = 0.35;
+    o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(gn); gn.connect(ac.destination);
+    o1.start(); o2.start();
+    eng = { o1, o2, f, gn };
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 2);
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: '자동차 효과음', artist: '부수기' });
+    }
+  } catch (e) { ac = null; }
+}
+function updateEngineSound(rpm, throttle) {
+  if (!eng) return;
+  const t = ac.currentTime;
+  const on = save.sound && state === 'play' && !player.wrecked;
+  eng.o1.frequency.setTargetAtTime(rpm / 30, t, 0.05);
+  eng.o2.frequency.setTargetAtTime(rpm / 60, t, 0.05);
+  eng.f.frequency.setTargetAtTime(300 + rpm / 8, t, 0.05);
+  eng.gn.gain.setTargetAtTime(on ? 0.05 + 0.05 * throttle : 0, t, 0.08);
+}
+let crashCool = 0;
+function playCrash(imp) {
+  if (!ac || !save.sound || crashCool > 0) return;
+  crashCool = 0.08;
+  const t = ac.currentTime;
+  const src = ac.createBufferSource(); src.buffer = noiseBuf;
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 600 + Math.random() * 500; bp.Q.value = 0.7;
+  const g = ac.createGain(); g.gain.setValueAtTime(Math.min(0.9, imp / 25), t);
+  src.connect(bp); bp.connect(g); g.connect(ac.destination); src.start(t);
+  playThump(Math.min(0.7, imp / 30));
+}
+function playThump(v = 0.6) {
+  if (!ac || !save.sound) return;
+  const t = ac.currentTime;
+  const o = ac.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.3);
+  const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.45);
+}
+function setSound(on) {
+  save.sound = on; saveNow();
+  $('soundBtn').textContent = on ? '🔊' : '🔇';
+}
+setSound(save.sound);
+
+// =========================================================
+//  화면 글자·버튼
+// =========================================================
+let bannerT = 0;
+function showBanner(text) { const b = $('banner'); b.textContent = text; b.classList.add('show'); bannerT = 2.6; }
+let popT = 0;
+function updateHud(dt) {
+  $('money').textContent = '💰 ' + Math.floor(save.money).toLocaleString('ko-KR') + '원';
+  const d = Math.round(player.damage);
+  $('dmgPct').textContent = d + '%';
+  const fill = $('dmgFill'); fill.style.width = d + '%';
+  fill.style.background = d < 40 ? '#22c55e' : d < 75 ? '#f59e0b' : '#ef4444';
+  const v = Math.abs(player.vf || 0);
+  $('kmh').textContent = Math.round(v * 3.6);
+  $('rpm').textContent = Math.round(currentRpm / 50) * 50;
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('show'); }
+  // 돈 +○원 반짝
+  popT -= dt;
+  if (moneyPopAcc >= 1 && popT <= 0) {
+    const p = $('pop'); p.textContent = '+' + Math.floor(moneyPopAcc) + '원';
+    p.style.transition = 'none'; p.style.opacity = 1; p.style.transform = 'translateX(-50%) translateY(0)';
+    requestAnimationFrame(() => { p.style.transition = 'opacity .9s, transform .9s'; p.style.opacity = 0; p.style.transform = 'translateX(-50%) translateY(-24px)'; });
+    moneyPopAcc = 0; popT = 0.5;
+  }
+}
+let currentRpm = 900;
+function calcRpm(dt) {
+  const v = Math.abs(player.vf || 0);
+  const band = 7.5;
+  let rpm;
+  if (v < 0.5) rpm = 900 + (player.throttle ? 1600 : 0);
+  else { const inGear = (v % band) / band; rpm = 1300 + inGear * 4700 + (v > band * 4 ? 400 : 0); }
+  if (!player.onGround) rpm = player.throttle ? 6500 : 3000;
+  currentRpm += (rpm - currentRpm) * Math.min(1, dt * 8);
+}
+
+function bindHold(id, key) {
+  const el = $(id);
+  const on = e => { e.preventDefault(); input[key] = true; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
+  const off = () => { input[key] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindHold('bLeft', 'left'); bindHold('bRight', 'right'); bindHold('bGas', 'gas'); bindHold('bBrake', 'brake');
+
+function toggleView() {
+  firstPerson = !firstPerson;
+  $('viewBtn').textContent = firstPerson ? '👁 뒤에서' : '👁 1인칭';
+  updateCamera(0, true);
+}
+function newCar() {
+  removeCar(player);
+  playerWreckT = 0;
+  spawnPlayer();
+  updateCamera(0, true);
+}
+function tapButton(id, fn) {
+  $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
+}
+tapButton('viewBtn', toggleView);
+tapButton('newBtn', newCar);
+tapButton('soundBtn', () => { initAudio(); setSound(!save.sound); });
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (state === 'play') {
+    if (e.code === 'KeyV') toggleView();
+    if (e.code === 'KeyR') newCar();
+    if (e.code === 'KeyM') setSound(!save.sound);
+  } else if (e.code === 'Enter' || e.code === 'Space') start();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in input) input[k] = false; });
+document.addEventListener('visibilitychange', () => {
+  if (!ac) return;
+  if (document.hidden) ac.suspend(); else if (state === 'play') ac.resume();
+});
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+let state = 'title';
+function start() {
+  if (state === 'play') return;
+  initAudio();
+  state = 'play';
+  $('title').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  updateCamera(0, true);
+}
+$('startBtn').addEventListener('click', start);
+if (/[?&]fps/.test(location.search)) $('fps').classList.remove('hidden');
+
+// =========================================================
+//  매 장면마다
+// =========================================================
+let playerWreckT = 0;
+let last = performance.now(), fpsN = 0, fpsT = 0, fps = 60, slowCount = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  fpsN++; fpsT += dt;
+  if (fpsT >= 1) {
+    fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
+    $('fps').textContent = Math.round(fps) + '장/초 · 선명도 ' + pixelRatio;
+    // 너무 느리면 화면을 조금 덜 선명하게
+    if (state === 'play' && fps < 40 && pixelRatio > 1) { if (++slowCount >= 3) { pixelRatio = 1; renderer.setPixelRatio(1); resize(); } }
+    else slowCount = 0;
+  }
+  crashCool -= dt;
+  const steps = 2, h = dt / steps;
+  for (let s = 0; s < steps; s++) {
+    for (const c of cars) moveCar(c, h);
+    for (const c of cars) collideStatic(c);
+    collideCars();
+  }
+  updateCrusher(dt);
+  for (const c of cars.slice()) {
+    if (c.wrecked) c.wreckT += dt;
+    if (!c.isPlayer && c.removeAt && c.wreckT > c.removeAt) {
+      // 부서진 차는 치우고 처음 자리에 새 차
+      const far = Math.hypot(player.x - c.origin.x, player.z - c.origin.z) > 12;
+      if (far || c.wreckT > c.removeAt + 30) {
+        removeCar(c);
+        if (c.origin && !c.noRespawn) newCarState(c.color, c.origin.x, c.origin.z, c.origin.h, false);
+        continue;
+      }
+    }
+    syncCar(c, dt);
+    carEffects(c, dt);
+  }
+  if (player.wrecked && playerWreckT > 0) {
+    playerWreckT -= dt;
+    if (playerWreckT <= 0) {
+      // 부서진 차는 그 자리에 남겨 두고 새 차
+      const old = player;
+      old.isPlayer = false; old.removeAt = 30; old.noRespawn = true;
+      spawnPlayer();
+      updateCamera(0, true);
+    }
+  }
+  updatePool(smokePool, dt); updatePool(firePool, dt);
+  updateDebris(dt);
+  calcRpm(dt);
+  updateEngineSound(currentRpm, player.throttle || 0);
+  updateCamera(dt, false);
+  if (state === 'play') { updateHud(dt); drawMini(); }
+  if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0) saveNow(); }
+  renderer.render(scene, camera);
+}
+updateCamera(0, true);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
