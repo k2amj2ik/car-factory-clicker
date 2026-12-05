@@ -55,6 +55,11 @@
     border-radius:14px; border:3px solid #1f2937; background:#bfdbfe; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
   #coopBtn:active { transform:translateY(3px); box-shadow:0 1px 0 #1f2937; }
   #coopBtn.on { background:#86efac; }
+  #missionBox { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:336px; min-width:230px; z-index:5; background:rgba(255,255,255,.9);
+    border:3px solid #1f2937; border-radius:14px; padding:5px 10px 6px; font-size:14px; font-weight:800; color:#1f2937; box-shadow:0 3px 0 #1f2937; }
+  #missionBox .mhead { font-size:15px; font-weight:900; margin-bottom:2px; }
+  #missionBox .mrow { white-space:nowrap; line-height:1.55; } #missionBox .mrow.done { color:#16a34a; }
+  #missionChip { display:none; }
   #coopPanel { position:absolute; inset:0; z-index:30; background:rgba(17,24,39,.6); display:flex; align-items:center; justify-content:center; }
   #coopBox { background:#fff; border:5px solid #1f2937; border-radius:24px; padding:14px 22px 16px; text-align:center; color:#1f2937; min-width:340px; max-width:92vw; max-height:92vh; overflow:auto; }
   #coopBox > b { display:block; font-size:24px; margin-bottom:8px; }
@@ -259,6 +264,10 @@
     #tireTag { bottom:calc(52px + env(safe-area-inset-bottom)); font-size:15px; padding:3px 12px; }
     #banner.big { font-size:56px; padding:6px 32px; }
     #coopBtn, #duelFreeBtn { top:202px; font-size:13px; padding:4px 8px; }
+    #missionBox { display:none; left:calc(124px + env(safe-area-inset-left)); top:118px; font-size:12px; min-width:200px; z-index:20; padding:4px 8px; }
+    #missionBox.open { display:block; pointer-events:auto; }   /* 펼친 목록을 누르면 접힘 */ #missionBox .mhead { font-size:13px; }
+    #missionChip { display:block; position:absolute; left:calc(124px + env(safe-area-inset-left)); top:202px; font-size:13px; font-weight:800; padding:4px 8px;
+      border-radius:12px; border:3px solid #1f2937; background:#fff; color:#1f2937; box-shadow:0 3px 0 #1f2937; }
     #coopBox { padding:6px 14px 8px; min-width:300px; } #coopBox > b { font-size:18px; margin-bottom:2px; } .coopB { font-size:14px; padding:4px 12px; margin:2px; }
     #coopCode { font-size:18px; padding:2px 4px; } #coopMsg { font-size:12px; min-height:15px; margin:2px 0; } #coopCodeShow { font-size:26px; } #coopList { font-size:13px; margin:2px 0 4px; line-height:1.4; }
     #chalBtn { top:162px; font-size:13px; padding:4px 8px; }
@@ -277,6 +286,7 @@
   <button id="mapBtn" class="hidden">🗺 맵 바꾸기</button>
   <button id="chalBtn">⏱ 60초 도전</button>
   <button id="coopBtn">👫 같이 하기</button>
+  <div id="missionBox"></div><button id="missionChip">📋 0/5</button>
   <button id="duelFreeBtn" class="hidden">🚗 자유주행</button>
   <div id="topMid">
     <div id="money">💰 0원</div>
@@ -437,6 +447,7 @@ function mergeSaves(base, mine, theirs) {
   for (const k in (mine.best || {})) out.best[k] = Math.max(out.best[k] || 0, mine.best[k] || 0);
   out.current = mine.current; out.map = mine.map; out.sound = mine.sound;
   out.giftSeen = Math.max(theirs.giftSeen || 0, mine.giftSeen || 0);   // 본 선물 알림은 큰 쪽
+  out.missions = mine.missions || theirs.missions || null;   // 📋 파괴 목록은 지금 기기 것
   out.updatedAt = Date.now();
   return out;
 }
@@ -2234,6 +2245,11 @@ function loseWheel(car, L, nx, nz) {
 }
 function wreck(car, nx, nz) {
   car.wrecked = true; car.wreckT = 0;
+  if (typeof missionEvent === 'function') {   // 📋 파괴 목록
+    const mine = !car.isPlayer && payable(car);
+    if (mine) { missionEvent('wreck'); if (car.spec.mass >= 3) missionEvent('big'); if (player && Math.hypot(player.vx, player.vz) >= FAST_HIT && Math.hypot(car.x - player.x, car.z - player.z) < 12) missionEvent('fast'); }
+    if (car.crushed < 0.9 && (mine || car.isPlayer)) missionEvent('crush');
+  }
   if (car.isPlayer && (car.spec.fly || car.spec.jet) && car.y - groundAt(car.x, car.z) > 0.8) { breakWings(car, nx, nz); car.wingFall = true; car.jetOn = false; }   // 🪽 하늘에서 부서지면 떨어짐
   ejectRider(car);
   for (const d of car.doors) detach(car, d, nx, nz);
@@ -3311,7 +3327,8 @@ function nukeBoom(x, z, remote) {
   }
   // 도시 건물이 다 사라짐 → 30초 뒤 다시
   setCityGone(true); cityBackT = NUKE_BACK;
-  if (remote) return;   // 친구 핵폭탄: 부서지는 건 쏜 사람이 정함 (친구 차는 bump로)
+  if (remote) return;
+  missionEvent('nuke');   // 📋   // 친구 핵폭탄: 부서지는 건 쏜 사람이 정함 (친구 차는 bump로)
   for (const c of cars) {
     if (c.isPlayer || c.bot) continue;
     const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d;
@@ -3351,6 +3368,79 @@ function updateNuke(dt) {
   if (cityBackT > 0) { cityBackT -= dt; if (cityBackT <= 0) { cityBackT = 0; setCityGone(false); showBanner('🏙 건물이 다시 생겼어요', 2); } }
 }
 tapButton('nukeBtn', () => dropNuke());
+// ---------- 📋 파괴 목록 (2026-12-06 아이가 고름: 부수기 임무 5개 / 도시 건물(운영자만 ☢)·차 부수기·부수는 기계·점프대 / 하나 할 때마다 300원, 다 하면 2,000원 + 축하 폭죽) ----------
+const MISSION_PAY = 300, MISSION_BONUS = 2000, FAST_HIT = 22;   // 하나 할 때 · 다 했을 때 · 빠르게 박기 기준(초속 22m ≈ 80km/h)
+const MISSION_KINDS = {
+  wreck: n => '🚗 차 ' + n + '대 부수기',
+  big:   n => '🚌 큰 차(버스·트럭) ' + n + '대 부수기',
+  fast:  () => '💨 80km/h로 달리다 차 부수기',
+  crush: () => '🔨 부수는 기계로 차 납작하게',
+  jump:  n => '🛫 점프대로 ' + n + '번 날기',
+  nuke:  () => '☢ 도시 건물 다 없애기',
+};
+let missionParties = 0, missionNextT = 0, prevGround = true, prevOnRamp = false;
+function missionText(m) { return MISSION_KINDS[m.k](m.n); }
+function genMissions() {
+  const R = a => a[Math.floor(Math.random() * a.length)];
+  const list = [];
+  if (account && account.op && boxes.some(b => b.bld)) list.push({ k: 'nuke', n: 1, got: 0 });
+  const can = { wreck: true, big: cars.some(c => !c.isPlayer && !c.bot && c.spec.mass >= 3), fast: true, crush: true, jump: ramps.length > 0 };
+  const pool = Object.keys(can).filter(k => can[k]).sort(() => Math.random() - 0.5);
+  const N = { wreck: () => R([3, 5, 8]), big: () => R([1, 2]), fast: () => 1, crush: () => 1, jump: () => R([2, 3]) };
+  for (const k of pool) if (list.length < 5) list.push({ k, n: N[k](), got: 0 });
+  while (list.length < 5) list.push({ k: 'wreck', n: 10, got: 0 });
+  return list;
+}
+function ensureMissions() {
+  const op = account && account.op;
+  if (save.missions && !(Array.isArray(save.missions.list) && save.missions.list.length === 5 && save.missions.list.every(m => m && MISSION_KINDS[m.k] && m.n > 0))) save.missions = null;   // 이상하면 새로
+  if (save.missions && !op) save.missions.list = save.missions.list.map(m => m.k === 'nuke' ? { k: 'wreck', n: 5, got: 0 } : m);   // 운영자가 아니면 ☢ 대신
+  if (!save.missions) { save.missions = { round: 1, list: genMissions() }; saveNow(); }
+  renderMissions();
+}
+function renderMissions() {
+  if (!save.missions) return;
+  const L = save.missions.list, done = L.filter(m => m.done).length;
+  $('missionBox').innerHTML = '<div class="mhead">📋 파괴 목록 ' + done + '/5</div>' + L.map(m => '<div class="mrow' + (m.done ? ' done' : '') + '">' + (m.done ? '✅ ' : '⬜ ') + missionText(m) + (m.n > 1 && !m.done ? ' (' + m.got + '/' + m.n + ')' : '') + '</div>').join('');
+  $('missionChip').textContent = '📋 ' + done + '/5';
+}
+function missionEvent(kind) {
+  if (!save.missions || state !== 'play' || chal || race || missionNextT > 0) return;   // 60초 도전·도시 경주 중엔 안 셈
+  let changed = false;
+  for (const m of save.missions.list) if (!m.done && m.k === kind) {
+    m.got = Math.min(m.n, m.got + 1); changed = true;
+    if (m.got >= m.n) { m.done = true; addMoney(MISSION_PAY); showBanner('✅ ' + missionText(m) + ' 완료! +' + MISSION_PAY + '원', 2.4); }
+  }
+  if (!changed) return;
+  if (save.missions.list.every(m => m.done)) {
+    addMoney(MISSION_BONUS); missionParties++; missionNextT = 3;
+    showBanner('🎉 파괴 목록 다 했어요! +' + MISSION_BONUS.toLocaleString() + '원', 3, true);
+    missionFireworks();
+  }
+  saveNow(); renderMissions();
+}
+function missionFireworks() {   // 축하 폭죽: 내 차 위로 펑펑
+  const colors = [0xf43f5e, 0xfacc15, 0x22d3ee, 0xa3e635, 0xc084fc, 0xfb923c];
+  for (let k = 0; k < 6; k++) setTimeout(() => {
+    if (!player) return;
+    const x = player.x + (Math.random() - 0.5) * 16, z = player.z + (Math.random() - 0.5) * 16, y = player.y + 10 + Math.random() * 6, c = colors[k % colors.length];
+    for (let j = 0; j < 22; j++) { const a = j / 22 * Math.PI * 2; emit(firePool, x, y, z, { color: c, life: 0.9, s0: 1.2, s1: 0.3, a: 1, vx: Math.cos(a) * 9, vy: (Math.random() - 0.3) * 8, vz: Math.sin(a) * 9 }); }
+    playTick(k % 2 === 0);
+  }, k * 220);
+}
+function rampAt(x, z) {
+  for (const r of ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.sa + dz * r.ca, w = dx * r.ca - dz * r.sa; if (Math.abs(u) < r.len / 2 + 0.5 && Math.abs(w) < r.wid / 2) return true; }
+  return false;
+}
+function updateMissions(dt) {
+  if (missionNextT > 0) { missionNextT -= dt; if (missionNextT <= 0) { missionNextT = 0; save.missions = { round: (save.missions ? save.missions.round : 0) + 1, list: genMissions() }; saveNow(); renderMissions(); showBanner('📋 새 파괴 목록이 나왔어요!', 2.2); } }
+  if (!player || state !== 'play') return;
+  if (prevGround && !player.onGround && prevOnRamp && Math.hypot(player.vx, player.vz) > 8) missionEvent('jump');   // 점프대 끝에서 붕
+  if (player.onGround) prevOnRamp = rampAt(player.x, player.z);
+  prevGround = player.onGround;
+}
+$('missionChip').addEventListener('click', () => $('missionBox').classList.toggle('open'));
+$('missionBox').addEventListener('click', () => $('missionBox').classList.remove('open'));
 function fireGun() {
   if (!canFire() || fireT > 0) return false;
   fireT = FIRE_GAP;
@@ -3406,6 +3496,7 @@ function updateShots(dt) {
   const bb = $('bombBtn'); bb.classList.toggle('hidden', !(jet && !player.onGround)); bb.classList.toggle('wait', bombT > 0);
   updateBombs(dt);
   updateNuke(dt);
+  updateMissions(dt);
   for (const s of shots.slice()) {
     const n = 3;   // 빠르니까 잘게 나눠 움직임 (얇은 벽을 지나치지 않게)
     let gone = false;
@@ -4555,6 +4646,7 @@ function start() {
   initAudio();
   state = 'play';
   setTimeout(checkGifts, 600);   // 👑 운영자가 보낸 돈 알림
+  ensureMissions();   // 📋 파괴 목록
   showFlyHint();
   $('title').classList.add('hidden');
   $('hud').classList.remove('hidden');
