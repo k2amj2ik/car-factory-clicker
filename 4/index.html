@@ -553,6 +553,7 @@ const circles = [];   // 부딪히는 동그라미 {x,z,r,h}
 const ramps = [];     // 점프대 {x,z,a,len,wid,h}
 const plateaus = [];  // 살짝 높은 바닥(인도) {x0,x1,z0,z1,h}
 const mounds = [];    // 둥근 흙더미 {x,z,r,h}
+const hills = [];     // ⛰ 풀밭 언덕 {x,z,r,h} (2026-12-06 아이가 고름: 빨리 달리면 꼭대기에서 붕 뜸)
 const props = [];     // 부딪히면 날아가는 물건 (고깔·드럼통·나무 상자)
 const spinners = [];  // 천천히 도는 것 (크레인 팔)
 const mapDraw = [];   // 작은 지도에 그릴 것
@@ -660,6 +661,19 @@ function addMound(x, z, r, h, color = 0xb08850) {
   mounds.push({ x, z, r, h });
   mapDraw.push({ t: 'dot', x, z, r, c: '#a07a45' });
 }
+
+// ⛰ 풀밭 언덕: 가장자리는 평평하게 시작해 꼭대기는 둥근 모양 → 천천히 가면 붙어서 넘고, 빨리 가면 꼭대기에서 붕 뜸
+function hillH(h, r, d) { return d >= r ? 0 : h * (1 + Math.cos(Math.PI * d / r)) / 2; }
+function addHill(x, z, r, h) {
+  const pts = [];
+  for (let i = 0; i <= 24; i++) { const d = r * i / 24; pts.push(new THREE.Vector2(d, hillH(h, r, d))); }
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts.reverse(), 32), new THREE.MeshLambertMaterial({ color: 0x4e9a35 }));
+  m.position.set(x, 0.01, z);
+  world.add(m);
+  hills.push({ x, z, r, h });
+  mapDraw.push({ t: 'dot', x, z, r, c: '#4e9a35', hill: true });
+}
+function onHill(x, z) { for (const q of hills) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < q.r * q.r) return true; return false; }
 
 // ---------- 부딪히면 날아가는 물건 (공사장) ----------
 //  r = 부딪히는 크기 · ext = 바닥에서 가운데까지 · mass = 무게 · money = 처음 부딪히면 버는 돈 · lie = 넘어졌을 때 높이
@@ -836,6 +850,12 @@ function buildFields() {
   addRamp(-150, 150, Math.PI / 2, 16, 9, 4);
   addRamp(90, -3, 0, 14, 10, 3.5);
 
+  // ⛰ 언덕 (가운데 x, z, 반지름, 높이)
+  addHill(-110, 40, 22, 4);
+  addHill(-60, 145, 20, 3.6);
+  addHill(-170, -40, 22, 4.5);
+  addHill(-50, -150, 24, 5);
+
   // 벽·기둥
   addWall(-112, -110, -42, 2, 2.6);
   addWall(-72, -50, -31, -29, 2.6);
@@ -861,6 +881,7 @@ function buildFields() {
     if (trees.some(t => Math.hypot(x - t[0], z - t[1]) < 7)) continue;
     trees.push([x, z, 0.8 + rnd() * 0.6]);
   }
+  for (let i = trees.length - 1; i >= 0; i--) if (onHill(trees[i][0], trees[i][1])) trees.splice(i, 1);   // 언덕 위 나무는 안 심음 (고르는 차례는 예전 그대로)
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.45, 2.4, 8), lam(0x8b5a2b), trees.length);
   const leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 5, 9), lam(0x2f7d32), trees.length);
   const o = new THREE.Object3D();
@@ -1373,7 +1394,7 @@ function buildWorld(n) {
   scene.remove(world);
   world.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   world = new THREE.Group(); scene.add(world);
-  for (const a of [boxes, circles, ramps, plateaus, mounds, props, spinners, mapDraw, ices, craters]) a.length = 0;
+  for (const a of [boxes, circles, ramps, plateaus, mounds, hills, props, spinners, mapDraw, ices, craters]) a.length = 0;
   cityBackT = 0; clearNuke();   // ☢ 새 맵은 건물이 다 있음
   const M = MAPS[n];
   seed = M.seed;
@@ -1415,6 +1436,10 @@ function groundAt(x, z) {
   for (const m of mounds) {
     const dx = x - m.x, dz = z - m.z, d2 = dx * dx + dz * dz, rr = m.r * m.r;
     if (d2 < rr) { const hh = m.h * (1 - d2 / rr); if (hh > g) g = hh; }
+  }
+  for (const q of hills) {
+    const dx = x - q.x, dz = z - q.z, d2 = dx * dx + dz * dz;
+    if (d2 < q.r * q.r) { const hh = hillH(q.h, q.r, Math.sqrt(d2)); if (hh > g) g = hh; }
   }
   for (const c of craters) {
     const dx = x - c.x, dz = z - c.z, d2 = dx * dx + dz * dz, R = c.r * 1.5;
@@ -2714,6 +2739,8 @@ function moveCar(car, dt) {
       hitStatic(car, -car.vx / sp, -car.vz / sp, 0, car.x + car.vx / sp * 2, car.z + car.vz / sp * 2);
     } else if (car.y - g > 0.45) {       // 점프대 끝에서 날아오름
       car.onGround = false; car.vy = Math.max(0, car.groundVy);
+    } else if (hills.length && (g - car.y) / dt < car.groundVy - gravity * dt && car.groundVy - (g - car.y) / dt > 0.8 && onHill(car.x, car.z)) {
+      car.onGround = false; car.vy = car.groundVy;   // ⛰ 언덕 꼭대기에서 붕 (빠를수록 높이·멀리)
     } else {
       car.groundVy += ((g - car.y) / dt - car.groundVy) * 0.5;
       car.y = g;
