@@ -2534,7 +2534,7 @@ function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸
   else vf -= Math.sign(vf) * Math.min(Math.abs(vf), (car.onGround ? 3 : 1.2) * dt);
   vl *= Math.exp(-6 * dt);   // 옆으로 안 미끄러짐
   car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
-  car.w = car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 6 + (car.onGround ? 0 : 0.4)) * (vf < -0.5 ? -1 : 1);
+  car.w = -car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 6 + (car.onGround ? 0 : 0.4)) * (vf < -0.5 ? -1 : 1);   // 2026-12-06 고침: 땅 위 차(moveCar)와 같은 쪽으로 (전엔 반대로 돌았음)
   car.h += car.w * dt;
   const nfx = Math.sin(car.h), nfz = Math.cos(car.h), nrx = -Math.cos(car.h), nrz = Math.sin(car.h);
   car.vx = vf * nfx + vl * nrx; car.vz = vf * nfz + vl * nrz; car.vf = vf;
