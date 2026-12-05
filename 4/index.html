@@ -73,6 +73,35 @@
   #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:170px; color:#fff; font-size:12px;
     background:rgba(0,0,0,.5); padding:2px 6px; border-radius:6px; }
 
+  #titleMoney { font-size:18px; font-weight:800; color:#b45309; margin:0 0 12px; }
+  #shopBtnTitle { font-size:24px; font-weight:800; padding:12px 26px; margin-left:12px; border-radius:18px; border:4px solid #1f2937;
+    background:#bbf7d0; color:#1f2937; box-shadow:0 6px 0 #1f2937; vertical-align:top; }
+  #shopBtnTitle:active { transform:translateY(4px); box-shadow:0 2px 0 #1f2937; }
+  #shopBtn { background:#bbf7d0 !important; }
+  /* 상점 */
+  #shop { position:absolute; inset:0; z-index:30; background:rgba(17,24,39,.6); display:flex; align-items:center; justify-content:center; }
+  #shopBox { background:#fff; border:5px solid #1f2937; border-radius:24px; width:94vw; max-width:960px; max-height:92%;
+    display:flex; flex-direction:column; box-shadow:0 8px 0 #1f2937; overflow:hidden; }
+  #shopHead { display:flex; align-items:center; padding:10px 18px; border-bottom:3px solid #e5e7eb; }
+  #shopHead b { font-size:26px; margin-right:16px; }
+  #shopMoney { font-size:20px; font-weight:800; color:#b45309; flex:1; }
+  #shopClose { font-size:18px; font-weight:800; padding:8px 20px; border-radius:12px; border:3px solid #1f2937; background:#e5e7eb;
+    color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #shopMsg { padding:6px 18px 0; min-height:22px; font-weight:800; color:#15803d; font-size:17px; }
+  #shopList { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; padding:8px 18px 18px; overflow-y:auto;
+    -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+  #shopList, #shopList * { touch-action:pan-y; }
+  .card { border:3px solid #d1d5db; border-radius:18px; padding:10px 8px; text-align:center; background:#f9fafb; }
+  .card.riding { border-color:#16a34a; background:#f0fdf4; }
+  .card .ic { font-size:42px; line-height:1.15; }
+  .card .nm { font-size:18px; font-weight:900; margin:2px 0 6px; color:#111827; }
+  .card .st { font-size:13px; color:#374151; margin:3px 0; line-height:1.35; }
+  .card .sv { color:#f59e0b; letter-spacing:1px; font-size:15px; }
+  .card .buy { margin-top:8px; width:100%; font-size:16px; font-weight:900; padding:9px 4px; border-radius:12px; border:3px solid #1f2937;
+    background:#facc15; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  .card .buy.ride { background:#bbf7d0; }
+  .card .buy:disabled { background:#e5e7eb; color:#6b7280; box-shadow:none; border-color:#9ca3af; }
+  .card .buy.need { font-size:14px; }
   #rotate { position:absolute; inset:0; z-index:50; background:#111827; color:#fff; display:none; align-items:center;
     justify-content:center; text-align:center; font-size:24px; font-weight:800; line-height:1.6; }
   #rotate.show { display:flex; }
@@ -91,6 +120,11 @@
     #banner { font-size:22px; }
     #pop { top:70px; font-size:18px; }
     #fps { top:118px; }
+    #titleMoney { font-size:14px; margin-bottom:8px; } #shopBtnTitle { font-size:19px; padding:8px 18px; }
+    #shopHead { padding:5px 12px; } #shopHead b { font-size:19px; } #shopMoney { font-size:16px; } #shopClose { font-size:15px; padding:5px 14px; }
+    #shopMsg { font-size:14px; min-height:18px; padding-top:3px; }
+    #shopList { gap:8px; padding:6px 12px 12px; } .card { padding:6px; } .card .ic { font-size:28px; } .card .nm { font-size:15px; }
+    .card .st { font-size:11px; } .card .buy { font-size:13px; padding:6px 2px; }
   }
 </style>
 </head>
@@ -104,7 +138,7 @@
     <div id="dmgWrap">부서짐<span id="dmgBar"><span id="dmgFill" style="display:block"></span></span><span id="dmgPct">0%</span></div>
   </div>
   <div id="topRight">
-    <button id="viewBtn">👁 1인칭</button><button id="newBtn">🔄 새 차</button><button id="soundBtn">🔊</button>
+    <button id="viewBtn">👁 1인칭</button><button id="newBtn">🔄 새 차</button><button id="shopBtn">🛒 상점</button><button id="soundBtn">🔊</button>
   </div>
   <div id="meter"><b id="rpm">900</b> rpm &nbsp;&nbsp; <i id="kmh">0</i> km/h</div>
   <button class="pad" id="bLeft">◀</button>
@@ -120,8 +154,17 @@
   <div id="titleBox">
     <h1>부수기</h1>
     <p>풀밭과 도시를 달리며 벽·나무·다른 차·<b>부수는 기계</b>에 부딪혀 봐!<br>많이 부술수록 돈이 쌓여요. 완전히 부서지면 새 차가 나와요.</p>
-    <button id="startBtn">시작</button>
+    <div id="titleMoney"></div>
+    <button id="startBtn">시작</button><button id="shopBtnTitle">🛒 상점</button>
     <div class="keys">키보드: ← → 방향 · ↑ 액셀 · ↓ 브레이크 · V 시점 바꾸기 · R 새 차</div>
+  </div>
+</div>
+
+<div id="shop" class="hidden">
+  <div id="shopBox">
+    <div id="shopHead"><b>🛒 상점</b><span id="shopMoney"></span><button id="shopClose">닫기</button></div>
+    <div id="shopMsg"></div>
+    <div id="shopList"></div>
   </div>
 </div>
 
@@ -432,78 +475,212 @@ function groundAt(x, z) {
 }
 
 // =========================================================
-//  자동차 만들기
+//  탈것 종류 (상점) — 숫자를 바꾸면 탈것 느낌이 바뀜
+//  top = 최고 속도(m/초, ×3.6 = km/h) · accel = 빨라지는 힘 · armor = 튼튼함(클수록 덜 부서짐)
+//  mass = 무게(무거우면 다른 차를 잘 밀고 잘 부숨) · turn = 방향 바꾸는 빠르기
 // =========================================================
-function makeCar(color) {
+const VEHICLES = {
+  car:   { name: '빨간 자동차', icon: '🚗', price: 0,    color: 0xdc2626, top: 30, accel: 9,  armor: 1,   mass: 1,    turn: 1.5,
+           circles: [1.25, -1.25], r: 1.0, height: 1.75, eye: [-0.42, 1.68, -0.3], look: [-0.42, 1.4, 12], cam: [8, 3.4], hood: [1.4, 1.1], pitch: 1, blob: [1.25, 2.4] },
+  rc:    { name: 'RC카', icon: '🕹️', price: 300,  color: 0x22c55e, top: 22, accel: 14, armor: 0.4, mass: 0.25, turn: 2.3,
+           circles: [0.55, -0.55], r: 0.45, height: 0.8, eye: [0, 0.6, 0.75], look: [0, 0.45, 12], cam: [4, 1.7], hood: [0.6, 0.5], pitch: 2.2, blob: [0.6, 1.1] },
+  bike:  { name: '오토바이', icon: '🏍️', price: 800,  color: 0x1d4ed8, top: 40, accel: 14, armor: 0.6, mass: 0.5,  turn: 1.9, steerAxis: 'y',
+           circles: [0.8, -0.8], r: 0.5, height: 1.8, eye: [0, 1.95, -0.45], look: [0, 1.5, 12], cam: [6, 2.6], hood: [0.5, 0.9], pitch: 1.5, blob: [0.5, 1.3] },
+  truck: { name: '트럭', icon: '🚚', price: 1500, color: 0xf59e0b, top: 26, accel: 6,  armor: 2.2, mass: 3,    turn: 1.1,
+           circles: [2.3, 0, -2.3], r: 1.3, height: 3.3, eye: [-0.6, 2.62, 2.2], look: [-0.6, 2.25, 14], cam: [12, 5], hood: [3.2, 1.6], pitch: 0.7, blob: [1.5, 4.2] },
+  bus:   { name: '버스', icon: '🚌', price: 2500, color: 0xfacc15, top: 24, accel: 5,  armor: 2.5, mass: 3.5,  turn: 0.9,
+           circles: [3.9, 1.3, -1.3, -3.9], r: 1.35, height: 3.4, eye: [-0.75, 2.62, 4.35], look: [-0.75, 2.2, 16], cam: [14, 5.5], hood: [5, 1.2], pitch: 0.6, blob: [1.6, 6] },
+  s4:    { name: 'S4 경주차', icon: '🏎️', price: 4000, color: 0x2563eb, top: 50, accel: 16, armor: 0.9, mass: 0.9,  turn: 1.7,
+           circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.3, blob: [1.1, 2.7] },
+  s1:    { name: 'S1 경주차', icon: '🏎️', price: 6000, color: 0xdc2626, top: 61, accel: 20, armor: 0.9, mass: 0.9,  turn: 1.7,
+           circles: [1.6, -1.6], r: 0.85, height: 1.15, eye: [0, 1.02, -0.12], look: [0, 0.85, 12], cam: [8, 3], hood: [-1.6, 0.9], pitch: 1.4, blob: [1.1, 2.7] },
+};
+const VEHICLE_ORDER = ['car', 'rc', 'bike', 'truck', 'bus', 's4', 's1'];
+if (!Array.isArray(save.owned)) save.owned = ['car'];
+if (!save.owned.includes('car')) save.owned.unshift('car');
+if (!VEHICLES[save.current] || !save.owned.includes(save.current)) save.current = 'car';
+
+// ---------- 탈것 모양 만들기 도우미 ----------
+function segBox(w, h, l) {
+  return new THREE.BoxGeometry(w, h, l, Math.max(2, Math.round(w * 3)), Math.max(2, Math.round(h * 3)), Math.max(2, Math.round(l * 3)));
+}
+function part(g, geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }
+function glass(g, w, h, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lam(0x1e3a5f)); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m;
+}
+const tireMat = lam(0x1f2937), hubMat = lam(0xd1d5db);
+function addWheel(g, wheels, x, y, z, r, w, front, side, end) {
+  const pivot = new THREE.Group(); pivot.position.set(x, y, z);
+  const spin = new THREE.Group(); pivot.add(spin);
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), tireMat); tire.rotation.z = Math.PI / 2; spin.add(tire);
+  const hub = new THREE.Mesh(new THREE.BoxGeometry(w * 1.06, r * 1.2, r * 0.28), hubMat); spin.add(hub);
+  g.add(pivot);
+  wheels.push({ pivot, spin, front, side, end, r });
+}
+function addSteerWheel(g, x, y, z, r, tilt) {
+  const holder = new THREE.Group(); holder.position.set(x, y, z); holder.rotation.x = tilt; g.add(holder);
+  const steer = new THREE.Group(); holder.add(steer);
+  steer.add(new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.2, 8, 22), lam(0x050505)));
+  steer.add(new THREE.Mesh(new THREE.BoxGeometry(r * 1.86, r * 0.27, 0.03), lam(0x334155)));
+  const s2 = new THREE.Mesh(new THREE.BoxGeometry(r * 0.27, r * 0.93, 0.03), lam(0x334155)); s2.position.y = -r * 0.47; steer.add(s2);
+  return steer;
+}
+function lights(g, xs, y, zf, zb, w, h) {
+  for (const x of xs) {
+    part(g, new THREE.BoxGeometry(w, h, 0.06), lam(0xfef9c3), x, y, zf);
+    if (zb !== null) part(g, new THREE.BoxGeometry(w, h * 0.9, 0.06), lam(0xb91c1c), x, y, zb);
+  }
+}
+
+// 자동차 (RC카는 같은 모양을 작게: s = 크기)
+function buildCar(g, color, s, rc) {
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const doorMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(0.82) });
+  const body = part(g, new THREE.BoxGeometry(2 * s, 0.7 * s, 4.2 * s, 6, 3, 12), mat, 0, 0.78 * s, 0);
+  const cab = part(g, new THREE.BoxGeometry(1.7 * s, 0.62 * s, 2.0 * s, 5, 2, 6), mat, 0, 1.44 * s, -0.25 * s);
+  glass(g, 1.5 * s, 0.48 * s, 0, 1.46 * s, 0.765 * s, 0);
+  glass(g, 1.5 * s, 0.45 * s, 0, 1.46 * s, -1.265 * s, Math.PI);
+  for (const sd of [-1, 1]) glass(g, 1.7 * s, 0.42 * s, sd * 0.855 * s, 1.47 * s, -0.25 * s, sd * Math.PI / 2);
+  const doors = [-1, 1].map(sd => part(g, new THREE.BoxGeometry(0.07 * s, 0.52 * s, 1.2 * s), doorMat, sd * 1.03 * s, 0.84 * s, -0.15 * s));
+  const bumpers = [1, -1].map(sd => part(g, new THREE.BoxGeometry(1.95 * s, 0.28 * s, 0.24 * s), lam(0x9ca3af), 0, 0.55 * s, sd * 2.17 * s));
+  lights(g, [-0.62 * s, 0.62 * s], 0.92 * s, 2.11 * s, -2.11 * s, 0.42 * s, 0.18 * s);
+  const wheels = [];
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]])
+    addWheel(g, wheels, sx * 0.98 * s, 0.42 * s, sz * 1.35 * s, 0.42 * s, 0.34 * s, sz > 0, sx, sz);
+  let steer;
+  if (rc) {
+    // 안테나
+    part(g, new THREE.CylinderGeometry(0.012, 0.012, 0.6, 6), lam(0x111827), 0.25, 0.95, -0.45);
+    part(g, new THREE.SphereGeometry(0.03, 8, 6), lam(0xef4444), 0.25, 1.25, -0.45);
+    steer = new THREE.Group(); g.add(steer);
+  } else {
+    part(g, new THREE.BoxGeometry(1.6, 0.22, 0.36), lam(0x6b7280), 0, 1.1, 0.58);
+    steer = addSteerWheel(g, -0.42, 1.27, 0.33, 0.15, -0.45);
+  }
+  return { body, cab, doors, bumpers, wheels, steer };
+}
+
+// 트럭 (앞 운전칸 + 뒤 짐칸)
+function buildTruck(g, color) {
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const doorMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(0.82) });
+  part(g, new THREE.BoxGeometry(2.3, 0.4, 7.4), lam(0x374151), 0, 0.85, -0.1);
+  const body = part(g, segBox(2.5, 2.3, 5.0), lam(0xe5e7eb), 0, 2.15, -1.35);
+  const cab = part(g, segBox(2.4, 2.2, 2.0), mat, 0, 1.95, 2.35);
+  glass(g, 2.1, 0.85, 0, 2.45, 3.36, 0);
+  for (const sd of [-1, 1]) glass(g, 1.1, 0.7, sd * 1.21, 2.45, 2.55, sd * Math.PI / 2);
+  const doors = [-1, 1].map(sd => part(g, new THREE.BoxGeometry(0.07, 0.95, 1.1), doorMat, sd * 1.23, 1.55, 2.45));
+  const bumpers = [part(g, new THREE.BoxGeometry(2.45, 0.38, 0.26), lam(0x9ca3af), 0, 0.85, 3.48),
+                   part(g, new THREE.BoxGeometry(2.5, 0.3, 0.22), lam(0x9ca3af), 0, 0.95, -3.95)];
+  lights(g, [-0.85, 0.85], 1.25, 3.37, -3.87, 0.38, 0.22);
+  const wheels = [];
+  for (const sx of [-1, 1]) {
+    addWheel(g, wheels, sx * 1.05, 0.6, 2.45, 0.6, 0.45, true, sx, 1);
+    addWheel(g, wheels, sx * 1.05, 0.6, -1.1, 0.6, 0.45, false, sx, -1);
+    addWheel(g, wheels, sx * 1.05, 0.6, -2.7, 0.6, 0.45, false, sx, -1);
+  }
+  part(g, new THREE.BoxGeometry(2.2, 0.3, 0.4), lam(0x6b7280), 0, 2.12, 3.1);
+  const steer = addSteerWheel(g, -0.6, 2.3, 2.78, 0.19, -0.9);
+  return { body, cab, doors, bumpers, wheels, steer };
+}
+
+// 버스 (길쭉한 상자 + 긴 창문)
+function buildBus(g, color) {
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const body = part(g, segBox(2.6, 2.5, 10.8), mat, 0, 1.95, 0);
+  const cab = part(g, segBox(2.5, 0.25, 10.4), lam(0xf8fafc), 0, 3.32, 0);
+  for (const sd of [-1, 1]) glass(g, 9.4, 0.9, sd * 1.31, 2.5, -0.2, sd * Math.PI / 2);
+  glass(g, 2.3, 1.1, 0, 2.4, 5.41, 0);
+  glass(g, 2.2, 0.8, 0, 2.5, -5.41, Math.PI);
+  const sign = part(g, new THREE.PlaneGeometry(1.6, 0.3), lam(0x111827), 0, 3.0, 5.42);
+  sign.material = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const doorMat = lam(0x334155);
+  const doors = [part(g, new THREE.BoxGeometry(0.07, 1.7, 1.1), doorMat, -1.33, 1.65, 3.7),
+                 part(g, new THREE.BoxGeometry(0.07, 1.7, 1.0), doorMat, 1.33, 1.65, -3.0)];
+  const bumpers = [part(g, new THREE.BoxGeometry(2.6, 0.36, 0.26), lam(0x9ca3af), 0, 0.8, 5.5),
+                   part(g, new THREE.BoxGeometry(2.6, 0.36, 0.26), lam(0x9ca3af), 0, 0.8, -5.5)];
+  lights(g, [-0.9, 0.9], 1.15, 5.41, -5.41, 0.4, 0.22);
+  const wheels = [];
+  for (const sx of [-1, 1]) {
+    addWheel(g, wheels, sx * 1.15, 0.6, 3.6, 0.6, 0.42, true, sx, 1);
+    addWheel(g, wheels, sx * 1.15, 0.6, -3.4, 0.6, 0.42, false, sx, -1);
+  }
+  part(g, new THREE.BoxGeometry(2.4, 0.3, 0.45), lam(0x6b7280), 0, 2.12, 5.1);
+  const steer = addSteerWheel(g, -0.75, 2.3, 4.85, 0.2, -0.95);
+  return { body, cab, doors, bumpers, wheels, steer };
+}
+
+// 오토바이 (바퀴 2개 + 타는 사람)
+function buildBike(g, color) {
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const body = part(g, segBox(0.45, 0.45, 1.4), mat, 0, 0.88, 0.05);
+  part(g, new THREE.BoxGeometry(0.38, 0.12, 0.75), lam(0x111827), 0, 1.16, -0.4);
+  part(g, new THREE.BoxGeometry(0.3, 0.3, 0.5), lam(0x6b7280), 0, 0.55, -0.1);   // 엔진
+  const cab = part(g, segBox(0.55, 0.75, 0.42), lam(0x374151), 0, 1.6, -0.4);   // 타는 사람 몸
+  const helmet = part(g, new THREE.SphereGeometry(0.21, 14, 10), mat, 0, 2.15, -0.35);   // 헬멧 (1인칭에서는 숨김)
+  const wheels = [];
+  addWheel(g, wheels, 0, 0.4, 0.85, 0.4, 0.14, true, 0, 1);
+  addWheel(g, wheels, 0, 0.4, -0.8, 0.4, 0.16, false, 0, -1);
+  // 핸들 (방향 따라 돌아감)
+  const steer = new THREE.Group(); steer.position.set(0, 1.28, 0.55); g.add(steer);
+  steer.add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.05), lam(0x111827)));
+  for (const sd of [-1, 1]) { const grip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.07), lam(0x050505)); grip.position.x = sd * 0.42; steer.add(grip); }
+  const fork = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.06), lam(0x9ca3af)); fork.position.set(0, -0.45, 0.15); fork.rotation.x = 0.35; steer.add(fork);
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.05), lam(0xfef9c3)); lamp.position.set(0, -0.16, 0.22); steer.add(lamp);
+  const bumpers = [part(g, new THREE.BoxGeometry(0.18, 0.06, 0.5), mat, 0, 0.86, 0.85),
+                   part(g, new THREE.BoxGeometry(0.2, 0.06, 0.5), mat, 0, 0.86, -0.85)];
+  return { body, cab, doors: [], bumpers, wheels, steer, hideFP: [helmet] };
+}
+
+// 경주차 S4·S1 (바퀴가 드러난 낮은 차)
+function buildFormula(g, color) {
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const body = part(g, segBox(1.0, 0.42, 4.4), mat, 0, 0.48, 0.1);
+  part(g, new THREE.BoxGeometry(0.5, 0.26, 1.0), mat, 0, 0.42, 2.7);                       // 코
+  part(g, new THREE.BoxGeometry(0.16, 0.02, 4.2), lam(0xffffff), 0, 0.7, 0.3);            // 흰 줄
+  const cab = part(g, segBox(0.75, 0.45, 1.5), mat, 0, 0.9, -1.0);                          // 엔진 덮개
+  part(g, new THREE.SphereGeometry(0.2, 14, 10), lam(0xfde047), 0, 0.98, -0.12);            // 헬멧
+  const bumpers = [part(g, new THREE.BoxGeometry(1.9, 0.07, 0.45), lam(0x111827), 0, 0.25, 3.0),
+                   part(g, new THREE.BoxGeometry(1.5, 0.07, 0.5), mat, 0, 1.18, -2.2)];
+  for (const sd of [-0.4, 0.4]) part(g, new THREE.BoxGeometry(0.05, 0.5, 0.2), lam(0x111827), sd, 0.9, -2.2);
+  const doors = [-1, 1].map(sd => part(g, new THREE.BoxGeometry(0.4, 0.34, 1.5), mat, sd * 0.7, 0.45, -0.4));
+  const wheels = [];
+  for (const sx of [-1, 1]) {
+    addWheel(g, wheels, sx * 0.95, 0.42, 1.6, 0.42, 0.42, true, sx, 1);
+    addWheel(g, wheels, sx * 0.95, 0.46, -1.55, 0.46, 0.5, false, sx, -1);
+  }
+  const steer = addSteerWheel(g, 0, 0.74, 0.5, 0.09, -0.3);
+  return { body, cab, doors, bumpers, wheels, steer };
+}
+
+function makeVehicle(type, color) {
+  const spec = VEHICLES[type];
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';
-  const mat = new THREE.MeshLambertMaterial({ color });
-  const c = new THREE.Color(color);
-  const doorMat = new THREE.MeshLambertMaterial({ color: c.clone().multiplyScalar(0.82) });
-  const glass = lam(0x1e3a5f);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.7, 4.2, 6, 3, 12), mat);
-  body.position.y = 0.78; g.add(body);
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 2.0, 5, 2, 6), mat);
-  cab.position.set(0, 1.44, -0.25); g.add(cab);
-  // 창문 (밖에서만 보임 → 운전석에서는 앞이 보임)
-  const winF = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.48), glass); winF.position.set(0, 1.46, 0.765); g.add(winF);
-  const winB = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.45), glass); winB.position.set(0, 1.46, -1.265); winB.rotation.y = Math.PI; g.add(winB);
-  for (const s of [-1, 1]) {
-    const ws = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), glass);
-    ws.position.set(s * 0.855, 1.47, -0.25); ws.rotation.y = s * Math.PI / 2; g.add(ws);
-  }
-  // 문
-  const doors = [];
-  for (const s of [-1, 1]) {
-    const d = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, 1.2), doorMat);
-    d.position.set(s * 1.03, 0.84, -0.15); g.add(d); doors.push(d);
-  }
-  // 범퍼
-  const bumpers = [];
-  for (const s of [1, -1]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.28, 0.24), lam(0x9ca3af));
-    b.position.set(0, 0.55, s * 2.17); g.add(b); bumpers.push(b);
-  }
-  for (const s of [-1, 1]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.06), lam(0xfef9c3));
-    hl.position.set(s * 0.62, 0.92, 2.11); g.add(hl);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), lam(0xb91c1c));
-    tl.position.set(s * 0.62, 0.92, -2.11); g.add(tl);
-  }
-  // 바퀴 (앞바퀴는 방향 따라 돌아감)
-  const wheels = [];
-  const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 14);
-  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-    const pivot = new THREE.Group(); pivot.position.set(sx * 0.98, 0.42, sz * 1.35);
-    const spin = new THREE.Group(); pivot.add(spin);
-    const tire = new THREE.Mesh(tireGeo, lam(0x1f2937)); tire.rotation.z = Math.PI / 2; spin.add(tire);
-    const hub = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.12), lam(0xd1d5db)); spin.add(hub);
-    g.add(pivot);
-    wheels.push({ pivot, spin, front: sz > 0, side: sx, end: sz });
-  }
-  // 운전석 안 (운전대·계기판) — 1인칭 화면에서 보임
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 0.36), lam(0x6b7280));
-  dash.position.set(0, 1.1, 0.58); g.add(dash);
-  const wheelHolder = new THREE.Group(); wheelHolder.position.set(-0.42, 1.27, 0.33); wheelHolder.rotation.x = -0.45; g.add(wheelHolder);
-  const steer = new THREE.Group(); wheelHolder.add(steer);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 22), lam(0x050505)); steer.add(ring);
-  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.03), lam(0x334155)); steer.add(spoke);
-  const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.03), lam(0x334155)); spoke2.position.y = -0.07; steer.add(spoke2);
+  let v;
+  if (type === 'rc') v = buildCar(g, color, 0.45, true);
+  else if (type === 'truck') v = buildTruck(g, color);
+  else if (type === 'bus') v = buildBus(g, color);
+  else if (type === 'bike') v = buildBike(g, color);
+  else if (type === 's4' || type === 's1') v = buildFormula(g, color);
+  else v = buildCar(g, color, 1, false);
   // 그림자
   const blobGeo = new THREE.CircleGeometry(1, 18); blobGeo.rotateX(-Math.PI / 2);
   const blob = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
-  blob.scale.set(1.25, 1, 2.4);
+  blob.scale.set(spec.blob[0], 1, spec.blob[1]);
   scene.add(blob);
-  for (const m of [body, cab]) m.userData.orig = m.geometry.attributes.position.array.slice();
+  for (const m of [v.body, v.cab]) m.userData.orig = m.geometry.attributes.position.array.slice();
   scene.add(g);
-  return { group: g, body, cab, doors, bumpers, wheels, steer, blob };
+  return Object.assign(v, { group: g, blob });
 }
 
 const cars = [];
-function newCarState(color, x, z, h, isPlayer) {
-  const v = makeCar(color);
+function newCarState(type, color, x, z, h, isPlayer) {
+  const spec = VEHICLES[type];
+  if (color == null) color = spec.color;
+  const v = makeVehicle(type, color);
   const car = Object.assign(v, {
-    color, x, z, y: groundAt(x, z), h, vx: 0, vz: 0, vy: 0, w: 0, onGround: true, groundVy: 0,
+    type, spec, color, x, z, y: groundAt(x, z), h, vx: 0, vz: 0, vy: 0, w: 0, onGround: true, groundVy: 0,
     damage: 0, wrecked: false, wreckT: 0, crushed: 1, isPlayer, steerS: 0, pitch: 0, roll: 0,
     lostWheels: 0, pull: 0, smokeAcc: 0, fireAcc: 0, origin: { x, z, h }, removeAt: 0, spin: 0,
   });
@@ -518,17 +695,17 @@ function removeCar(car) {
 
 // 다른 차들 (부딪혀 부술 수 있음)
 const OTHER_CARS = [
-  [0x2563eb, 74, -130, 0], [0x16a34a, 66, 40, Math.PI], [0xfacc15, 106, -20, Math.PI], [0xffffff, 114, 90, 0],
-  [0x9333ea, 154, -150, 0], [0xf97316, 124, -86, Math.PI / 2], [0x38bdf8, 136, -74, -Math.PI / 2],
-  [0x111827, -96, -12, Math.PI / 2], [0xec4899, -96, -20, Math.PI / 2], [0x6b7280, -96, -28, Math.PI / 2],
-  [0x0d9488, -30, 40, 0.4], [0x7c2d12, -150, 10, 1.2],
+  ['car', 0x2563eb, 74, -130, 0], ['car', 0x16a34a, 66, 40, Math.PI], ['car', 0xfacc15, 106, -20, Math.PI], ['bus', null, 114, 90, 0],
+  ['car', 0x9333ea, 154, -150, 0], ['car', 0xf97316, 124, -86, Math.PI / 2], ['car', 0x38bdf8, 136, -74, -Math.PI / 2],
+  ['car', 0x111827, -96, -12, Math.PI / 2], ['car', 0xec4899, -96, -20, Math.PI / 2], ['car', 0x6b7280, -96, -28, Math.PI / 2],
+  ['car', 0x0d9488, -30, 40, 0.4], ['truck', null, -150, 10, 1.2],
 ];
-for (const o of OTHER_CARS) newCarState(o[0], o[1], o[2], o[3], false);
+for (const o of OTHER_CARS) newCarState(o[0], o[1], o[2], o[3], o[4], false);
 let player = null;
 function spawnPlayer() {
   // 출발 자리 근처에 부서진 차가 있으면 치움
-  for (const c of cars.slice()) if (!c.isPlayer && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 9) removeCar(c);
-  player = newCarState(0xdc2626, SPAWN.x, SPAWN.z, SPAWN.h, true);
+  for (const c of cars.slice()) if (!c.isPlayer && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 12) removeCar(c);
+  player = newCarState(save.current, null, SPAWN.x, SPAWN.z, SPAWN.h, true);
 }
 spawnPlayer();
 
@@ -607,10 +784,10 @@ function toLocal(car, px, pz) {
   const dx = px - car.x, dz = pz - car.z, c = Math.cos(car.h), s = Math.sin(car.h);
   return { x: dx * c - dz * s, z: dx * s + dz * c };
 }
-function dentMesh(mesh, lx, ly, lz, nx, nz, strength) {
+function dentMesh(mesh, lx, ly, lz, nx, nz, strength, sc = 1) {
   const pos = mesh.geometry.attributes.position, a = pos.array, o = mesh.userData.orig;
   const mx = mesh.position.x, my = mesh.position.y, mz = mesh.position.z;
-  const R = 1.45; let changed = false;
+  const R = 1.45 * sc, MAXD = 0.7 * sc; let changed = false;
   for (let i = 0; i < a.length; i += 3) {
     const dx = a[i] + mx - lx, dy = a[i + 1] + my - ly, dz = a[i + 2] + mz - lz;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -619,7 +796,7 @@ function dentMesh(mesh, lx, ly, lz, nx, nz, strength) {
     a[i] += nx * s; a[i + 1] -= s * 0.2; a[i + 2] += nz * s;
     const ex = a[i] - o[i], ey = a[i + 1] - o[i + 1], ez = a[i + 2] - o[i + 2];
     const e = Math.sqrt(ex * ex + ey * ey + ez * ez);
-    if (e > 0.7) { const f = 0.7 / e; a[i] = o[i] + ex * f; a[i + 1] = o[i + 1] + ey * f; a[i + 2] = o[i + 2] + ez * f; }
+    if (e > MAXD) { const f = MAXD / e; a[i] = o[i] + ex * f; a[i + 1] = o[i + 1] + ey * f; a[i + 2] = o[i + 2] + ez * f; }
     changed = true;
   }
   if (changed) { pos.needsUpdate = true; mesh.geometry.computeVertexNormals(); }
@@ -634,6 +811,7 @@ function damageCar(car, amount, px, pz, nx, nz, imp) {
     dentAt(car, px, pz, nx, nz, Math.min(0.35, imp * 0.015));
     return;
   }
+  amount /= car.spec.armor;   // 튼튼한 탈것은 덜 부서짐
   const before = car.damage;
   car.damage = Math.min(100, car.damage + amount);
   const got = car.damage - before;
@@ -657,8 +835,9 @@ function dentAt(car, px, pz, nx, nz, strength) {
   const L = toLocal(car, px, pz);
   const c = Math.cos(car.h), s = Math.sin(car.h);
   const lnx = nx * c - nz * s, lnz = nx * s + nz * c;   // 부딪힌 쪽에서 차 안쪽으로
-  dentMesh(car.body, L.x, 0.8, L.z, lnx, lnz, strength);
-  dentMesh(car.cab, L.x, 1.3, L.z, lnx, lnz, strength * 0.8);
+  const sc = car.type === 'rc' ? 0.45 : car.type === 'bike' ? 0.6 : 1;   // 작은 탈것은 작게 찌그러짐
+  dentMesh(car.body, L.x, car.body.position.y, L.z, lnx, lnz, strength * sc, sc);
+  dentMesh(car.cab, L.x, car.cab.position.y, L.z, lnx, lnz, strength * 0.8 * sc, sc);
 }
 function loseWheel(car, L, nx, nz) {
   let best = null, bd = 1e9;
@@ -695,9 +874,8 @@ function wreck(car, nx, nz) {
 // =========================================================
 function carCircles(car) {
   const fx = Math.sin(car.h), fz = Math.cos(car.h);
-  return [[car.x + fx * 1.25, car.z + fz * 1.25], [car.x - fx * 1.25, car.z - fz * 1.25]];
+  return car.spec.circles.map(o => [car.x + fx * o, car.z + fz * o]);
 }
-const CAR_R = 1.0;
 function hitStatic(car, nx, nz, depth, px, pz) {
   car.x += nx * depth; car.z += nz * depth;
   const vn = car.vx * nx + car.vz * nz;
@@ -713,6 +891,7 @@ function hitStatic(car, nx, nz, depth, px, pz) {
   }
 }
 function collideStatic(car) {
+  const CAR_R = car.spec.r;
   for (const [cx, cz] of carCircles(car)) {
     for (const b of boxes) {
       if (car.y > b.h - 0.3) continue;
@@ -738,24 +917,26 @@ function collideStatic(car) {
 function collideCars() {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const A = cars[i], B = cars[j];
-    if (Math.abs(A.x - B.x) > 6 || Math.abs(A.z - B.z) > 6 || Math.abs(A.y - B.y) > 1.6) continue;
+    if (Math.abs(A.x - B.x) > 12 || Math.abs(A.z - B.z) > 12 || Math.abs(A.y - B.y) > 2.5) continue;
+    const mA = A.spec.mass, mB = B.spec.mass;
     const ca = carCircles(A), cb = carCircles(B);
     for (const pa of ca) for (const pb of cb) {
-      const dx = pb[0] - pa[0], dz = pb[1] - pa[1], d2 = dx * dx + dz * dz, rr = CAR_R * 2;
+      const dx = pb[0] - pa[0], dz = pb[1] - pa[1], d2 = dx * dx + dz * dz, rr = A.spec.r + B.spec.r;
       if (d2 >= rr * rr || d2 < 1e-6) continue;
       const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, depth = rr - d;
-      A.x -= nx * depth / 2; A.z -= nz * depth / 2; B.x += nx * depth / 2; B.z += nz * depth / 2;
+      const ka = mB / (mA + mB), kb = mA / (mA + mB);   // 가벼운 쪽이 더 많이 밀림
+      A.x -= nx * depth * ka; A.z -= nz * depth * ka; B.x += nx * depth * kb; B.z += nz * depth * kb;
       const vrel = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz;
       if (vrel >= 0) continue;
-      const jimp = -1.3 * vrel / 2;
-      A.vx -= jimp * nx; A.vz -= jimp * nz; B.vx += jimp * nx; B.vz += jimp * nz;
+      const jimp = -1.3 * vrel / (1 / mA + 1 / mB);
+      A.vx -= jimp / mA * nx; A.vz -= jimp / mA * nz; B.vx += jimp / mB * nx; B.vz += jimp / mB * nz;
       const imp = -vrel;
       A.w += (rnd() - 0.5) * imp * 0.12; B.w += (rnd() - 0.5) * imp * 0.12;
       if (imp > HIT_SAFE) {
         const px = (pa[0] + pb[0]) / 2, pz = (pa[1] + pb[1]) / 2;
         const dmg = (imp - HIT_SAFE) * HIT_DAMAGE * 0.8;
-        damageCar(A, dmg, px, pz, -nx, -nz, imp);
-        damageCar(B, dmg, px, pz, nx, nz, imp);
+        damageCar(A, dmg * 2 * mB / (mA + mB), px, pz, -nx, -nz, imp);   // 무거운 차에 부딪히면 더 부서짐
+        damageCar(B, dmg * 2 * mA / (mA + mB), px, pz, nx, nz, imp);
         if (A.isPlayer || B.isPlayer) playCrash(imp);
       }
     }
@@ -779,14 +960,14 @@ function moveCar(car, dt) {
   const rx = -Math.cos(car.h), rz = Math.sin(car.h);   // 차의 오른쪽
   let vf = car.vx * fx + car.vz * fz;
   let vl = car.vx * rx + car.vz * rz;
-  const drive = car.isPlayer && !car.wrecked && state === 'play';
+  const drive = car.isPlayer && !car.wrecked && state === 'play' && !shopOpen;
   let throttle = 0;
   if (car.onGround) {
     if (drive) {
-      const maxV = TOP_SPEED * (1 - car.damage / 300) * (car.lostWheels ? 0.8 : 1);
+      const maxV = car.spec.top * (1 - car.damage / 300) * (car.lostWheels ? 0.8 : 1);
       if (ctrl('gas')) {
         throttle = 1;
-        if (vf < -0.3) vf += BRAKE * dt; else vf += ACCEL * Math.max(0, 1 - vf / maxV) * dt;
+        if (vf < -0.3) vf += BRAKE * dt; else vf += car.spec.accel * Math.max(0, 1 - vf / maxV) * dt;
       } else if (ctrl('brake')) {
         if (vf > 0.3) vf -= BRAKE * dt; else vf = Math.max(vf - 6 * dt, -REVERSE_MAX);
       } else {
@@ -795,7 +976,7 @@ function moveCar(car, dt) {
       // 방향 바꾸기
       const want = (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0);
       car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
-      let turn = car.steerS * 1.5 * Math.min(1, Math.abs(vf) / 5) * (1 - 0.45 * Math.min(1, Math.abs(vf) / TOP_SPEED));
+      let turn = car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 5) * (1 - 0.45 * Math.min(1, Math.abs(vf) / car.spec.top));
       turn += car.pull * Math.min(1, Math.abs(vf) / 10);      // 바퀴가 빠지면 한쪽으로 쏠림
       car.h -= turn * Math.sign(vf || 1) * dt;
     } else {
@@ -859,13 +1040,13 @@ function updateCrusher(dt) {
   const goingDown = b < crusher.prevBottom;
   for (const car of cars) {
     if (Math.abs(car.x - crusher.x) > crusher.half || Math.abs(car.z - crusher.z) > crusher.half) continue;
-    const top = car.y + 1.75 * car.crushed;
+    const top = car.y + car.spec.height * car.crushed;
     if (b < top) {
-      const sq = Math.max(0.3, (b - car.y) / 1.75);
+      const sq = Math.max(0.3, (b - car.y) / car.spec.height);
       if (sq < car.crushed) car.crushed = sq;
       if (goingDown && !car.wrecked) {
         const was = car.damage;
-        damageCar(car, 100, car.x, car.z + 1, 0, -1, 30);
+        damageCar(car, 100 * car.spec.armor, car.x, car.z + 1, 0, -1, 30);   // 아무리 튼튼해도 납작
         if (car.wrecked && was < 100) { addMoney(CRUSH_BONUS); if (car.isPlayer || Math.hypot(car.x - player.x, car.z - player.z) < 50) playCrash(30); }
       }
     }
@@ -887,14 +1068,17 @@ function syncCar(car, dt) {
   let tilt = 0, nose = 0;
   for (const w of car.wheels) if (w.lost) { tilt += w.side * 0.09; nose += w.end * 0.06; }
   g.rotation.x = car.pitch + nose;
-  g.rotation.z = tilt;
+  // 오토바이는 도는 쪽으로 기울기
+  const lean = car.type === 'bike' ? car.steerS * 0.35 * Math.min(1, Math.abs(car.vf || 0) / 10) : 0;
+  g.rotation.z = tilt + lean;
   g.scale.y = car.crushed;
   for (const w of car.wheels) {
     if (w.lost) continue;
     if (w.front) w.pivot.rotation.y = -car.steerS * 0.45;
-    w.spin.rotation.x += (car.vf || 0) * dt / 0.42;
+    w.spin.rotation.x += (car.vf || 0) * dt / (w.r || 0.42);
   }
-  car.steer.rotation.z = car.steerS * 1.3;   // 오른쪽 누르면 운전대도 오른쪽(시계 방향)
+  if (car.spec.steerAxis === 'y') car.steer.rotation.y = -car.steerS * 0.5;   // 오토바이 핸들
+  else car.steer.rotation.z = car.steerS * 1.3;   // 오른쪽 누르면 운전대도 오른쪽(시계 방향)
   car.blob.position.set(car.x, groundAt(car.x, car.z) + 0.04, car.z);
   car.blob.rotation.y = car.h;
   car.blob.material.opacity = 0.28 * Math.max(0.2, 1 - (car.y - groundAt(car.x, car.z)) / 8);
@@ -905,7 +1089,7 @@ function carEffects(car, dt) {
   const d = car.damage;
   if (d < 40) return;
   const fx = Math.sin(car.h), fz = Math.cos(car.h);
-  const hx = car.x + fx * 1.4, hz = car.z + fz * 1.4, hy = car.y + 1.1 * car.crushed;
+  const hd = car.spec.hood[0], hx = car.x + fx * hd, hz = car.z + fz * hd, hy = car.y + car.spec.hood[1] * car.crushed;
   car.smokeAcc += dt * (car.wrecked ? 14 : d >= 70 ? 9 : 5);
   while (car.smokeAcc > 1) {
     car.smokeAcc -= 1;
@@ -935,19 +1119,21 @@ const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3();
 function updateCamera(dt, snap) {
   const car = player;
   const fp = firstPerson && !car.wrecked;
+  if (car.hideFP) for (const m of car.hideFP) m.visible = !fp;
   if (fp) {
     car.group.updateMatrixWorld(true);
-    tmpV.set(-0.42, 1.68, -0.3); car.group.localToWorld(tmpV);
-    tmpL.set(-0.42, 1.4, 12); car.group.localToWorld(tmpL);
+    tmpV.set(...car.spec.eye); car.group.localToWorld(tmpV);
+    tmpL.set(...car.spec.look); car.group.localToWorld(tmpL);
     camera.position.copy(tmpV); camera.lookAt(tmpL);
     camPos.copy(tmpV);
     if (camera.fov !== 75) { camera.fov = 75; camera.updateProjectionMatrix(); }
   } else {
     const fx = Math.sin(car.h), fz = Math.cos(car.h);
-    tmpV.set(car.x - fx * 8, car.y + 3.4, car.z - fz * 8);
+    const cd = car.spec.cam[0];
+    tmpV.set(car.x - fx * cd, car.y + car.spec.cam[1], car.z - fz * cd);
     if (snap) camPos.copy(tmpV); else camPos.lerp(tmpV, 1 - Math.exp(-5 * dt));
     camPos.y = Math.max(camPos.y, groundAt(camPos.x, camPos.z) + 1);
-    camLook.set(car.x + fx * 3, car.y + 1.1, car.z + fz * 3);
+    camLook.set(car.x + fx * 3, car.y + car.spec.height * 0.6, car.z + fz * 3);
     camera.position.copy(camPos); camera.lookAt(camLook);
     if (camera.fov !== 65) { camera.fov = 65; camera.updateProjectionMatrix(); }
   }
@@ -1016,9 +1202,9 @@ function initAudio() {
 function updateEngineSound(rpm, throttle) {
   if (!eng) return;
   const t = ac.currentTime;
-  const on = save.sound && state === 'play' && !player.wrecked;
-  eng.o1.frequency.setTargetAtTime(rpm / 30, t, 0.05);
-  eng.o2.frequency.setTargetAtTime(rpm / 60, t, 0.05);
+  const on = save.sound && state === 'play' && !player.wrecked && !shopOpen;
+  eng.o1.frequency.setTargetAtTime(rpm / 30 * player.spec.pitch, t, 0.05);
+  eng.o2.frequency.setTargetAtTime(rpm / 60 * player.spec.pitch, t, 0.05);
   eng.f.frequency.setTargetAtTime(300 + rpm / 8, t, 0.05);
   eng.gn.gain.setTargetAtTime(on ? 0.05 + 0.05 * throttle : 0, t, 0.08);
 }
@@ -1075,7 +1261,7 @@ function updateHud(dt) {
 let currentRpm = 900;
 function calcRpm(dt) {
   const v = Math.abs(player.vf || 0);
-  const band = 7.5;
+  const band = player.spec.top / 4;
   let rpm;
   if (v < 0.5) rpm = 900 + (player.throttle ? 1600 : 0);
   else { const inGear = (v % band) / band; rpm = 1300 + inGear * 4700 + (v > band * 4 ? 400 : 0); }
@@ -1115,6 +1301,7 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
+  if (shopOpen) { if (e.code === 'Escape') closeShop(); return; }
   if (state === 'play') {
     if (e.code === 'KeyV') toggleView();
     if (e.code === 'KeyR') newCar();
@@ -1128,6 +1315,80 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) ac.suspend(); else if (state === 'play') ac.resume();
 });
 document.addEventListener('gesturestart', e => e.preventDefault());
+
+// =========================================================
+//  상점
+// =========================================================
+let shopOpen = false;
+function stars(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
+function hasBatchim(word) {
+  const c = word.charCodeAt(word.length - 1);
+  if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 !== 0;
+  return /[1378LMNR]$/i.test(word);   // 숫자·영어로 끝나면 읽는 소리로
+}
+function rideJosa(word) {   // 로 / 으로
+  const c = word.charCodeAt(word.length - 1);
+  if (c >= 0xAC00 && c <= 0xD7A3) { const j = (c - 0xAC00) % 28; return j === 0 || j === 8 ? '로' : '으로'; }
+  return /[1L]$/i.test(word) ? '로' : hasBatchim(word) ? '으로' : '로';
+}
+function won(n) { return Math.floor(n).toLocaleString('ko-KR') + '원'; }
+function renderShop() {
+  $('shopMoney').textContent = '💰 ' + won(save.money);
+  const list = $('shopList'); list.innerHTML = '';
+  for (const key of VEHICLE_ORDER) {
+    const v = VEHICLES[key];
+    const owned = save.owned.includes(key), riding = save.current === key;
+    const card = document.createElement('div'); card.className = 'card' + (riding ? ' riding' : '');
+    const armorStars = Math.max(1, Math.min(5, Math.round(v.armor * 2)));
+    const speedStars = Math.max(1, Math.min(5, Math.round(v.top / 12)));
+    card.innerHTML = '<div class="ic">' + v.icon + '</div><div class="nm">' + v.name + '</div>' +
+      '<div class="st">속도 <b>' + Math.round(v.top * 3.6) + 'km/h</b><br><span class="sv">' + stars(speedStars) + '</span></div>' +
+      '<div class="st">튼튼함<br><span class="sv">' + stars(armorStars) + '</span></div>';
+    const btn = document.createElement('button'); btn.className = 'buy';
+    if (riding) { btn.textContent = '타는 중 ✓'; btn.disabled = true; }
+    else if (owned) { btn.textContent = '타기'; btn.classList.add('ride'); btn.addEventListener('click', () => ride(key)); }
+    else if (save.money >= v.price) { btn.textContent = won(v.price) + '에 사기'; btn.addEventListener('click', () => buy(key)); }
+    else { btn.textContent = won(v.price - Math.floor(save.money)) + ' 더 모으기'; btn.disabled = true; btn.classList.add('need'); }
+    card.appendChild(btn); list.appendChild(card);
+  }
+}
+function buy(key) {
+  const v = VEHICLES[key];
+  if (save.owned.includes(key) || save.money < v.price) return;
+  save.money -= v.price;
+  save.owned.push(key);
+  ride(key);
+  $('shopMsg').textContent = '🎉 ' + v.name + (hasBatchim(v.name) ? '을' : '를') + ' 샀어요! 이제 ' + v.name + rideJosa(v.name) + ' 달려요';
+}
+function ride(key) {
+  save.current = key; saveNow();
+  if (player.type !== key) {
+    removeCar(player); playerWreckT = 0; spawnPlayer(); updateCamera(0, true);
+  }
+  $('shopMsg').textContent = '🚦 이제 ' + VEHICLES[key].name + rideJosa(VEHICLES[key].name) + ' 달려요';
+  renderShop(); updateTitleMoney();
+}
+function openShop() {
+  shopOpen = true;
+  for (const k in input) input[k] = false;
+  for (const el of document.querySelectorAll('.pad')) el.classList.remove('on');
+  $('shopMsg').textContent = '';
+  renderShop();
+  $('shop').classList.remove('hidden');
+}
+function closeShop() {
+  shopOpen = false;
+  $('shop').classList.add('hidden');
+  updateTitleMoney();
+}
+function updateTitleMoney() {
+  const v = VEHICLES[save.current];
+  $('titleMoney').textContent = '💰 ' + won(save.money) + ' · 타는 탈것: ' + v.icon + ' ' + v.name;
+}
+tapButton('shopBtn', openShop);
+$('shopBtnTitle').addEventListener('click', openShop);
+$('shopClose').addEventListener('click', closeShop);
+updateTitleMoney();
 
 let state = 'title';
 function start() {
@@ -1159,8 +1420,9 @@ function frame(now) {
     else slowCount = 0;
   }
   crashCool -= dt;
+  if (shopOpen) dt = 0;   // 상점에 있는 동안은 멈춤
   const steps = 2, h = dt / steps;
-  for (let s = 0; s < steps; s++) {
+  if (dt > 0) for (let s = 0; s < steps; s++) {
     for (const c of cars) moveCar(c, h);
     for (const c of cars) collideStatic(c);
     collideCars();
@@ -1173,7 +1435,7 @@ function frame(now) {
       const far = Math.hypot(player.x - c.origin.x, player.z - c.origin.z) > 12;
       if (far || c.wreckT > c.removeAt + 30) {
         removeCar(c);
-        if (c.origin && !c.noRespawn) newCarState(c.color, c.origin.x, c.origin.z, c.origin.h, false);
+        if (c.origin && !c.noRespawn) newCarState(c.type, c.color, c.origin.x, c.origin.z, c.origin.h, false);
         continue;
       }
     }
