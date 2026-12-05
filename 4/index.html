@@ -416,6 +416,7 @@ function mergeSaves(base, mine, theirs) {
   out.best = Object.assign({}, theirs.best || {});   // 맵마다 최고 점수는 큰 쪽
   for (const k in (mine.best || {})) out.best[k] = Math.max(out.best[k] || 0, mine.best[k] || 0);
   out.current = mine.current; out.map = mine.map; out.sound = mine.sound;
+  out.giftSeen = Math.max(theirs.giftSeen || 0, mine.giftSeen || 0);   // 본 선물 알림은 큰 쪽
   out.updatedAt = Date.now();
   return out;
 }
@@ -453,9 +454,12 @@ async function syncOnStart() {
     const next = mineChanged ? mergeSaves(syncBase, save, srv) : copyOf(srv);   // 다른 기기가 바꿨어요
     setBase(srv); applyLoaded(next);
     if (mineChanged) queuePush();
+    checkGifts();
   } catch (_) {} finally { pulling = false; refreshSync(); }
 }
 window.addEventListener('online', () => { if (pushDirty) pushNow(); });
+// 게임하는 동안 1분마다 서버 기록을 살짝 봄 (운영자가 보낸 돈 받기) — 같이 하기·대결·경주 중엔 안 봄(맵이 바뀌면 안 돼서)
+setInterval(() => { if (account && !document.hidden && state === 'play' && !room && !chal) syncOnStart(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (pushDirty) pushNow(true); } else syncOnStart(); });
 
 // ---------- 숫자 메모지 (여기 숫자를 바꾸면 게임 느낌이 바뀜) ----------
@@ -3220,6 +3224,11 @@ function opBox() {
   const inp = document.createElement('input'); inp.id = 'opMoney'; inp.inputMode = 'numeric'; inp.placeholder = '넣을 돈'; inp.maxLength = 8; d.appendChild(inp);
   const m = document.createElement('button'); m.id = 'opMoneyBtn'; m.textContent = '💰 넣기';
   m.addEventListener('click', () => opAddMoney(inp.value)); d.appendChild(m);
+  // 🎁 누구한테 돈 보내기 (2026-12-05 밤 아이가 고름: 별명을 적어서)
+  const gt = document.createElement('input'); gt.id = 'opGiftTo'; gt.placeholder = '받을 별명'; gt.maxLength = 10; gt.autocomplete = 'off'; gt.spellcheck = false; gt.setAttribute('autocapitalize', 'off'); d.appendChild(gt);
+  const ga = document.createElement('input'); ga.id = 'opGiftAmt'; ga.inputMode = 'numeric'; ga.placeholder = '보낼 돈'; ga.maxLength = 10; d.appendChild(ga);
+  const gb = document.createElement('button'); gb.id = 'opGiftBtn'; gb.textContent = '🎁 보내기';
+  gb.addEventListener('click', () => opGift(gt.value, ga.value)); d.appendChild(gb);
   return d;
 }
 function opUnlockAll() {
@@ -3227,6 +3236,28 @@ function opUnlockAll() {
   for (const k of VEHICLE_ORDER) if (!save.owned.includes(k)) save.owned.push(k);
   save.maps = [1, 2, 3, 4, 5]; save.visited = [1, 2, 3, 4, 5];
   saveNow(); renderShop(); $('shopMsg').textContent = '👑 탈것 ' + VEHICLE_ORDER.length + '대와 트랙 5개를 다 열었어요';
+}
+async function opGift(to, text) {
+  if (!account || !account.op) return;
+  to = String(to || '').trim();
+  const n = Math.floor(Number(String(text).replace(/[,s원]/g, '')));
+  if (to.length < 2) { $('shopMsg').textContent = '받을 사람 별명을 적어 주세요'; return; }
+  if (!Number.isFinite(n) || n <= 0 || n > OP_MONEY_MAX) { $('shopMsg').textContent = '1원부터 ' + won(OP_MONEY_MAX) + '까지 숫자로 적어 주세요'; return; }
+  $('shopMsg').textContent = '🎁 보내는 중…';
+  let j; try { j = await api('/op/gift?game=' + GAME, { method: 'POST', body: JSON.stringify({ to, amount: n }) }); } catch (_) { $('shopMsg').textContent = '인터넷 연결을 확인해 주세요'; return; }
+  $('shopMsg').textContent = j.ok ? '🎁 ' + j.to + '에게 ' + won(n) + '을 보냈어요' : (j.error || '보내지 못했어요');
+  if (j.ok && j.to === account.nick) syncOnStart();   // 나에게 보냈으면 바로 받기
+}
+// 받은 사람: 서버 기록에 새 선물(gifts)이 있으면 알려 줌 — 돈은 서버가 이미 넣어 둠, 본 것은 giftSeen에 적어 두 번 안 뜸
+function checkGifts() {
+  if (state !== 'play') return;   // 첫 화면에선 안 보이니 게임을 시작할 때 알려 줌
+  const seen = save.giftSeen || 0, fresh = (save.gifts || []).filter(g => g && g.t > seen);
+  if (!fresh.length) return;
+  const total = fresh.reduce((a, g) => a + (Number(g.n) || 0), 0);
+  save.giftSeen = Math.max(...fresh.map(g => g.t));
+  saveNow();
+  showBanner('👑 운영자가 ' + won(total) + '을 줬어요!', 3.5);
+  playCrash(14);
 }
 function opAddMoney(text) {
   if (!account || !account.op) return;
@@ -4123,6 +4154,7 @@ async function doLogin(create, keep) {
   setBase(j.save || { updatedAt: 0, money: 0 });
   applyLoaded(use);
   if (push) saveNow();
+  checkGifts();
   $('accPin').value = ''; hint.textContent = '';
   refreshWho();
   hint.textContent = j.created ? '🎉 별명 「' + j.nick + '」 계정을 만들었어요! 이제 저절로 서버에 저장돼요' : '👋 어서 와요, ' + j.nick + '! 이제 저절로 서버에 저장돼요';
@@ -4157,6 +4189,7 @@ function start() {
   if (state === 'play') return;
   initAudio();
   state = 'play';
+  setTimeout(checkGifts, 600);   // 👑 운영자가 보낸 돈 알림
   $('title').classList.add('hidden');
   $('hud').classList.remove('hidden');
   updateCamera(0, true);
