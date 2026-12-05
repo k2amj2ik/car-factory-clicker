@@ -1381,7 +1381,7 @@ const VEHICLES = {
   snowmobile: { map: 3, retired: true, name: '스노모빌', icon: '🏂', price: 6000, color: 0x7c3aed, seat: [0, 1.25, -0.4], rider: 'ride', helmet: 'color', lean: true, dent: 0.6, snow: true,
                top: 38, accel: 13, armor: 0.7, mass: 0.6, turn: 1.9, steerAxis: 'y',
                circles: [0.75, -0.75], r: 0.6, height: 1.8, eye: [0, 1.85, -0.4], look: [0, 1.35, 12], cam: [6, 2.6], hood: [0.7, 0.9], pitch: 1.6, blob: [0.75, 1.5] },
-  sled:      { map: 3, name: '눈썰매 자동차', icon: '🛷', price: 7000, color: 0x0ea5e9, seat: [-0.42, 1.1, -0.2], rider: 'pop', grip: 0.3, snow: true,
+  sled:      { map: 3, iceProof: true, name: '눈썰매 자동차', icon: '🛷', price: 7000, color: 0x0ea5e9, seat: [-0.42, 1.1, -0.2], rider: 'pop', grip: 0.3, snow: true,
                top: 34, accel: 10, armor: 0.9, mass: 0.9, turn: 1.6,
                circles: [1.2, -1.2], r: 1.0, height: 1.9, eye: [-0.42, 1.79, -0.3], look: [-0.42, 1.5, 12], cam: [8, 3.5], hood: [1.4, 1.2], pitch: 1.1, blob: [1.2, 2.4] },
   plow:      { map: 3, name: '제설차', icon: '🌨️', price: 8000, color: 0xf97316, seat: [-0.6, 2.0, 1.95], rider: 'pop', snow: true, top: 25, accel: 6, armor: 2.6, mass: 3.5, turn: 1.1,
@@ -2039,6 +2039,7 @@ let chal = null;   // 60초 도전 중이면 { t: 남은 초, cd: 출발 신호 
 const CHAIN_TIME = 3;
 let coopApplying = false;   // 친구 기기가 알려 준 부서짐을 적용하는 중 (돈 없음, 다시 알리지 않음)
 function payable(car) {
+  if (meteorHitting && !car.isPlayer) return false;   // 운석이 부순 남의 차는 돈 없음
   if (!room) return true;
   if (coopApplying || car.remote) return false;
   return car.isPlayer || car.byMeT > 0;
@@ -2373,10 +2374,17 @@ function ctrl(name) {
 }
 
 // 옆으로 버티는 힘 (1 = 보통). 눈길은 덜 버티고 얼음 호수는 훨씬 덜 버팀. 눈 탈것(snow)은 눈길에서도 괜찮음
+// 얼음 (2026-12-05 아이 요청: 얼음에 올라가면 미끄러지고 운전 버튼(액셀·브레이크·◀ ▶)이 먹통, 눈썰매 자동차만 안 미끄러짐)
+const ICE_GRIP = 0.05;      // 얼음 위 붙잡는 힘 (보통 땅 1) — 작을수록 가던 쪽으로 미끄러짐
+const ICE_CREEP = 2;        // 얼음 위에서 이보다 느려지면(m/초) 액셀이 약하게 들음 — 한가운데 멈춰 갇히지 않게
+const ICE_PUSH = 0.3;       // 그때 액셀 힘 (바퀴가 헛돎)
+const ICE_BRAKE = 0.3;      // 얼음 위 브레이크 힘 (멈추기 어려움)
+const ICE_KICK = 0.9;       // 빠르게 얼음에 올라서면 뒤가 옆으로 휙
+function onIce(car) { for (const c of ices) if ((car.x - c.x) ** 2 + (car.z - c.z) ** 2 < c.r * c.r) return true; return false; }
 function gripAt(car) {
   let k = car.spec.grip || 1;
   if (mapGrip < 1 && !car.spec.snow) k *= mapGrip;
-  for (const c of ices) if ((car.x - c.x) ** 2 + (car.z - c.z) ** 2 < c.r * c.r) { k *= car.spec.snow ? 0.5 : 0.22; break; }
+  if (onIce(car)) k = car.spec.iceProof ? 1 : k * ICE_GRIP;   // 눈썰매 자동차는 얼음에서 꽉 붙잡음
   return k;
 }
 function moveCar(car, dt) {
@@ -2387,14 +2395,21 @@ function moveCar(car, dt) {
   let vl = car.vx * rx + car.vz * rz;
   const drive = car.isPlayer && !car.wrecked && state === 'play' && !shopOpen;
   const grip = Math.min(1, gripAt(car));
+  const ice = car.onGround && onIce(car), slick = ice && !car.spec.iceProof;   // slick: 눈썰매 자동차가 아닌 차가 얼음 위
+  if (slick && !car.onIce && Math.hypot(vf, vl) > 4) {   // 얼음에 막 올라섬 → 뒤가 한쪽으로 휙
+    const sgn = Math.random() < 0.5 ? -1 : 1, k = Math.min(1, Math.hypot(vf, vl) / 12);
+    car.w += sgn * ICE_KICK * k; vl += sgn * Math.abs(vf) * 0.18 * k;
+  }
+  car.onIce = ice;
   let throttle = 0;
   if (!drive || !car.onGround) { car.drifting = false; car.burn = false; }
   if (car.onGround) {
     if (drive) {
       const maxV = car.spec.top * (1 - car.damage / 300) * (car.lostWheels ? 0.8 : 1);
-      const gas = ctrl('gas'), brake = ctrl('brake');
-      const want = (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0);
       const speed = Math.hypot(vf, vl);
+      const dead = slick && speed >= ICE_CREEP;   // 얼음 위: 운전 버튼 먹통 (아주 느려지면 다시 약하게)
+      const gas = !dead && ctrl('gas'), brake = !dead && ctrl('brake');
+      const want = dead ? 0 : (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0);
       car.burn = gas && brake && Math.abs(vf) < 2;   // 공회전: 멈춰서 액셀 + 브레이크 → 바퀴만 헛돎
       car.drifting = !car.burn && brake && want !== 0 && vf > 0 && speed > (car.drifting ? 6 : DRIFT_START);
       car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
@@ -2417,26 +2432,33 @@ function moveCar(car, dt) {
       } else {
         if (gas) {
           throttle = 1;
-          if (vf < -0.3) vf += BRAKE * dt; else vf += car.spec.accel * Math.max(0, 1 - vf / maxV) * dt;
+          if (vf < -0.3) vf += BRAKE * (slick ? ICE_BRAKE : 1) * dt; else vf += car.spec.accel * (slick ? ICE_PUSH : 1) * Math.max(0, 1 - vf / maxV) * dt;
         } else if (brake) {
-          if (vf > 0.3) vf -= BRAKE * dt; else vf = Math.max(vf - 6 * dt, -REVERSE_MAX);
+          if (vf > 0.3) vf -= BRAKE * (slick ? ICE_BRAKE : 1) * dt; else vf = Math.max(vf - 6 * (slick ? ICE_PUSH : 1) * dt, -REVERSE_MAX);
         } else {
-          vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.5 * dt);
+          vf -= Math.sign(vf) * Math.min(Math.abs(vf), (slick ? 0.8 : 2.5) * dt);
         }
         // 방향 바꾸기
         let turn = car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 5) * (1 - 0.45 * Math.min(1, Math.abs(vf) / car.spec.top));
         turn += car.pull * Math.min(1, Math.abs(vf) / 10);      // 바퀴가 빠지면 한쪽으로 쏠림
         const dh = -turn * Math.sign(vf || 1) * dt;
-        car.h += dh;
-        // 미끄러운 곳: 차 머리만 돌고 가던 방향이 남아서 옆으로 미끄러짐 (보통 땅은 grip 1 → 그대로)
-        if (grip < 1) vl += vf * Math.sin(dh) * (1 - grip);
+        if (slick) {   // 얼음: 머리만 돌고 가던 쪽(땅 위 방향)은 그대로 → 붙잡는 힘(grip)만큼 천천히 따라옴
+          const wx = vf * fx + vl * rx, wz = vf * fz + vl * rz;
+          car.h += dh;
+          const f2x = Math.sin(car.h), f2z = Math.cos(car.h), r2x = -Math.cos(car.h), r2z = Math.sin(car.h);
+          vf = wx * f2x + wz * f2z; vl = wx * r2x + wz * r2z;
+        } else {
+          car.h += dh;
+          // 미끄러운 곳: 차 머리만 돌고 가던 방향이 남아서 옆으로 미끄러짐 (보통 땅은 grip 1 → 그대로)
+          if (grip < 1) vl += vf * Math.sin(dh) * (1 - grip);
+        }
       }
     } else {
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), (car.wrecked ? 7 : 4) * dt);
       car.steerS *= 0.9;
     }
     vl *= Math.exp(-(car.wrecked ? 5 : car.drifting ? DRIFT_GRIP : 6 * grip) * dt);
-    car.w *= Math.exp(-4 * dt);
+    car.w *= Math.exp(-(slick ? 1.2 : 4) * dt);   // 얼음 위에선 빙그르르 오래 돎
   } else {
     car.w *= Math.exp(-0.5 * dt);
   }
@@ -2699,6 +2721,7 @@ function drawMini() {
     mg.beginPath(); mg.arc(mapX(c.x), mapY(c.z), 4.5, 0, 7); mg.fill(); mg.stroke();
   }
   // 나 (노란 화살표)
+  for (const m of meteors) { mg.fillStyle = '#ff2d2d'; mg.beginPath(); mg.arc(mapX(m.x), mapY(m.z), 5, 0, 7); mg.fill(); }
   mg.save(); mg.translate(mapX(player.x), mapY(player.z)); mg.rotate(player.h + Math.PI);   // 화살표 끝이 차가 가는 쪽을 가리키게
   mg.fillStyle = '#fde047'; mg.strokeStyle = '#111'; mg.lineWidth = 2.5;
   mg.beginPath(); mg.moveTo(0, 11); mg.lineTo(8, -8); mg.lineTo(0, -4); mg.lineTo(-8, -8); mg.closePath(); mg.fill(); mg.stroke();
@@ -3017,7 +3040,79 @@ function switchMap(n, quiet) {
   if (state === 'play') showBanner(M.icon + ' ' + M.name + '에 왔어요!' + (news ? '\n' + news : ''), news ? 4.5 : 2.6);
   else if (news) $('mapHint').textContent = '🛒 상점에 ' + M.name + ' 새 탈것 ' + fresh + '가지가 나왔어요!';
 }
+// ---------- ☄️ 달 운석: 내 차 근처에 경고 고리 → 떨어져 펑 → 부서짐·붕 뜸·새 구덩이 ----------
+const METEOR_GAP = [3, 6];        // 몇 초마다 하나 (이 사이에서 아무 때나)
+const METEOR_WARN = 1.6;          // 떨어지기 전 바닥 경고 시간(초)
+const METEOR_R = 7;               // 펑 터질 때 닿는 거리(m)
+const METEOR_DMG = 45;            // 한가운데 맞으면 부서지는 양
+const METEOR_MAX_CRATERS = 30;    // 맵마다 새 구덩이 최대
+const meteors = [];
+let meteorT = 4, meteorCraters = 0, meteorHitting = false;
+function meteorOn() { return builtMap === 5 && state === 'play' && !!player && !(room && room.waiting) && !(chal && chal.cd > 0); }
+function spawnMeteor(x, z, mine) {
+  x = Math.max(-WORLD + 8, Math.min(WORLD - 8, x)); z = Math.max(-WORLD + 8, Math.min(WORLD - 8, z));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(METEOR_R * 0.55, METEOR_R * 0.72, 36).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xff2d2d, transparent: true, opacity: 0.75, depthWrite: false }));
+  ring.position.set(x, groundAt(x, z) + 0.1, z); world.add(ring);
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 0), new THREE.MeshLambertMaterial({ color: 0x5b4636, emissive: 0xff5a00, emissiveIntensity: 0.7 }));
+  rock.position.set(x + 30, 70, z + 14); world.add(rock);
+  meteors.push({ x, z, t: 0, ring, rock, mine });
+}
+function updateMeteors(dt) {
+  if (meteorOn()) {
+    meteorT -= dt;
+    if (meteorT <= 0) {
+      meteorT = METEOR_GAP[0] + Math.random() * (METEOR_GAP[1] - METEOR_GAP[0]);
+      // 가는 쪽 조금 앞 + 흩어짐 (경고를 보고 피할 수 있게)
+      const x = player.x + player.vx * METEOR_WARN * 0.7 + (Math.random() - 0.5) * 16;
+      const z = player.z + player.vz * METEOR_WARN * 0.7 + (Math.random() - 0.5) * 16;
+      spawnMeteor(x, z, true);
+      const m = meteors[meteors.length - 1];
+      if (room && room.id) roomSend({ t: 'meteor', x: r2(m.x), z: r2(m.z) });
+    }
+  }
+  for (const m of meteors.slice()) {
+    m.t += dt;
+    const k = Math.min(1, m.t / METEOR_WARN), gy = groundAt(m.x, m.z);
+    m.ring.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(m.t * 9));
+    m.rock.position.set(m.x + 30 * (1 - k), gy + 1 + 69 * (1 - k) * (1 - k * 0.3), m.z + 14 * (1 - k));
+    m.rock.rotation.x += dt * 5; m.rock.rotation.y += dt * 3;
+    if (dt > 0) emit(firePool, m.rock.position.x, m.rock.position.y, m.rock.position.z, { color: Math.random() < 0.5 ? 0xff7a1a : 0xffc93c, life: 0.5, s0: 2.2, s1: 0.6, a: 0.9 });
+    if (k >= 1) meteorBoom(m);
+  }
+}
+function meteorBoom(m) {
+  const i = meteors.indexOf(m); if (i >= 0) meteors.splice(i, 1);
+  for (const o of [m.ring, m.rock]) { world.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  const gy = groundAt(m.x, m.z);
+  for (let j = 0; j < 16; j++) {
+    const a = j / 16 * Math.PI * 2;
+    emit(firePool, m.x, gy + 1, m.z, { color: j % 2 ? 0xff7a1a : 0xffc93c, life: 0.6 + Math.random() * 0.4, s0: 2, s1: 6, a: 0.95, vx: Math.cos(a) * 7, vy: 3 + Math.random() * 4, vz: Math.sin(a) * 7 });
+    emit(smokePool, m.x, gy + 1, m.z, { color: 0xb8bcc4, life: 1.4, s0: 2, s1: 7, a: 0.6, vx: Math.cos(a) * 3, vy: 2 + Math.random() * 2, vz: Math.sin(a) * 3 });
+  }
+  const far = player ? Math.hypot(player.x - m.x, player.z - m.z) : 999;
+  if (far < 90) playCrash(Math.max(6, 22 - far * 0.2));
+  if (meteorCraters < METEOR_MAX_CRATERS) {
+    addCrater(m.x, m.z, 4 + Math.random() * 2.5, 1 + Math.random() * 0.6);
+    meteorCraters++; drawMapBg();
+  }
+  for (const c of cars.slice()) {
+    if (c.remote || (c.isPlayer && room && room.waiting)) continue;
+    const dx = c.x - m.x, dz = c.z - m.z, d = Math.hypot(dx, dz);
+    if (d > METEOR_R) continue;
+    const f = 1 - d / METEOR_R;
+    let nx = 1, nz = 0; if (d > 0.01) { nx = dx / d; nz = dz / d; }
+    const push = 14 * f / Math.sqrt(c.spec.mass);
+    c.vx += nx * push; c.vz += nz * push;
+    c.onGround = false; c.vy = Math.max(c.vy || 0, 5 + 9 * f);   // 달이라 붕 높이
+    meteorHitting = true;
+    try { damageCar(c, METEOR_DMG * (0.35 + 0.65 * f), c.x - nx, c.z - nz, -nx, -nz, 10 + 15 * f); }
+    finally { meteorHitting = false; }
+  }
+}
 function resetMap(n) {   // 맵을 처음 상태로 (차·물건·조각·연기·바퀴 자국)
+  for (const m of meteors) for (const o of [m.ring, m.rock]) { o.geometry.dispose(); o.material.dispose(); }
+  meteors.length = 0; meteorCraters = 0; meteorT = 4;
   clearPeople();
   for (const c of cars.slice()) removeCar(c);
   for (const d of debris) scene.remove(d.obj);
@@ -3175,6 +3270,7 @@ function onRoomMsg(m) {
     if (p) showBanner(josaIGa(p.nick) + ' 나갔어요', 2.6);
   } else if (m.t === 'st') updateRemote(m);
   else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
+  else if (m.t === 'meteor') { if (builtMap === 5 && typeof m.x === 'number' && typeof m.z === 'number') spawnMeteor(m.x, m.z, false); }
   else if (m.t === 'free') {   // 방장이 자유주행으로 바꿈: 대결 그만 (순위 없음)
     if (room.waiting) coopWait(false);
     if (chal && chal.duel) stopChal();
@@ -3574,6 +3670,7 @@ function frame(now) {
     if (props.length) collideProps();
   }
   updateCrusher(dt);
+  updateMeteors(dt);
   if (props.length) updateProps(dt);
   for (const sp of spinners) sp.obj.rotation.y += sp.speed * dt;
   for (const c of cars.slice()) {
