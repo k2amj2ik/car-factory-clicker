@@ -982,7 +982,7 @@ function drawMini() {
     mg.beginPath(); mg.arc(mapX(c.x), mapY(c.z), 4.5, 0, 7); mg.fill(); mg.stroke();
   }
   // 나 (노란 화살표)
-  mg.save(); mg.translate(mapX(player.x), mapY(player.z)); mg.rotate(-player.h + Math.PI);
+  mg.save(); mg.translate(mapX(player.x), mapY(player.z)); mg.rotate(player.h + Math.PI);   // 화살표 끝이 차가 가는 쪽을 가리키게
   mg.fillStyle = '#fde047'; mg.strokeStyle = '#111'; mg.lineWidth = 2.5;
   mg.beginPath(); mg.moveTo(0, 11); mg.lineTo(8, -8); mg.lineTo(0, -4); mg.lineTo(-8, -8); mg.closePath(); mg.fill(); mg.stroke();
   mg.restore();
