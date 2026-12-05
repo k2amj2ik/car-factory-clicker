@@ -1419,6 +1419,12 @@ function buyMap(n) {   // 다음 차례 트랙만, 돈이 있으면 사서 엶
   saveNow(); renderMapPick(); updateTitleMoney();
   return true;
 }
+// 앞 맵 탈것을 다 모으면 다음 트랙이 공짜로 열림 (2026-12-05 밤 아이 요청: 돈으로 사기와 둘 다). 열린 맵 번호들을 돌려줌
+function unlockByCars() {
+  const opened = [];
+  for (let n = nextLockedMap(); n && shopCars(n - 1).every(k => save.owned.includes(k)); n = nextLockedMap()) { save.maps.push(n); opened.push(n); }
+  return opened;
+}
 function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 않게
   save.money = Math.max(0, +save.money || 0);
   if (save.sound === undefined) save.sound = true;
@@ -1436,6 +1442,7 @@ function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 �
   if (!save.visited.includes(1)) save.visited.unshift(1);
   if (!save.visited.includes(save.map)) save.visited.push(save.map);
   if (!save.best || typeof save.best !== 'object' || Array.isArray(save.best)) save.best = {};   // 60초 도전 맵마다 최고 점수
+  unlockByCars();   // 예전 기록에 이미 다 모았으면 바로 열림
 }
 fixSave();
 
@@ -2952,8 +2959,13 @@ function buy(key) {
   if (save.owned.includes(key) || save.money < v.price) return;
   save.money -= v.price;
   save.owned.push(key);
+  const opened = unlockByCars();
   ride(key);
   $('shopMsg').textContent = '🎉 ' + v.name + (hasBatchim(v.name) ? '을' : '를') + ' 샀어요! 이제 ' + v.name + rideJosa(v.name) + ' 달려요';
+  if (opened.length) {
+    $('shopMsg').textContent += ' 🔓 탈것을 다 모아서 ' + opened.map(n => MAPS[n].icon + ' ' + MAPS[n].name).join(', ') + ' 트랙이 열렸어요!';
+    renderMapPick(); playCrash(12);
+  }
 }
 // 트랙 사기 버튼 (상점·맵 창 같이 씀). 사면 then() 후 msgId 칸에 알림
 function trackBuyButton(n, then, msgId) {
@@ -3000,7 +3012,8 @@ function nextLockedMap() { for (let n = 2; n <= MAP_COUNT; n++) if (!save.maps.i
 function mapLockHint() {
   const n = nextLockedMap(); if (!n) return '';
   const M = MAPS[n];
-  return '🛒 ' + M.icon + ' ' + M.name + ' 트랙을 ' + won(MAP_PRICE[n]) + '에 사면 열려요';
+  const prev = shopCars(n - 1), have = prev.filter(k => save.owned.includes(k)).length;
+  return '🛒 ' + M.icon + ' ' + M.name + ' 트랙을 ' + won(MAP_PRICE[n]) + '에 사거나, ' + MAPS[n - 1].name + ' 탈것을 다 모으면 열려요 (' + have + '/' + prev.length + ')';
 }
 function showLockHint(hintId) {   // 안내 + 사기 버튼
   const n = nextLockedMap(), h = $(hintId);
