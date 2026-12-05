@@ -82,6 +82,13 @@
   #chalRank { font-size:18px; font-weight:800; margin:0 0 10px; line-height:1.5; }
   #chalRank .me { color:#2563eb; }
   #coopDuel { background:#fde047; }
+  #coopRace { background:#fca5a5; margin-left:8px; }
+  #raceBox { display:inline-block; background:rgba(17,24,39,.85); color:#fff; font-weight:900; font-size:22px; padding:6px 16px; border-radius:14px; white-space:nowrap; }
+  #raceEnd { position:absolute; inset:0; z-index:30; background:rgba(17,24,39,.6); display:flex; align-items:center; justify-content:center; }
+  #raceEndBox { background:#fff; border:5px solid #1f2937; border-radius:24px; padding:14px 26px 16px; text-align:center; color:#1f2937; min-width:300px; }
+  #raceEndBox b { display:block; font-size:24px; margin-bottom:6px; }
+  #raceRank div { font-size:20px; font-weight:800; padding:3px 0; } #raceRank div.me { color:#ea580c; }
+  #raceOk { margin-top:10px; }
   #coopFree { background:#bfdbfe; margin-left:8px; } #coopFree.on { background:#86efac; }
   #coopNow { font-size:15px; font-weight:800; margin:2px 0 4px; }
   #duelFreeBtn { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:280px; z-index:12; font-size:16px; font-weight:800; padding:7px 12px; border-radius:12px; border:3px solid #1f2937; background:#bfdbfe; box-shadow:0 4px 0 #1f2937; }
@@ -233,6 +240,7 @@
     #coopCode { font-size:18px; padding:2px 4px; } #coopMsg { font-size:12px; min-height:15px; margin:2px 0; } #coopCodeShow { font-size:26px; } #coopList { font-size:13px; margin:2px 0 4px; line-height:1.4; }
     #chalBtn { top:162px; font-size:13px; padding:4px 8px; }
     #chalBox { font-size:18px; padding:4px 12px; } #chalBox #chalBest { font-size:11px; }
+    #raceBox { font-size:16px; padding:4px 10px; } #raceEndBox { padding:6px 16px 8px; } #raceEndBox b { font-size:18px; margin-bottom:2px; } #raceRank div { font-size:15px; padding:1px 0; } #raceOk { margin-top:4px; }
     #chalEndBox { padding:8px 18px 10px; } #chalEndBox b { font-size:18px; } #chalScore { font-size:30px; margin:2px 0 0; }
     #chalRec { font-size:14px; min-height:18px; margin-bottom:6px; } #chalRank { font-size:13px; margin-bottom:6px; line-height:1.35; } #duelWait { font-size:18px; padding:8px 16px; } #duelWait small { font-size:12px; } .chalB { font-size:16px; padding:6px 16px; }
   }
@@ -249,6 +257,7 @@
   <button id="duelFreeBtn" class="hidden">🚗 자유주행</button>
   <div id="topMid">
     <div id="money">💰 0원</div>
+    <div id="raceBox" class="hidden"></div>
     <div id="chalBox" class="hidden">⏱ <span id="chalT">60</span>초 &nbsp; ⭐ <span id="chalS">0</span>점<span id="chalBest"></span></div>
     <div id="dmgWrap">부서짐<span id="dmgBar"><span id="dmgFill" style="display:block"></span></span><span id="dmgPct">0%</span></div>
   </div>
@@ -312,6 +321,10 @@
 <div id="chalEnd" class="hidden">
   <div id="chalEndBox"><b>⏱ 60초 끝!</b><div id="chalScore">0점</div><div id="chalRec"></div><div id="chalRank" class="hidden"></div>
     <button class="chalB" id="chalAgain">🔁 다시 도전</button><button class="chalB" id="chalStop">그만</button><button class="chalB hidden" id="chalCoop">👫 같이 놀기</button></div>
+</div>
+
+<div id="raceEnd" class="hidden">
+  <div id="raceEndBox"><b>🏁 도시 경주 끝!</b><div id="raceRank"></div><button class="chalB" id="raceOk">👫 같이 놀기</button></div>
 </div>
 
 <div id="mapPanel" class="hidden">
@@ -2108,7 +2121,7 @@ function addMoney(n) {
 }
 
 function damageCar(car, amount, px, pz, nx, nz, imp) {
-  if (amount <= 0) return;
+  if (amount <= 0 || car.bot) return;   // 도시 경주 컴퓨터 경주차는 모든 화면에서 같아야 해서 안 부서짐
   if (car.wrecked) { // 이미 부서진 차도 더 찌그러지기만
     dentAt(car, px, pz, nx, nz, Math.min(0.35, imp * 0.015));
     return;
@@ -2303,6 +2316,7 @@ function collideCars() {
       if (A.isPlayer && B.remote) coopCollide(A, B); else if (B.isPlayer && A.remote) coopCollide(B, A);
       continue;
     }
+    if (A.bot || B.bot) continue;   // 도시 경주 컴퓨터 경주차는 안 부딪힘
     if (Math.abs(A.x - B.x) > 12 || Math.abs(A.z - B.z) > 12 || Math.abs(A.y - B.y) > 2.5) continue;
     const mA = A.spec.mass, mB = B.spec.mass;
     const ca = carCircles(A), cb = carCircles(B);
@@ -2426,6 +2440,7 @@ const input = { left: false, right: false, gas: false, brake: false };
 const keys = {};
 function ctrl(name) {
   if (chal && chal.cd > 0) return false;
+  if (race && raceT() < 0) return false;   // 도시 경주 3·2·1
   if (room && room.waiting) return false;   // 3·2·1 동안은 못 움직임
   if (name === 'left') return input.left || keys.ArrowLeft || keys.KeyA;
   if (name === 'right') return input.right || keys.ArrowRight || keys.KeyD;
@@ -2970,9 +2985,11 @@ let blink = 0, blinkT = 0, blinkOnPhase = false, blinkTicks = 0;   // blink: -1 
 function addBlinkers(car) {
   car.group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(car.group);   // 아직 제자리(0,0)라 차 크기 그대로
-  const x = Math.max(0.15, Math.max(-box.min.x, box.max.x) * 0.92), y = Math.min(1.3, Math.max(0.5, box.max.y * 0.42));
-  const geo = new THREE.BoxGeometry(0.16, 0.13, 0.13), blinkMat = new THREE.MeshBasicMaterial({ color: 0xff9a1a });   // 첫 차는 이 줄보다 먼저 만들어져서 여기서 만듦
-  const lamp = (sx, z) => { const m = new THREE.Mesh(geo, blinkMat); m.position.set(sx * x, y, z); m.visible = false; car.group.add(m); return m; };
+  // 2026-12-05 아이 요청: 불이 점 1~2개만 보여서 크게 키우고 차 모서리 밖으로 살짝 튀어나오게 (옆에서도 보임)
+  const half = Math.max(-box.min.x, box.max.x), sz = Math.min(0.46, Math.max(0.2, half * 0.42));   // 자전거·오토바이처럼 좁은 탈것은 작게
+  const x = Math.max(0.15, half - sz * 0.26), y = Math.min(1.3, Math.max(0.5, box.max.y * 0.42));
+  const geo = new THREE.BoxGeometry(sz, sz * 0.65, sz), blinkMat = new THREE.MeshBasicMaterial({ color: 0xff9a1a });   // 첫 차는 이 줄보다 먼저 만들어져서 여기서 만듦
+  const lamp = (sx, z) => { const m = new THREE.Mesh(geo, blinkMat); m.position.set(sx * x, y, z + Math.sign(z) * sz * 0.22); m.visible = false; car.group.add(m); return m; };
   car.blinkers = { L: [lamp(1, box.max.z), lamp(1, box.min.z)], R: [lamp(-1, box.max.z), lamp(-1, box.min.z)] };   // 차 왼쪽 = +x
 }
 function playTick(hi) {   // 딸깍
@@ -3039,6 +3056,8 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyV') toggleView();
     if (e.code === 'KeyR' && !chal && !(room && room.waiting)) newCar();
     if (e.code === 'KeyM') setSound(!save.sound);
+    if (e.code === 'Comma') setBlink(-1);    // 쉼표(<) = 왼쪽 깜빡이 (2026-12-05 아이가 고름)
+    if (e.code === 'Period') setBlink(1);    // 마침표(>) = 오른쪽 깜빡이
   } else if (e.code === 'Enter' || e.code === 'Space') start();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -3295,6 +3314,191 @@ function resetMap(n) {   // 맵을 처음 상태로 (차·물건·조각·연기
   playerWreckT = 0;
   updateCamera(0, true);
 }
+// ---------- 🏁 도시 경주 (2026-12-05 밤 아이 요청: 같이 할 때만, 도시 한 바퀴 × 2바퀴, 컴퓨터 경주차 2대, 부서지면 그 자리에서 새 차) ----------
+const RACE_LAPS = 2, RACE_GATE_R = 8;
+// 깃발 문: 0 = 출발·도착선, 1~6 차례대로 (도시 길: x=30 위로 → z=100 오른쪽 → x=150 아래로 → z=-100 왼쪽 → 출발선)
+const RACE_GATES = [{ x: 30, z: -20, h: 0 }, { x: 30, z: 50, h: 0 }, { x: 90, z: 100, h: Math.PI / 2 }, { x: 150, z: 40, h: Math.PI },
+                    { x: 150, z: -40, h: Math.PI }, { x: 90, z: -100, h: -Math.PI / 2 }, { x: 30, z: -60, h: 0 }];
+// 컴퓨터 경주차가 다니는 길 (모서리는 둥글게). 모든 화면에서 똑같이 계산 → 같은 시각엔 같은 자리
+const RACE_PATH = (() => {
+  const V = [[30, -20], [30, 100], [150, 100], [150, -100], [30, -100]], R = 10, pts = [], corners = [];
+  const push = (x, z) => {   // 곧은 길은 2m마다 점을 찍어 둠 (깃발 문 자리 찾기용)
+    const q = pts[pts.length - 1]; const d = q ? Math.hypot(x - q.x, z - q.z) : 0; if (q && d < 1e-6) return;
+    const n = q ? Math.max(1, Math.ceil(d / 2)) : 1;
+    for (let k = 1; k <= n; k++) { const t = k / n; pts.push(q ? { x: q.x + (x - q.x) * t, z: q.z + (z - q.z) * t, s: q.s + d * t } : { x, z, s: 0 }); }
+  };
+  push(30, -20);
+  for (let i = 1; i <= V.length; i++) {
+    const c = V[i % V.length], a = V[i - 1], b = V[(i + 1) % V.length];
+    if (i === V.length) { push(c[0], c[1]); break; }   // 출발선으로 돌아옴
+    const li = Math.hypot(c[0] - a[0], c[1] - a[1]), lo = Math.hypot(b[0] - c[0], b[1] - c[1]);
+    const p0 = [c[0] - (c[0] - a[0]) / li * R, c[1] - (c[1] - a[1]) / li * R], p2 = [c[0] + (b[0] - c[0]) / lo * R, c[1] + (b[1] - c[1]) / lo * R];
+    push(p0[0], p0[1]);
+    const sMid = pts[pts.length - 1].s;
+    for (let k = 1; k <= 12; k++) { const t = k / 12, u = 1 - t; push(u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]); }
+    corners.push((sMid + pts[pts.length - 1].s) / 2);
+  }
+  return { pts, L: pts[pts.length - 1].s, corners };
+})();
+function racePathAt(s) {   // 길 위 s 미터 자리 (s < 0 이면 출발선 뒤 직선)
+  const P = RACE_PATH;
+  if (s < 0) return { x: 30, z: -20 + s, h: 0 };
+  s = s % P.L;
+  let lo = 0, hi = P.pts.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P.pts[m].s <= s) lo = m; else hi = m; }
+  const a = P.pts[lo], b = P.pts[hi], k = (s - a.s) / Math.max(1e-6, b.s - a.s);
+  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+// 컴퓨터 경주차 2대: 곧은 길에선 빠르게, 모서리에선 천천히 (시간 → 자리 표를 미리 계산)
+// 컴퓨터 경주차는 맨 앞 줄에서 출발하고 다른 차와 부딪히지 않음(유령처럼 지나감) — 모든 화면에서 같은 자리여야 해서 밀리면 안 되고, 출발 때 친구 차를 박던 문제(2026-12-05 확인)도 막음
+const RACE_BOTS = [{ name: '🤖 컴퓨터 빨강', type: 's4', color: 0xef4444, vmax: 34, vc: 15, lane: 3, slot: [27, -21] },
+                   { name: '🤖 컴퓨터 검정', type: 's4', color: 0x111827, vmax: 30, vc: 13, lane: -3, slot: [33, -21] }];
+const BOT_DT = 1 / 20, BOT_ACC = 9;
+function botTable(B) {
+  const P = RACE_PATH, goal = RACE_LAPS * P.L, ss = [];
+  let s = B.slot[1] + 20, v = 0, t = 0, fin = 0;
+  const vAt = s => { if (s < 0) return B.vmax; const m = s % P.L; let d = 1e9; for (const c of P.corners) { const x = Math.abs(m - c); d = Math.min(d, x, P.L - x); } return Math.min(B.vmax, Math.sqrt(B.vc * B.vc + 2 * BOT_ACC * d)); };
+  while (t < 400) {
+    ss.push(s);
+    if (!fin && s >= goal) fin = t;
+    v = fin ? Math.max(0, v - 8 * BOT_DT) : Math.min(v + BOT_ACC * BOT_DT, vAt(s));
+    s += v * BOT_DT; t += BOT_DT;
+    if (fin && v === 0) break;
+  }
+  return { ss, fin };
+}
+let race = null, raceBots = [], raceGateMeshes = [];
+function raceT() { return race ? (Date.now() + (room ? room.offset : 0) - race.at) / 1000 : 0; }
+function botS(b, t) { const T = b.table.ss; if (t <= 0) return T[0]; const f = t / BOT_DT, i = Math.floor(f); if (i >= T.length - 1) return T[T.length - 1]; return T[i] + (T[i + 1] - T[i]) * (f - i); }
+function placeBot(c) {
+  const t = raceT(), s = botS(c, t), p = racePathAt(s), q = racePathAt(s + 1.5);
+  const h = Math.atan2(q.x - p.x, q.z - p.z), v = (botS(c, t + 0.05) - s) / 0.05;
+  c.x = p.x - Math.cos(h) * c.lane; c.z = p.z + Math.sin(h) * c.lane; c.y = groundAt(c.x, c.z); c.h = h;
+  c.vx = Math.sin(h) * v; c.vz = Math.cos(h) * v; c.vf = v; c.w = 0; c.onGround = true;
+}
+function gateMesh(i) {
+  const g = RACE_GATES[i], grp = new THREE.Group(); grp.position.set(g.x, 0, g.z); grp.rotation.y = g.h;
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 6, 10), mat); p.position.set(sd * 6.6, 3, 0); grp.add(p); }
+  let barMat = mat;
+  if (i === 0) {   // 출발·도착선: 체크무늬
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 8; const x = cv.getContext('2d');
+    for (let k = 0; k < 16; k++) for (let r = 0; r < 2; r++) { x.fillStyle = (k + r) % 2 ? '#111' : '#fff'; x.fillRect(k * 4, r * 4, 4, 4); }
+    const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; barMat = new THREE.MeshBasicMaterial({ map: tex });
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.2), new THREE.MeshBasicMaterial({ map: tex })); line.rotation.x = -Math.PI / 2; line.position.y = 0.06; grp.add(line);
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(13.6, 1.1, 0.4), barMat); bar.position.y = 6; grp.add(bar);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); flag.position.y = 7.6; grp.add(flag);
+  grp.userData = { mat, flag };
+  world.add(grp);
+  return grp;
+}
+function paintGates() {   // 다음에 지날 문만 노랗게 반짝
+  raceGateMeshes.forEach((g, i) => { const next = race && !race.done && race.gate === i; g.userData.mat.color.setHex(next ? 0xfacc15 : 0xffffff); g.userData.flag.visible = next; });
+}
+function raceSlot() { const ids = [...room.players.keys()].sort((a, b) => a - b), i = Math.max(0, ids.indexOf(room.id)); return [30 + (i % 2 ? 3 : -3), -27 - Math.floor(i / 2) * 7]; }
+function raceButtons(on) {
+  for (const id of ['chalBtn', 'shopBtn', 'newBtn', 'coopBtn', 'mapBtn']) $(id).classList.toggle('hidden', on);
+  if (!on) { $('mapBtn').classList.toggle('hidden', !!room); $('chalBtn').classList.toggle('hidden', !!room); }
+  $('raceBox').classList.toggle('hidden', !on);
+  updateDuelFreeBtn();
+}
+function startRace(at) {
+  if (state !== 'play' || !room || room.waiting) return;
+  if (chal) stopChal();
+  shopOpen = false; for (const id of ['shop', 'mapPanel', 'coopPanel', 'chalEnd', 'raceEnd']) $(id).classList.add('hidden');
+  if (saveTimer > 0) { saveTimer = 0; saveNow(); }
+  endRaceLocal(true);
+  coopEnterMap(1, false);
+  race = { at, lap: 0, gate: 1, done: false, ms: 0, said: '', result: null };
+  const sl = raceSlot();
+  player.x = sl[0]; player.z = sl[1]; player.h = 0; player.vx = player.vz = 0; player.w = 0; player.y = groundAt(player.x, player.z);
+  for (let i = 0; i < RACE_GATES.length; i++) raceGateMeshes.push(gateMesh(i));
+  for (const B of RACE_BOTS) {
+    const c = newCarState(B.type, B.color, B.slot[0], B.slot[1], 0, false);
+    c.bot = B; c.lane = B.lane; c.table = botTable(B); c.spec = Object.assign({}, c.spec, { mass: 8 });
+    raceBots.push(c); placeBot(c);
+  }
+  paintGates(); raceButtons(true); updateCamera(0, true); updateRace(0);
+}
+function endRaceLocal(quiet) {   // 경주를 치우고 같이 놀기로
+  for (const c of raceBots) removeCar(c);
+  for (const g of raceGateMeshes) world.remove(g);
+  raceBots = []; raceGateMeshes = [];
+  if (!race) return;
+  race = null;
+  $('raceEnd').classList.add('hidden'); shopOpen = false;
+  raceButtons(false);
+  if (!quiet) renderCoop();
+}
+function raceGatesPassed(lap, gate) { return lap * RACE_GATES.length + (gate + RACE_GATES.length - 1) % RACE_GATES.length; }
+function raceProgress() {   // 순위 셈용: 지난 문 수 × 1만 − 다음 문까지 거리
+  const g = RACE_GATES[race.gate];
+  return race.done ? 1e9 - race.ms : raceGatesPassed(race.lap, race.gate) * 10000 - Math.hypot(player.x - g.x, player.z - g.z);
+}
+function botProgress(c, t) {
+  const s = botS(c, t), n = RACE_GATES.length;
+  if (c.table.fin && t >= c.table.fin) return 1e9 - Math.round(c.table.fin * 1000);
+  if (s < 0) return -Math.hypot(c.x - RACE_GATES[1].x, c.z - RACE_GATES[1].z);
+  const lap = Math.floor(s / RACE_PATH.L), m = s % RACE_PATH.L;
+  let gate = 1; for (let i = 1; i < n; i++) if (raceGateS[i] <= m) gate = (i + 1) % n;
+  const g = RACE_GATES[gate];
+  return raceGatesPassed(lap, gate) * 10000 - Math.hypot(c.x - g.x, c.z - g.z);
+}
+const raceGateS = RACE_GATES.map(g => { let best = 0, bd = 1e9; for (const p of RACE_PATH.pts) { const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < bd) { bd = d; best = p.s; } } return best; });
+function fmtRace(ms) { const t = ms / 1000, m = Math.floor(t / 60), sec = t - m * 60; return m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(1); }
+function updateRace(dt) {
+  if (!race) return;
+  const t = raceT();
+  for (const c of raceBots) placeBot(c);
+  if (t < 0) {
+    const say = t < -3 ? '🏁 도시 경주!' : t < -2 ? '3' : t < -1 ? '2' : '1';
+    if (say !== race.said) { race.said = say; showBanner(say, 1.1, say.length === 1); playThump(0.4); }
+  } else if (race.said !== '출발!' && race.said !== 'done') { race.said = '출발!'; showBanner('출발!', 1, true); playThump(0.9); }
+  // 깃발 문 지나기 (차례대로만)
+  if (t >= 0 && !race.done && player && !player.wrecked) {
+    const g = RACE_GATES[race.gate];
+    if (Math.hypot(player.x - g.x, player.z - g.z) < RACE_GATE_R) {
+      if (race.gate === 0) {
+        race.lap++;
+        if (race.lap >= RACE_LAPS) {
+          race.done = true; race.ms = Math.max(1, Math.round(t * 1000)); race.said = 'done';
+          roomSend({ t: 'finish', ms: race.ms });
+          showBanner('🏁 들어왔어요! ' + fmtRace(race.ms), 3); playCrash(18);
+        } else { showBanner('🏁 ' + race.lap + '바퀴! 한 바퀴 더', 2); playThump(0.7); }
+      } else playTick(true);
+      race.gate = (race.gate + 1) % RACE_GATES.length;
+      paintGates();
+    }
+  }
+  // 지금 순위 (나 + 친구들 + 컴퓨터 차)
+  const all = [{ me: true, p: raceProgress() }];
+  for (const [id, pg] of Object.entries(room ? room.prog || {} : {})) if (room.players.has(+id) && +id !== room.id) all.push({ p: pg });
+  for (const c of raceBots) all.push({ p: botProgress(c, t) });
+  all.sort((a, b) => b.p - a.p);
+  const place = all.findIndex(a => a.me) + 1;
+  $('raceBox').textContent = t < 0 ? '🏁 도시 경주 · 곧 출발!'
+    : race.done ? '🏁 들어옴 ' + fmtRace(race.ms) + ' · ' + place + '등'
+    : '🏁 ' + Math.min(RACE_LAPS, race.lap + 1) + '/' + RACE_LAPS + '바퀴 · 🚩 ' + ((race.gate + 6) % 7 + 1) + '/7 · ' + place + '등 · ' + fmtRace(t * 1000);
+}
+function raceResult(m) {   // 서버가 사람 순위를 보내면 컴퓨터 차 시간을 넣어 다시 줄 세움
+  const t0 = race ? race.at : 0;
+  const rows = m.rank.map(r => ({ nick: r.nick, me: room && r.id === room.id, ms: r.ms }));
+  for (const B of RACE_BOTS) { const fin = botTable(B).fin; rows.push({ nick: B.name, bot: true, ms: fin ? Math.round(fin * 1000) : null }); }
+  rows.sort((a, b) => (a.ms === null) - (b.ms === null) || (a.ms || 0) - (b.ms || 0));
+  const medal = ['🥇', '🥈', '🥉', '4등', '5등', '6등'];
+  if (room && room.waiting) { coopWait(false); showBanner('🏁 도시 경주 끝! 🥇 ' + rows[0].nick, 3.5); return; }
+  if (!race) return;
+  race.result = rows;
+  const R = $('raceRank'); R.innerHTML = '';
+  rows.forEach((r, i) => { const d = document.createElement('div'); if (r.me) d.className = 'me'; d.textContent = medal[i] + ' ' + r.nick + (r.me ? ' (나)' : '') + ' · ' + (r.ms === null ? '못 들어옴' : fmtRace(r.ms)); R.appendChild(d); });
+  shopOpen = true; for (const k in input) input[k] = false;
+  for (const el of document.querySelectorAll('.pad')) el.classList.remove('on');
+  $('raceEnd').classList.remove('hidden');
+  if (rows[0].me) playCrash(20);
+}
+$('raceOk').addEventListener('click', () => endRaceLocal());
+
 // ---------- ⏱ 60초 도전: 번 돈 = 점수, 진짜 돈엔 안 들어감, 맵마다 최고 점수 ----------
 const CHAL_TIME = 60, CHAL_COUNT = 3.5;
 function chalButtons(on) {   // 도전 중엔 상점·맵 바꾸기·새 차·도전 버튼을 숨김
@@ -3398,6 +3602,7 @@ async function roomOpen(mode, code) {
 }
 function roomLeave(reason) {
   if (!room) return;
+  if (race) endRaceLocal(true);
   const r = room; room = null;
   try { r.ws.close(); } catch (_) {}
   if (r.waiting) {   // 대결을 기다리다 나감 → 상자 닫고 내 차·버튼 되돌림
@@ -3426,6 +3631,7 @@ function onRoomMsg(m) {
     const first = !room.gotRoom;
     room.map = m.map; room.gotRoom = true;
     if (first && m.phase === 'duel' && room.players.get(room.id) && !room.players.get(room.id).inDuel) coopWait(true);
+    if (first && m.phase === 'race' && room.players.get(room.id) && !room.players.get(room.id).inRace) coopWait(true);
     if (!first) for (const [id, p] of room.players) if (!before.has(id) && id !== room.id) showBanner('👋 ' + josaIGa(p.nick) + ' 들어왔어요', 2.6);
     for (const id of [...room.remotes.keys()]) if (!room.players.has(id)) { removeCar(room.remotes.get(id)); room.remotes.delete(id); }
     if (first || m.map !== builtMap) {
@@ -3438,12 +3644,15 @@ function onRoomMsg(m) {
     const p = room.players.get(m.id);
     if (room.remotes.has(m.id)) { removeCar(room.remotes.get(m.id)); room.remotes.delete(m.id); }
     if (p) showBanner(josaIGa(p.nick) + ' 나갔어요', 2.6);
-  } else if (m.t === 'st') updateRemote(m);
+  } else if (m.t === 'st') { if (typeof m.pg === 'number') (room.prog || (room.prog = {}))[m.id] = m.pg; updateRemote(m); }
   else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
+  else if (m.t === 'race') { if (!room.waiting) { closeCoop(); startRace(m.at); } }
+  else if (m.t === 'raceResult') raceResult(m);
   else if (m.t === 'meteor') { if (builtMap === 5 && typeof m.x === 'number' && typeof m.z === 'number') spawnMeteor(m.x, m.z, false); }
   else if (m.t === 'free') {   // 방장이 자유주행으로 바꿈: 대결 그만 (순위 없음)
     if (room.waiting) coopWait(false);
     if (chal && chal.duel) stopChal();
+    if (race) endRaceLocal();
     showBanner('🚗 방장이 자유주행으로 바꿨어요', 2.6);
   }
   else if (m.t === 'result') coopResult(m);
@@ -3477,6 +3686,7 @@ function coopWait(on) {
   if (!on) { coopEnterMap(room.map, false); renderCoop(); }
 }
 function coopWaitTick() {
+  if (room.phase === 'race') { $('duelWait').innerHTML = '🏁 친구들이 도시 경주 중이에요<small>끝나면 같이 놀아요</small>'; return; }
   const left = Math.max(0, Math.ceil((room.duelEnd - (Date.now() + room.offset)) / 1000));
   $('duelWait').innerHTML = '⏱ 친구들이 대결 중이에요 · ' + left + '초<small>끝나면 같이 놀아요</small>';
 }
@@ -3633,15 +3843,16 @@ function coopTick() {
   const g = player.group;
   const m = { t: 'st', x: r2(player.x), y: r2(player.y), z: r2(player.z), h: r2(player.h), p: r2(g.rotation.x), r: r2(g.rotation.z),
     vx: r2(player.vx), vz: r2(player.vz), type: player.type, d: Math.round(player.damage), w: player.wrecked ? 1 : 0, c: r2(player.crushed), g: playerGen };
+  if (race && raceT() >= 0) m.pg = Math.round(raceProgress());
   const key = JSON.stringify(m);
   if (key === room.lastSent && now - room.lastT < 500) return;
   room.lastSent = key; room.lastT = now;
   roomSend(m);
 }
 function updateDuelFreeBtn() {   // 대결 중엔 방 버튼이 숨어서, 방장에게만 「🚗 자유주행」을 따로 보여 줌
-  $('duelFreeBtn').classList.toggle('hidden', !(room && room.id && room.host === room.id && chal && chal.duel));
+  $('duelFreeBtn').classList.toggle('hidden', !(room && room.id && room.host === room.id && ((chal && chal.duel) || (race && !race.result))));
 }
-tapButton('duelFreeBtn', () => { if (room && room.host === room.id && chal && chal.duel) roomSend({ t: 'free' }); });
+tapButton('duelFreeBtn', () => { if (room && room.host === room.id && ((chal && chal.duel) || race)) roomSend({ t: 'free' }); });
 function renderCoop() {
   const inRoom = !!(room && room.id);
   $('coopOut').classList.toggle('hidden', inRoom);
@@ -3653,7 +3864,7 @@ function renderCoop() {
   $('coopCodeShow').textContent = room.code;
   const H = $('coopHost'); H.innerHTML = '';
   const now = document.createElement('div'); now.id = 'coopNow';
-  now.textContent = '🎮 지금 놀이: ' + (room.phase === 'duel' ? '⏱ 60초 대결' : '🚗 자유주행');
+  now.textContent = '🎮 지금 놀이: ' + (room.phase === 'duel' ? '⏱ 60초 대결' : room.phase === 'race' ? '🏁 도시 경주' : '🚗 자유주행');
   H.appendChild(now);
   if (room.host === room.id) {
     for (let n = 1; n <= MAP_COUNT; n++) {
@@ -3670,8 +3881,11 @@ function renderCoop() {
     db.addEventListener('click', () => roomSend({ t: 'duel' }));
     const fb = document.createElement('button'); fb.className = 'coopB' + (room.phase === 'play' ? ' on' : ''); fb.id = 'coopFree';
     fb.textContent = '🚗 자유주행' + (room.phase === 'play' ? ' ✓' : '');
-    fb.addEventListener('click', () => { if (room.phase === 'duel') roomSend({ t: 'free' }); else closeCoop(); });
-    d.appendChild(db); d.appendChild(fb); H.appendChild(d);
+    fb.addEventListener('click', () => { if (room.phase === 'duel' || room.phase === 'race') roomSend({ t: 'free' }); else closeCoop(); });
+    const rb = document.createElement('button'); rb.className = 'coopB'; rb.id = 'coopRace'; rb.textContent = '🏁 도시 경주';
+    rb.disabled = room.phase !== 'play';
+    rb.addEventListener('click', () => roomSend({ t: 'race' }));
+    d.appendChild(db); d.appendChild(rb); d.appendChild(fb); H.appendChild(d);
   } else {
     const M = MAPS[room.map], t = document.createElement('div');
     t.textContent = '🗺 지금 맵: ' + M.icon + ' ' + M.name + ' · 맵과 놀이는 👑 방장이 골라요';
@@ -3834,7 +4048,7 @@ function frame(now) {
   if (shopOpen) dt = 0;   // 상점에 있는 동안은 멈춤
   const steps = 2, h = dt / steps;
   if (dt > 0) for (let s = 0; s < steps; s++) {
-    for (const c of cars) { if (c.traffic) driveTraffic(c, h); moveCar(c, h); }
+    for (const c of cars) { if (c.bot) { placeBot(c); continue; } if (c.traffic) driveTraffic(c, h); moveCar(c, h); }
     for (const c of cars) collideStatic(c);
     collideCars();
     if (props.length) collideProps();
@@ -3869,6 +4083,10 @@ function frame(now) {
       const old = player;
       old.isPlayer = false; old.removeAt = 30; old.noRespawn = true;
       spawnPlayer();
+      if (race) {   // 도시 경주: 부서진 자리에서 새 차 (부서진 차는 치움)
+        removeCar(old);
+        player.x = old.x; player.z = old.z; player.h = old.h; player.y = groundAt(old.x, old.z);
+      }
       updateCamera(0, true);
     }
   }
@@ -3880,7 +4098,7 @@ function frame(now) {
   updateEngineSound(currentRpm, player.throttle || 0);
   updateCamera(dt, false);
   if (weather) weather.update(dt);
-  if (state === 'play') { updateChal(dt); updateHud(dt); drawMini(); }
+  if (state === 'play') { updateChal(dt); updateRace(dt); updateHud(dt); drawMini(); }
   if (room) coopTick();
   if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0) saveNow(); }
   renderer.render(scene, camera);
