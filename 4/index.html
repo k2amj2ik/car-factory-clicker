@@ -2694,8 +2694,9 @@ const mapX = x => (x + WORLD) * MS, mapY = z => (WORLD - z) * MS;
 const mapBg = document.createElement('canvas'); mapBg.width = mapBg.height = 300;
 function drawMapBg() {
   const g = mapBg.getContext('2d');
-  g.fillStyle = MAPS[save.map].mapBg; g.fillRect(0, 0, 300, 300);
-  if (save.map === 1) { g.fillStyle = '#555b63'; g.fillRect(mapX(CITY_X0), 0, 300 - mapX(CITY_X0), 300); }
+  // 지금 만들어진 맵(builtMap) 기준 — 같이 하기에선 방장 맵이 내 맵(save.map)과 다를 수 있음 (2026-12-05 아이 제보: 눈 마을 색이 다른 맵에 남음)
+  g.fillStyle = MAPS[builtMap].mapBg; g.fillRect(0, 0, 300, 300);
+  if (builtMap === 1) { g.fillStyle = '#555b63'; g.fillRect(mapX(CITY_X0), 0, 300 - mapX(CITY_X0), 300); }
   for (const d of mapDraw) {
     if (d.t === 'rect') { g.fillStyle = d.c; g.fillRect(mapX(d.x0), mapY(d.z1), (d.x1 - d.x0) * MS, (d.z1 - d.z0) * MS); }
     else if (d.t === 'dot') { g.fillStyle = d.c; g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.fill(); }
