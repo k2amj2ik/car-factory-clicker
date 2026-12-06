@@ -173,6 +173,13 @@
   #opBox button { font-size:16px; font-weight:800; padding:6px 12px; border-radius:12px; border:3px solid #1f2937; background:#fde68a; box-shadow:0 3px 0 #1f2937; }
   #shopClose { font-size:18px; font-weight:800; padding:8px 20px; border-radius:12px; border:3px solid #1f2937; background:#e5e7eb;
     color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  /* ⚡ 상점 칸 나누기 + 업그레이드 카드 */
+  #shopTabs { display:flex; gap:10px; padding:8px 18px 0; }
+  #shopTabs button { font-size:18px; font-weight:900; padding:7px 18px; border-radius:14px; border:3px solid #1f2937; background:#f3f4f6; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
+  #shopTabs button.on { background:#fde68a; }
+  .upCard .ds { font-size:13px; color:#374151; line-height:1.35; min-height:36px; margin:2px 0; }
+  .upCard .buy.off { background:#e5e7eb; }
+  .upCard .buy.on { background:#bbf7d0; }
   #shopMsg { padding:6px 18px 0; min-height:22px; font-weight:800; color:#15803d; font-size:17px; }
   #shopList { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; padding:8px 18px 18px; overflow-y:auto;
     -webkit-overflow-scrolling:touch; touch-action:pan-y; }
@@ -264,6 +271,7 @@
     #titleMoney { font-size:14px; margin-bottom:8px; } #shopBtnTitle { font-size:19px; padding:8px 18px; }
     #shopHead { padding:5px 12px; } #shopHead b { font-size:19px; } #shopMoney { font-size:16px; } #shopClose { font-size:15px; padding:5px 14px; }
     #shopMsg { font-size:14px; min-height:18px; padding-top:3px; }
+    #shopTabs { padding:4px 12px 0; } #shopTabs button { font-size:14px; padding:4px 12px; } .upCard .ds { font-size:11px; min-height:28px; }
     #shopList { gap:8px; padding:6px 12px 12px; } .card { padding:6px; } .card .ic { font-size:28px; } .card .nm { font-size:15px; }
     .card .st { font-size:11px; } .card .buy { font-size:13px; padding:6px 2px; }
     #mapBtn { top:122px; font-size:13px; padding:4px 8px; }
@@ -348,6 +356,7 @@
 <div id="shop" class="hidden">
   <div id="shopBox">
     <div id="shopHead"><b>🛒 상점</b><span id="shopMoney"></span><button id="shopClose">닫기</button></div>
+    <div id="shopTabs"><button id="tabCars" class="on">🚗 탈것</button><button id="tabUps">⚡ 업그레이드</button></div>
     <div id="shopMsg"></div>
     <div id="shopList"></div>
   </div>
@@ -462,7 +471,10 @@ function mergeSaves(base, mine, theirs) {
   for (const k in (mine.best || {})) out.best[k] = Math.max(out.best[k] || 0, mine.best[k] || 0);
   out.current = mine.current; out.map = mine.map; out.sound = mine.sound;
   out.giftSeen = Math.max(theirs.giftSeen || 0, mine.giftSeen || 0);   // 본 선물 알림은 큰 쪽
-  out.missions = mine.missions || theirs.missions || null;   // 📋 파괴 목록은 지금 기기 것
+  out.missions = mine.missions || theirs.missions || null;
+  out.ups = [...new Set([...(theirs.ups || []), ...(mine.ups || [])])];   // ⚡ 산 업그레이드는 모두, 켜고 끈 것은 이 기기 것
+  out.upOff = (mine.upOff || []).slice();
+  out.nukes = Math.max(0, base ? (theirs.nukes || 0) + (mine.nukes || 0) - (base.nukes || 0) : Math.max(theirs.nukes || 0, mine.nukes || 0));   // 📋 파괴 목록은 지금 기기 것
   out.updatedAt = Date.now();
   return out;
 }
@@ -1646,6 +1658,9 @@ const VEHICLES = {
 // 🛩 하늘 자동차 — 👑 운영자만 (2026-12-05 밤 아이가 고름: ⬆/⬇로 날고 손 떼면 떠 있음(호버), 레이저 공, 부딪히면 다른 차 한 방에)
 VEHICLES.sky = { opOnly: true, fly: true, gun: true, ram: true, name: '하늘 자동차', icon: '🛩️', price: 0, color: 0x38bdf8, seat: [-0.42, 1.0, -0.2], rider: 'pop',
   top: 62.5, accel: 16, armor: 8, mass: 3, turn: 1.6, circles: [1.25, -1.25], r: 1.0, height: 1.75, eye: [-0.42, 1.68, -0.3], look: [-0.42, 1.4, 12], cam: [9, 3.6], hood: [1.4, 1.1], pitch: 1, blob: [1.25, 2.4] };
+// ✈️ 비행기 (2026-12-06 아이가 고름: 운영자만·공짜, 달려서 빨라지면 ⬆로 뜸, 하늘에선 멈추지 못하고 계속 앞으로)
+VEHICLES.plane = { opOnly: true, plane: true, name: '비행기', icon: '✈️', price: 0, color: 0xf8fafc, seat: [0, 1.25, 0.6], rider: 'pop',
+  top: 55, accel: 12, armor: 2, mass: 2, turn: 1.2, circles: [1.8, -1.8], r: 1.0, height: 1.9, eye: [0, 1.85, 0.5], look: [0, 1.6, 12], cam: [12, 4.2], hood: [2.6, 1.2], pitch: 1, blob: [3.4, 2.8] };
 const VEHICLE_ORDER = ['car', 'rc', 'cycle', 'bike', 'truck', 'bus', 'tank', 's4', 's1', 'bolt', 'sonic', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
                        'junk', 'garbage', 'monster', 'rover', 'spacetank', 'rocket'];
 // 맵(트랙)은 차례대로 사서 엶 (2026-12-05 아이 요청: 탈것을 다 사는 대신 트랙을 사면 열림)
@@ -2135,7 +2150,29 @@ function buildRocket(g, color) {
   return { body, cab, doors: fins, bumpers: [lip, wing], wheels, steer, flame, wingParts: [wing, ...fins] };
 }
 
-const BUILDERS = { truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: buildBike, s4: buildFormula, s1: buildFormula, bolt: buildFormula, sonic: buildFormula,
+function buildPlane(g, color) {   // ✈️ 몸통 + 큰 날개 + 꼬리 + 앞 프로펠러 + 바퀴 3개
+  const mat = new THREE.MeshLambertMaterial({ color }), red = lam(0xdc2626), dark = lam(0x27272a);
+  const body = part(g, segBox(1.2, 1.0, 5.2), mat, 0, 1.0, 0);
+  const nose = part(g, new THREE.ConeGeometry(0.6, 1.0, 14), red, 0, 1.0, 3.05); nose.rotation.x = Math.PI / 2;
+  const cab = part(g, segBox(0.9, 0.5, 1.3), new THREE.MeshLambertMaterial({ color: 0x1e3a5f }), 0, 1.7, 0.6);   // 유리 뚜껑
+  const wingParts = [];
+  for (const sd of [-1, 1]) {
+    wingParts.push(part(g, new THREE.BoxGeometry(3.2, 0.12, 1.4), mat, sd * 2.2, 1.05, 0.3));
+    wingParts.push(part(g, new THREE.BoxGeometry(0.3, 0.14, 1.4), red, sd * 3.85, 1.05, 0.3));
+  }
+  const tail = part(g, new THREE.BoxGeometry(2.6, 0.1, 0.8), mat, 0, 1.25, -2.4);
+  const fin = part(g, new THREE.BoxGeometry(0.1, 1.1, 0.9), red, 0, 1.9, -2.4);
+  wingParts.push(tail, fin);
+  const prop = new THREE.Group(); prop.position.set(0, 1.0, 3.6); g.add(prop);
+  part(prop, new THREE.BoxGeometry(0.16, 2.2, 0.06), dark, 0, 0, 0); part(prop, new THREE.BoxGeometry(2.2, 0.16, 0.06), dark, 0, 0, 0);
+  part(prop, new THREE.SphereGeometry(0.18, 10, 8), red, 0, 0, 0.05);
+  const wheels = [];
+  addWheel(g, wheels, 0, 0.32, 2.2, 0.32, 0.22, true, 0, 1);
+  for (const sx of [-1, 1]) addWheel(g, wheels, sx * 0.9, 0.36, -0.3, 0.36, 0.26, false, sx, -1);
+  const steer = addSteerWheel(g, 0, 1.45, 1.1, 0.1, -0.4);
+  return { body, cab, doors: [fin], bumpers: [nose, tail], wheels, steer, prop, wingParts };
+}
+const BUILDERS = { plane: buildPlane, truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: buildBike, s4: buildFormula, s1: buildFormula, bolt: buildFormula, sonic: buildFormula,
   dump: buildDump, dozer: buildDozer, excavator: buildExcavator, snowmobile: buildSnowmobile, sled: buildSled, plow: buildPlow,
   junk: buildJunk, garbage: buildGarbage, monster: buildMonster, rover: buildRover, spacetank: buildSpaceTank, tank: buildSpaceTank, rocket: buildRocket };
 
@@ -2177,7 +2214,7 @@ function makeVehicle(type, color) {
 
 const cars = [];
 function newCarState(type, color, x, z, h, isPlayer) {
-  const spec = VEHICLES[type];
+  const spec = isPlayer ? carSpec(type) : VEHICLES[type];   // ⚡ 내 차만 업그레이드
   if (color == null) color = spec.color;
   const v = makeVehicle(type, color);
   const car = Object.assign(v, {
@@ -2238,6 +2275,7 @@ function spawnPlayer() {
   // 출발 자리 근처에 부서진 차가 있으면 치움
   for (const c of cars.slice()) if (!c.isPlayer && !c.remote && c.removeAt && Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) < 12) removeCar(c);
   player = newCarState(save.current, null, SPAWN.x, SPAWN.z, SPAWN.h, true);
+  if (player.spec.wing && !VEHICLES[player.type].jet) addUpWings(player);   // 🪽
   addBlinkers(player);
   playerGen++;   // 같이 하기: 새 차가 나오면 친구 화면에서도 새로 그림
 }
@@ -2384,7 +2422,7 @@ function damageCar(car, amount, px, pz, nx, nz, imp) {
   for (let i = 0; i < Math.min(8, 2 + imp / 3); i++)
     emit(smokePool, px, car.y + 0.8, pz, { color: 0xd1d5db, life: 0.8, s0: 0.8, s1: 2.6, a: 0.7,
       vx: nx * 2 + (rnd() - 0.5) * 2, vy: 1 + rnd() * 2, vz: nz * 2 + (rnd() - 0.5) * 2 });
-  if (car.damage >= WING_BREAK && (car.spec.fly || car.spec.jet)) breakWings(car, nx, nz);   // 🪽
+  if (car.damage >= WING_BREAK && (car.spec.fly || car.spec.jet || car.spec.plane)) breakWings(car, nx, nz);   // 🪽
   if (car.flyer) flyerHit(car, nx, nz);   // 🛸
   if (car.damage >= 100) wreck(car, nx, nz);
 }
@@ -2416,7 +2454,7 @@ function wreck(car, nx, nz) {
     if (mine) { missionEvent('wreck'); if (car.spec.mass >= 3) missionEvent('big'); if (player && Math.hypot(player.vx, player.vz) >= FAST_HIT && Math.hypot(car.x - player.x, car.z - player.z) < 12) missionEvent('fast'); }
     if (car.crushed < 0.9 && (mine || car.isPlayer)) missionEvent('crush');
   }
-  if (car.isPlayer && (car.spec.fly || car.spec.jet) && car.y - groundAt(car.x, car.z) > 0.8) { breakWings(car, nx, nz); car.wingFall = true; car.jetOn = false; }   // 🪽 하늘에서 부서지면 떨어짐
+  if (car.isPlayer && (car.spec.fly || car.spec.jet || car.spec.plane) && car.y - groundAt(car.x, car.z) > 0.8) { breakWings(car, nx, nz); car.wingFall = true; car.jetOn = false; }   // 🪽 하늘에서 부서지면 떨어짐
   ejectRider(car);
   for (const d of car.doors) detach(car, d, nx, nz);
   for (const b of car.bumpers) detach(car, b, nx, nz);
@@ -2528,7 +2566,7 @@ function hitStatic(car, nx, nz, depth, px, pz) {
   // 부딪힌 자리에 따라 살짝 돌기
   const rx = px - car.x, rz = pz - car.z;
   car.w += (rx * nz - rz * nx) * imp * 0.05;
-  if (imp > WING_HIT && car.isPlayer && (car.spec.fly || car.spec.jet && car.jetOn) && car.y - groundAt(car.x, car.z) > 0.8) breakWings(car, nx, nz);   // 🪽 날다가 벽에 쾅
+  if (imp > WING_HIT && car.isPlayer && (car.spec.fly || car.spec.jet && car.jetOn || car.spec.plane && car.planeAir) && car.y - groundAt(car.x, car.z) > 0.8) breakWings(car, nx, nz);   // 🪽 날다가 벽에 쾅
   if (imp > HIT_SAFE) {
     damageCar(car, (imp - HIT_SAFE) * HIT_DAMAGE, px, pz, nx, nz, imp);
     if (car.isPlayer || Math.hypot(car.x - player.x, car.z - player.z) < 60) playCrash(imp);
@@ -2721,7 +2759,8 @@ function gripAt(car) {
 // ---------- 🪽 날개가 부러지면 추락 (2026-12-06 아이가 고름: 부서짐 50% 또는 날다가 건물에 세게 부딪히면 / 빙글빙글 돌며 추락 → 땅에 닿으면 콰광) ----------
 const WING_BREAK = 50, WING_HIT = 8, FALL_SPIN = 4.5;   // 부서짐 50% · 이 속도(m/초)보다 세게 벽에 부딪히면 · 떨어질 때 도는 빠르기
 function breakWings(car, nx, nz) {
-  if (car.wingBroken || !car.isPlayer || !(car.spec.fly || car.spec.jet)) return;
+  if (car.wingBroken || !car.isPlayer || !(car.spec.fly || car.spec.jet || car.spec.plane)) return;
+  car.planeAir = false;
   car.wingBroken = true; car.jetOn = false;
   for (const w of car.wingParts || []) detach(car, w, nx || 0, nz || 0);
   for (let i = 0; i < 10; i++) emit(smokePool, car.x, car.y + 1, car.z, { color: 0x374151, life: 1.2, s0: 1, s1: 3.5, a: 0.8, vx: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 4 });
@@ -2767,7 +2806,7 @@ function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸
   // 위아래: ⬆/⬇를 누르는 만큼, 손 떼면 멈춰 떠 있음
   let vyT = drive ? (ctrl('up') ? FLY_CLIMB : 0) - (ctrl('down') ? FLY_CLIMB : 0) : (car.onGround ? 0 : -FLY_CLIMB);
   if (car.wingBroken) vyT = -FLY_CLIMB;   // 🪽 날개가 없으면 못 뜸
-  else if (car.spec.jet) {   // 🚀 연료가 있을 때만 올라감, 아니면 천천히 내려옴
+  else if (car.spec.jet && !car.spec.wing) {   // 🚀 연료가 있을 때만 올라감, 아니면 천천히 내려옴
     const burn = drive && ctrl('up') && !ctrl('down') && car.fuel > 0;
     if (burn) { car.fuel = Math.max(0, car.fuel - dt); vyT = FLY_CLIMB; car.throttle = 1; }
     else vyT = drive && ctrl('down') ? -FLY_CLIMB : -JET_GLIDE;
@@ -2779,12 +2818,49 @@ function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸
   if (car.y <= g) { car.y = g; car.vy = Math.max(0, car.vy); car.onGround = true; car.groundVy = 0; if (car.spec.jet && !(drive && ctrl('up') && car.fuel > 0)) car.jetOn = false; }
   else car.onGround = false;
 }
+const PLANE_TAKEOFF = 25, PLANE_MIN = 18, PLANE_CLIMB = 9;   // ✈️ 뜨는 빠르기(초속 25m = 90km/h) · 하늘에서 가장 느린 빠르기 · 오르내리기
+function planeCar(car, dt) {   // ✈️ 땅에선 달리고, 빨라지면 ⬆로 뜸. 하늘에선 멈추지 못하고 계속 앞으로
+  const drive = car.isPlayer && !car.wrecked && state === 'play' && !shopOpen;
+  const fx = Math.sin(car.h), fz = Math.cos(car.h), rx = -Math.cos(car.h), rz = Math.sin(car.h);
+  let vf = car.vx * fx + car.vz * fz, vl = car.vx * rx + car.vz * rz;
+  const gas = drive && ctrl('gas'), brake = drive && ctrl('brake'), up = drive && ctrl('up'), down = drive && ctrl('down');
+  const want = drive ? (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0) : 0;
+  const top = car.spec.top * (1 - car.damage / 300), g = groundAt(car.x, car.z);
+  if (car.planeAir) {
+    if (gas) vf = Math.min(top, vf + car.spec.accel * dt);
+    else if (brake) vf -= BRAKE * 0.3 * dt;
+    else vf -= 0.4 * dt;
+    vf = Math.max(PLANE_MIN, Math.min(Math.max(top, PLANE_MIN), vf));   // 하늘에선 멈출 수 없음
+  } else {
+    if (gas) vf = Math.min(top, vf + car.spec.accel * dt);
+    else if (brake) vf = vf > 0 ? Math.max(0, vf - BRAKE * dt) : Math.max(-REVERSE_MAX, vf - car.spec.accel * 0.5 * dt);
+    else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3 * dt);
+    if (up && vf >= PLANE_TAKEOFF && !race && !car.wingBroken && !car.wrecked) { car.planeAir = true; car.vy = 3; }   // 이륙!
+  }
+  vl *= Math.exp(-6 * dt);
+  car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
+  car.w = -car.steerS * car.spec.turn * Math.min(1, Math.abs(vf) / 6) * (vf < -0.5 ? -1 : 1);
+  car.h += car.w * dt;
+  const nfx = Math.sin(car.h), nfz = Math.cos(car.h), nrx = -Math.cos(car.h), nrz = Math.sin(car.h);
+  car.vx = vf * nfx + vl * nrx; car.vz = vf * nfz + vl * nrz; car.vf = vf;
+  car.throttle = gas ? 1 : 0; car.drifting = false; car.burn = false;
+  car.x += car.vx * dt; car.z += car.vz * dt;
+  const g2 = groundAt(car.x, car.z);
+  if (car.planeAir) {
+    const vyT = up ? PLANE_CLIMB : down ? -PLANE_CLIMB : 0;   // 손 떼면 그 높이로 똑바로
+    car.vy = (car.vy || 0) + (vyT - (car.vy || 0)) * Math.min(1, dt * 4);
+    car.y += car.vy * dt; car.y = Math.min(car.y, g2 + FLY_MAX);
+    if (car.y <= g2) { car.y = g2; car.vy = 0; car.planeAir = false; car.onGround = true; car.groundVy = 0; }   // 착륙
+    else car.onGround = false;
+  } else { car.y = g2; car.vy = 0; car.onGround = true; car.groundVy = 0; }
+}
 function moveCar(car, dt) {
   if (car.remote) return;   // 같이 하기: 친구 차는 친구 기기가 보낸 위치로만
   if (car.wingFall) return fallCar(car, dt);   // 🪽 날개가 부러져 추락 중
   if (car.loop) return loopCar(car, dt);       // 🎢 룹디룹 도는 중
   if (car.flyer && !car.flyer.broken && !car.wrecked) return flyerMove(car, dt);   // 🛸 하늘 나는 컴퓨터 차
   if (car.spec.fly) return flyCar(car, dt);
+  if (car.spec.plane && car.isPlayer) return planeCar(car, dt);   // ✈️
   if (car.spec.jet && car.isPlayer) {   // 🚀 로켓: 땅에 있으면 연료가 다시 참, ⬆를 누르면 불꽃으로 날기
     if (car.fuel == null) car.fuel = JET_FUEL;
     if (race || car.wrecked) car.jetOn = false;
@@ -2806,6 +2882,7 @@ function moveCar(car, dt) {
   car.onIce = ice;
   let throttle = 0;
   if (!drive || !car.onGround) { car.drifting = false; car.burn = false; }
+  if (car.onGround) car.pipeAir = null;
   if (car.onGround) {
     if (drive) {
       const maxV = car.spec.top * (1 - car.damage / 300) * (car.lostWheels ? 0.8 : 1);
@@ -2864,6 +2941,11 @@ function moveCar(car, dt) {
     car.w *= Math.exp(-(slick ? 1.2 : 4) * dt);   // 얼음 위에선 빙그르르 오래 돎
   } else {
     car.w *= Math.exp(-0.5 * dt);
+    if (car.pipeAir && drive) {   // 🛹 반 통 길에서 붕 뜬 동안엔 방향 버튼으로 빙글 (가던 쪽도 같이 돎)
+      const want = (ctrl('right') ? 1 : 0) - (ctrl('left') ? 1 : 0);
+      car.steerS += (want - car.steerS) * Math.min(1, dt * 7);
+      car.h -= car.steerS * car.spec.turn * 1.5 * dt;
+    }
   }
   car.throttle = throttle;
   car.h += car.w * dt;
@@ -2876,6 +2958,7 @@ function moveCar(car, dt) {
   if (pa0 && pa0.d > 0) car.vx -= pa0.sgn * gravity * Math.min(pa0.s, 2.75) * dt;
   const ox = car.x, oz = car.z;
   car.x += car.vx * dt; car.z += car.vz * dt;
+  if (car.pipeAir && !car.onGround) { const P = car.pipeAir, lim = P.F + P.lipD - 0.4; car.x = Math.max(P.cx - lim, Math.min(P.cx + lim, car.x)); }   // 🛹 방향을 바꿔도 통 밖으로는 안 나감
   // 🎢 룹디룹 입구를 앞으로 지나가면 한 바퀴 시작
   if (loops.length && car.onGround) for (const L of loops) {
     const fx = Math.sin(L.a), fz = Math.cos(L.a), u0 = (ox - L.x) * fx + (oz - L.z) * fz, u1 = (car.x - L.x) * fx + (car.z - L.z) * fz;
@@ -2886,7 +2969,7 @@ function moveCar(car, dt) {
   const g = groundAt(car.x, car.z);
   const pa = pipes.length ? pipeAt(car.x, car.z) : null;
   if (car.onGround && pa && pa.d > pa.P.lipD - 0.35 && car.vx * pa.sgn > 0.5) {   // 🛹 가장자리까지 올라감 → 위로 붕 (바깥으로는 안 나감)
-    car.onGround = false; car.vy = Math.abs(car.vx); car.vx = 0;
+    car.onGround = false; car.vy = Math.abs(car.vx); car.vx = 0; car.pipeAir = pa.P;   // 뜬 동안 방향 바꾸기
     car.x = pa.P.cx + pa.sgn * (pa.P.F + pa.P.lipD - 0.4); car.y = groundAt(car.x, car.z);
   } else if (car.onGround) {
     if (g - car.y > (car.spec.climb || 0.6) && !pa) {   // 점프대 옆·뒤 높은 벽에 부딪힘 (몬스터 트럭·탐사차는 더 높이 넘음)
@@ -3008,9 +3091,10 @@ function syncCar(car, dt) {
     if (w.front) w.pivot.rotation.y = -car.steerS * 0.45;
     w.spin.rotation.x += (car.burn && !w.front ? 40 : (car.vf || 0)) * dt / (w.r || 0.42);   // 공회전: 뒷바퀴만 빙빙
   }
-  if (car.crank && !car.wrecked) car.crank.rotation.x += (car.vf || 0) * dt * 1.6;   // 자전거 페달: 달릴 때만 빙글
+  if (car.crank && !car.wrecked) car.crank.rotation.x += (car.vf || 0) * dt * 1.6;
+  if (car.prop && !car.wrecked) car.prop.rotation.z += (3 + Math.abs(car.vf || 0) + (car.throttle ? 20 : 0)) * dt;   // ✈️ 프로펠러   // 자전거 페달: 달릴 때만 빙글
   if (car.flame) {   // 로켓 불꽃: 액셀을 밟으면
-    const on = (car.isPlayer && (car.throttle || 0) > 0 || car.flyer && !car.flyer.broken && !car.onGround) && !car.wrecked;
+    const on = !!((car.isPlayer && (car.throttle || 0) > 0 || car.flyer && !car.flyer.broken && !car.onGround) && !car.wrecked);   // 꼭 true/false (three.js는 false일 때만 숨김 — 2026-12-06 페달 안 밟아도 켜져 있던 것 고침)
     car.flame.visible = on;
     if (on) car.flame.scale.set(1, 1, 0.75 + Math.random() * 0.6);
   }
@@ -3551,9 +3635,12 @@ const BOMB_GAP = 2, BOMB_R = 8, BOMB_LIFE = 8;   // 터지는 넓이 반지름 8
 let bombT = 0;
 const bombGeo = new THREE.SphereGeometry(0.5, 12, 8);
 function canBomb() {
-  return state === 'play' && !shopOpen && player && !player.wrecked && !player.wingBroken && (player.spec.jet || player.spec.fly) && !player.onGround && !race &&   // 🛩 하늘 자동차도 (2026-12-06 아이 요청)
-   
+  return state === 'play' && !shopOpen && player && !player.wrecked && bombReady(player) && !race &&   // 🛩 하늘 자동차도 (2026-12-06 아이 요청)
     !(chal && chal.cd > 0) && !(room && room.waiting);
+}
+function bombReady(c) {   // 원래 날 수 있는 차는 날 때만 / ⚡ 💣 폭탄을 사면 어떤 차든 (땅에선 뒤로)
+  const air = !c.onGround && !c.wingBroken && (VEHICLES[c.type].jet || c.spec.fly || c.spec.wing && c.jetOn || c.spec.plane && c.planeAir);
+  return !!(c.spec.bomb || air);
 }
 function addBomb(x, y, z, vx, vy, vz, remote) {
   const mesh = new THREE.Mesh(bombGeo, new THREE.MeshLambertMaterial({ color: 0x111827 }));
@@ -3567,7 +3654,8 @@ function removeBomb(bm) { const i = bombs.indexOf(bm); if (i >= 0) bombs.splice(
 function dropBomb() {
   if (!canBomb() || bombT > 0) return false;
   bombT = BOMB_GAP;
-  const c = player, x = c.x, y = c.y - 0.4, z = c.z, vx = c.vx * 0.6, vz = c.vz * 0.6, vy = -2;
+  const c = player, back = c.onGround, bx = back ? -Math.sin(c.h) * 3.6 : 0, bz = back ? -Math.cos(c.h) * 3.6 : 0;   // 땅에서는 차 뒤에
+  const x = c.x + bx, y = back ? c.y + 1 : c.y - 0.4, z = c.z + bz, vx = c.vx * (back ? 0.3 : 0.6), vz = c.vz * (back ? 0.3 : 0.6), vy = back ? 1 : -2;
   addBomb(x, y, z, vx, vy, vz, false);
   playTick(false);
   if (room) roomSend({ t: 'bomb', x: r2(x), y: r2(y), z: r2(z), vx: r2(vx), vy: r2(vy), vz: r2(vz) });
@@ -3633,8 +3721,10 @@ tapButton('bombBtn', () => dropBomb());
 const NUKE_GAP = 30, NUKE_BACK = 30, NUKE_TOP = 1.5;   // 다시 쏘기까지 · 건물이 다시 생기기까지(초) · 맨 위에서 이만큼 안이면 쏠 수 있음(m)
 let nukeT = 0, nukeFlashes = 0, nukeQuietT = 0;
 function atTop(c) { return c.y - groundAt(c.x, c.z) >= FLY_MAX - NUKE_TOP; }
+function skyNuke(c) { return c.type === 'sky'; }   // 👑 운영자 하늘 자동차: 사지 않아도, 줄지 않음
+function nukeReady(c) { return (c.spec.fly || c.spec.jet || c.spec.plane) && !c.wrecked && !c.wingBroken && atTop(c) && (skyNuke(c) || (save.nukes || 0) > 0); }
 function canNuke() {
-  return state === 'play' && !shopOpen && player && player.spec.fly && !player.wrecked && !player.wingBroken && atTop(player) && !race &&
+  return state === 'play' && !shopOpen && player && nukeReady(player) && !race &&
     !(chal && chal.cd > 0) && !(room && room.waiting);
 }
 function makeNukeMesh() {
@@ -3649,6 +3739,7 @@ function dropNuke() {
   if (!canNuke() || nukeT > 0) return false;
   nukeT = NUKE_GAP;
   const c = player;
+  if (!skyNuke(c)) { save.nukes = Math.max(0, (save.nukes || 0) - 1); saveNow(); }   // ⚡ 산 핵폭탄은 한 번 쓰면 없어짐
   startNukeDrop(c.x, c.y - 1, c.z, false);
   playTick(false);
   if (room) roomSend({ t: 'nuke', x: r2(c.x), y: r2(c.y - 1), z: r2(c.z) });
@@ -3727,9 +3818,9 @@ function clearNuke() {
 function updateNuke(dt) {
   if (nukeT > 0) nukeT = Math.max(0, nukeT - dt);
   if (nukeQuietT > 0) nukeQuietT = Math.max(0, nukeQuietT - dt);
-  const nb = $('nukeBtn'), show = state === 'play' && player && player.spec.fly && !player.wrecked && !player.wingBroken && atTop(player) && !race && !(room && room.waiting);
+  const nb = $('nukeBtn'), show = state === 'play' && player && nukeReady(player) && !race && !(room && room.waiting);
   nb.classList.toggle('hidden', !show); nb.classList.toggle('wait', nukeT > 0);
-  const txt = nukeT > 0 ? '☢ ' + Math.ceil(nukeT) + '초' : '☢ 핵폭탄';
+  const txt = nukeT > 0 ? '☢ ' + Math.ceil(nukeT) + '초' : player && !skyNuke(player) ? '☢ 핵폭탄 ' + (save.nukes || 0) + '개' : '☢ 핵폭탄';
   if (nb.textContent !== txt) nb.textContent = txt;
   if (nukeDrop) {
     const d = nukeDrop; d.vy -= gravity * dt; d.y += d.vy * dt;
@@ -3881,12 +3972,13 @@ function updateShots(dt) {
   if (tur) aimTurret(player, dt);
   const jet = state === 'play' && player && player.spec.jet && !race && !player.wrecked && !player.wingBroken && !(room && room.waiting);
   const fly = state === 'play' && player && player.spec.fly && !player.wingBroken && !(room && room.waiting) || jet;
-  $('upBtn').classList.toggle('hidden', !fly); $('downBtn').classList.toggle('hidden', !fly);
-  const ub = $('upBtn'), fp = jet ? Math.round(100 * (player.fuel == null ? JET_FUEL : player.fuel) / JET_FUEL) : -1;   // 🚀 ⬆ 버튼이 연료 눈금 (주황이 남은 연료)
+  const plane = state === 'play' && player && player.spec.plane && !race && !player.wrecked && !player.wingBroken && !(room && room.waiting);   // ✈️
+  $('upBtn').classList.toggle('hidden', !(fly || plane)); $('downBtn').classList.toggle('hidden', !(fly || plane));
+  const ub = $('upBtn'), fp = jet && !player.spec.wing ? Math.round(100 * (player.fuel == null ? JET_FUEL : player.fuel) / JET_FUEL) : -1;   // 🚀 ⬆ 버튼이 연료 눈금 (주황이 남은 연료)
   if (ub.dataset.fp !== String(fp)) { ub.dataset.fp = fp; ub.style.background = fp < 0 ? '' : 'linear-gradient(to top, #fdba74 ' + fp + '%, #e5e7eb ' + fp + '%)'; }
   if (bombT > 0) bombT = Math.max(0, bombT - dt);
   const skyAir = state === 'play' && player && player.spec.fly && !race && !player.wrecked && !player.wingBroken && !(room && room.waiting);   // 🛩 하늘 자동차도 날 때 💣
-  const bb = $('bombBtn'); bb.classList.toggle('hidden', !((jet || skyAir) && !player.onGround)); bb.classList.toggle('wait', bombT > 0); bb.classList.toggle('stack', !!(player && player.spec.gun));
+  const bb = $('bombBtn'); bb.classList.toggle('hidden', !(state === 'play' && player && !race && !player.wrecked && !(room && room.waiting) && bombReady(player))); bb.classList.toggle('wait', bombT > 0); bb.classList.toggle('stack', !!(player && player.spec.gun));
   updateBombs(dt);
   updateNuke(dt);
   updateMissions(dt);
@@ -4035,6 +4127,86 @@ function rideJosa(word) {   // 로 / 으로
   if (c >= 0xAC00 && c <= 0xD7A3) { const j = (c - 0xAC00) % 28; return j === 0 || j === 8 ? '로' : '으로'; }
   return /[1L]$/i.test(word) ? '로' : hasBatchim(word) ? '으로' : '로';
 }
+// ---------- ⚡ 업그레이드 (2026-12-06 아이가 고름: 💥 총 1만원 · 💣 폭탄 3만원 · 🪽 날개 2만원 · ☢ 핵폭탄 1개 10만원, 총·폭탄·날개는 켜고 끄기) ----------
+const UPGRADES = {
+  gun:  { icon: '💥', name: '총', price: 10000, ds: '어떤 차든 💥 쏘기(F)로 레이저 공을 쏴요' },
+  bomb: { icon: '💣', name: '폭탄', price: 30000, ds: '날 땐 아래로, 땅에선 뒤로 💣 폭탄(B)을 떨어뜨려요' },
+  wing: { icon: '🪽', name: '날개', price: 20000, ds: '어떤 차든 ⬆ 위로(E) · ⬇ 아래로(Q)로 하늘을 날아요' },
+  nuke: { icon: '☢', name: '핵폭탄 1개', price: 100000, ds: '날 수 있는 차로 맨 위에 올라가면 ☢ 핵폭탄(N)을 한 번 써요' },
+};
+const UP_ORDER = ['gun', 'bomb', 'wing', 'nuke'];
+function hasUp(k) { return (save.ups || []).includes(k); }
+function upOn(k) { return hasUp(k) && !(save.upOff || []).includes(k); }
+function carSpec(type) {   // 내 차 = 탈것 + 켜 둔 업그레이드
+  const base = VEHICLES[type], sp = Object.assign({}, base);
+  if (upOn('gun')) sp.gun = true;
+  if (upOn('bomb')) sp.bomb = true;
+  if (upOn('wing') && !base.fly && !base.plane) { sp.jet = true; sp.wing = true; }   // 🪽 로켓처럼 ⬆를 누르면 날기 (연료 걱정 없음), 하늘 자동차는 원래 남
+  return sp;
+}
+function addUpWings(car) {   // 🪽 차 양옆에 날개
+  const g = car.group, p = g.position.clone(), r = g.rotation.clone();
+  g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(g); g.position.copy(p); g.rotation.copy(r); g.updateMatrixWorld(true);
+  const half = Math.max(0.6, Math.min(-bb.min.x, bb.max.x)), y = Math.max(0.5, Math.min(2.2, bb.max.y * 0.55)), len = Math.max(1, Math.min(2.4, (bb.max.z - bb.min.z) * 0.4));
+  const m = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }), tip = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+  car.upWings = [];
+  for (const sd of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, len), m); w.position.set(sd * (half + 0.85), y, 0); g.add(w);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, len * 0.9), tip); t.position.set(sd * (half + 1.75), y, 0); g.add(t);
+    car.upWings.push(w, t);
+  }
+  car.wingParts = (car.wingParts || []).concat(car.upWings);
+}
+function removeUpWings(car) {
+  for (const w of car.upWings || []) if (w.parent === car.group) car.group.remove(w);
+  car.wingParts = (car.wingParts || []).filter(w => !(car.upWings || []).includes(w)); car.upWings = null;
+}
+function applyUps() {   // 상점에서 사거나 켜고 끄면 지금 차에 바로
+  if (!player) return;
+  player.spec = carSpec(player.type);
+  if (player.spec.wing && !VEHICLES[player.type].jet && !player.upWings && !player.wingBroken) addUpWings(player);
+  if (!player.spec.wing && player.upWings) removeUpWings(player);
+  if (!player.spec.jet && player.jetOn) player.jetOn = false;
+}
+function buyUp(k) {
+  const u = UPGRADES[k];
+  if (!u || save.money < u.price || (k !== 'nuke' && hasUp(k))) return false;
+  save.money -= u.price;
+  if (k === 'nuke') save.nukes = (save.nukes || 0) + 1;
+  else { save.ups = (save.ups || []).concat(k); save.upOff = (save.upOff || []).filter(x => x !== k); }
+  saveNow(); applyUps();
+  if (k === 'wing') flyHintPending = true;
+  if (shopOpen) renderShop();
+  $('shopMsg').textContent = '🎉 ' + u.icon + ' ' + u.name + (hasBatchim(u.name) ? '을' : '를') + ' 샀어요!' + (k === 'nuke' ? ' (가진 핵폭탄 ' + save.nukes + '개)' : '');
+  playCrash(10);
+  return true;
+}
+function setUpOn(k, on) {
+  if (!hasUp(k)) return;
+  save.upOff = (save.upOff || []).filter(x => x !== k); if (!on) save.upOff.push(k);
+  saveNow(); applyUps();
+  if (k === 'wing' && on) flyHintPending = true;
+  if (shopOpen) renderShop();
+  $('shopMsg').textContent = UPGRADES[k].icon + ' ' + UPGRADES[k].name + (on ? ' 켰어요' : ' 껐어요');
+}
+function upCard(k) {
+  const u = UPGRADES[k], card = document.createElement('div'); card.className = 'card upCard'; card.dataset.up = k;
+  card.innerHTML = '<div class="ic">' + u.icon + '</div><div class="nm">' + u.name + '</div><div class="ds">' + u.ds + '</div>' +
+    '<div class="st">' + won(u.price) + (k === 'nuke' ? ' · 가진 것 <b>' + (save.nukes || 0) + '개</b>' : '') + '</div>';
+  const btn = document.createElement('button'); btn.className = 'buy';
+  if (k !== 'nuke' && hasUp(k)) {
+    const on = upOn(k); btn.textContent = on ? '켜짐 ✓' : '꺼짐'; btn.classList.add(on ? 'on' : 'off');
+    btn.addEventListener('click', () => setUpOn(k, !on));
+  } else if (save.money >= u.price) { btn.textContent = won(u.price) + '에 사기'; btn.addEventListener('click', () => buyUp(k)); }
+  else { btn.textContent = won(u.price - Math.floor(save.money)) + ' 더 모으기'; btn.disabled = true; btn.classList.add('need'); }
+  card.appendChild(btn);
+  return card;
+}
+var shopTab = 'cars';
+function setShopTab(t) { shopTab = t; $('tabCars').classList.toggle('on', t === 'cars'); $('tabUps').classList.toggle('on', t === 'ups'); $('shopMsg').textContent = ''; renderShop(); }
+$('tabCars').addEventListener('click', () => setShopTab('cars'));
+$('tabUps').addEventListener('click', () => setShopTab('ups'));
 function won(n) { return Math.floor(n).toLocaleString('ko-KR') + '원'; }
 function shopCard(key) {
   const v = VEHICLES[key];
@@ -4061,6 +4233,8 @@ function opBox() {
   const t = document.createElement('b'); t.textContent = '👑 운영자'; d.appendChild(t);
   const sk = document.createElement('button'); sk.id = 'opSkyBtn'; sk.textContent = save.current === 'sky' ? '🛩️ 하늘 자동차 타는 중' : '🛩️ 하늘 자동차 타기';
   sk.addEventListener('click', () => { if (!account || !account.op) return; if (!save.owned.includes('sky')) save.owned.push('sky'); ride('sky'); }); d.appendChild(sk);
+  const pl = document.createElement('button'); pl.id = 'opPlaneBtn'; pl.textContent = save.current === 'plane' ? '✈️ 비행기 타는 중' : '✈️ 비행기 타기';   // ✈️ 운영자만·공짜
+  pl.addEventListener('click', () => { if (!account || !account.op) return; if (!save.owned.includes('plane')) save.owned.push('plane'); ride('plane'); }); d.appendChild(pl);
   const u = document.createElement('button'); u.id = 'opUnlockBtn'; u.textContent = '🔓 탈것·트랙 다 열기';
   u.addEventListener('click', opUnlockAll); d.appendChild(u);
   const inp = document.createElement('input'); inp.id = 'opMoney'; inp.inputMode = 'numeric'; inp.placeholder = '넣을 돈'; inp.maxLength = 8; d.appendChild(inp);
@@ -4132,6 +4306,7 @@ function opAddMoney(text) {
 function renderShop() {
   $('shopMoney').textContent = '💰 ' + won(save.money);
   const list = $('shopList'); list.innerHTML = '';
+  if (shopTab === 'ups') { for (const k of UP_ORDER) list.appendChild(upCard(k)); return; }   // ⚡ 업그레이드 칸
   if (account && account.op) list.appendChild(opBox());
   for (let n = 1; n <= MAP_COUNT; n++) {
     const M = MAPS[n], keys = shopCars(n);
@@ -4187,11 +4362,11 @@ function trackBuyButton(n, then, msgId) {
 }
 // 🚀🛩 날 수 있는 탈것을 타면 나는 방법을 글로 알려 줌 (2026-12-05 밤 아이가 고름)
 let flyHintPending = false;
-function flyHintText(v) { return v.fly ? '🛩️ ⬆ 위로(E) · ⬇ 아래로(Q)로 날아요! 날 땐 💣 폭탄(B), 맨 위에선 ☢ 핵폭탄(N)' : v.jet ? '🚀 ⬆ 위로(E)를 누르고 있으면 날아요! 연료는 10초' : ''; }
+function flyHintText(v) { return v.plane ? '✈️ 90km/h로 달리다 ⬆ 위로(E)! 하늘에선 못 멈춰요' : v.wing ? '🪽 ⬆ 위로(E)를 누르면 날아요! ⬇ 아래로(Q)로 내려와요' : v.fly ? '🛩️ ⬆ 위로(E) · ⬇ 아래로(Q)로 날아요! 날 땐 💣 폭탄(B), 맨 위에선 ☢ 핵폭탄(N)' : v.jet ? '🚀 ⬆ 위로(E)를 누르고 있으면 날아요! 연료는 10초' : ''; }
 function showFlyHint() { flyHintPending = false; const t = player && !race && flyHintText(player.spec); if (t) showBanner(t, 3.5); }
 function ride(key) {
   save.current = key; saveNow();
-  if (VEHICLES[key].fly || VEHICLES[key].jet) flyHintPending = true;
+  if (VEHICLES[key].fly || VEHICLES[key].jet || VEHICLES[key].plane) flyHintPending = true;
   if (player.type !== key) {
     removeCar(player); playerWreckT = 0; spawnPlayer(); updateCamera(0, true);
   }
@@ -4203,7 +4378,7 @@ function openShop() {
   for (const k in input) input[k] = false;
   for (const el of document.querySelectorAll('.pad')) el.classList.remove('on');
   $('shopMsg').textContent = '';
-  renderShop();
+  setShopTab('cars');
   $('shop').classList.remove('hidden');
 }
 function closeShop() {
