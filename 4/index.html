@@ -160,6 +160,8 @@
   #shopMoney { font-size:20px; font-weight:800; color:#b45309; flex:1; }
   #opBox { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fef3c7; border:3px solid #f59e0b; border-radius:16px; padding:8px 12px; font-weight:800; }
   #opBox b { font-size:18px; margin-right:4px; }
+  #opInviteList { flex-basis:100%; font-size:15px; color:#92400e; }
+  .mapb.play { background:#ede9fe; }
   #opBox input { width:130px; font-size:17px; padding:5px 8px; border:3px solid #1f2937; border-radius:10px; }
   #opBox button { font-size:16px; font-weight:800; padding:6px 12px; border-radius:12px; border:3px solid #1f2937; background:#fde68a; box-shadow:0 3px 0 #1f2937; }
   #shopClose { font-size:18px; font-weight:800; padding:8px 20px; border-radius:12px; border:3px solid #1f2937; background:#e5e7eb;
@@ -479,6 +481,7 @@ async function syncOnStart() {
     if (j.status === 401) { sessionExpired(); return; }
     if (!j.ok) return;
     if (account && !!j.op !== !!account.op) { account.op = !!j.op; try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {} refreshWho(); }   // 👑 운영자인지 서버가 정함
+    if (account && !!j.pg !== !!account.pg) { account.pg = !!j.pg; try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {} checkPlaygroundAccess(); }   // 🛝 놀이터 맵 초대
     const srv = j.save, mineChanged = !syncBase || (save.updatedAt || 0) !== baseStamp();
     if (!srv) { queuePush(); return; }
     if (syncBase && (srv.updatedAt || 0) === baseStamp()) { if (mineChanged) queuePush(); return; }   // 서버는 그대로
@@ -553,6 +556,8 @@ const circles = [];   // 부딪히는 동그라미 {x,z,r,h}
 const ramps = [];     // 점프대 {x,z,a,len,wid,h}
 const plateaus = [];  // 살짝 높은 바닥(인도) {x0,x1,z0,z1,h}
 const mounds = [];    // 둥근 흙더미 {x,z,r,h}
+const loops = [];     // 🎢 360도 룹디룹 {x,z(들어가는 바닥 자리),a(방향),R(반지름),W(나오는 길이 옆으로 비킨 만큼),hw(길 반폭)}
+const pipes = [];     // 🛹 반 통 길(하프파이프, z 방향으로 김) {cx,z0,z1,F(바닥 반폭),R(벽 둥글기),lipD,lipH(가장자리 높이),deck}
 const hills = [];     // ⛰ 풀밭 언덕 {x,z,r,h} (2026-12-06 아이가 고름: 빨리 달리면 꼭대기에서 붕 뜸)
 const props = [];     // 부딪히면 날아가는 물건 (고깔·드럼통·나무 상자)
 const spinners = [];  // 천천히 도는 것 (크레인 팔)
@@ -574,8 +579,15 @@ const MAPS = {
   5: { name: '달', icon: '🌙', ground: 0x9ca3af, mapBg: '#6b7280', sky: 0x04050c, wall: 0x6366f1, seed: 41,
        fog: [260, 680], light: [0.32, 0.9], gravity: 6,
        spawn: { x: -160, z: 0, h: Math.PI / 2 }, crusher: [80, 100], build: () => buildMoon() },
+  // 🛝 놀이터 맵 (2026-12-06 아이가 고름: 운영자가 별명으로 초대한 사람만 · 360도 룹디룹 · 엄청 큰 점프대 · 반 통 길) — 사는 차례(MAP_COUNT)에는 안 들어감
+  6: { name: '놀이터 맵', icon: '🛝', ground: 0x9bd770, mapBg: '#9bd770', sky: 0xbfe6ff, wall: 0xa855f7, seed: 61, invite: true,
+       spawn: { x: 0, z: -185, h: 0 }, crusher: [-150, -150], build: () => buildPlayground() },
 };
 const MAP_COUNT = 5;
+const PLAY_MAP = 6;
+function canPlayground() { return !!(account && (account.op || account.pg)); }   // 👑 운영자이거나 초대받은 별명
+function mapOpen(n) { return n === PLAY_MAP ? canPlayground() : save.maps.includes(n); }
+function roomMapFor(n) { return n === PLAY_MAP ? 1 : n; }   // 같이 하기 방은 놀이터 맵에서 시작하지 않음 (초대 안 받은 친구가 따라 들어오면 안 돼서)
 let mapGrip = 1;      // 지금 맵의 눈길 미끄러움
 let weather = null;   // 눈 내리기·별 하늘 (매 장면 움직임)
 let world = new THREE.Group(); scene.add(world);
@@ -674,6 +686,92 @@ function addHill(x, z, r, h) {
   mapDraw.push({ t: 'dot', x, z, r, c: '#4e9a35', hill: true });
 }
 function onHill(x, z) { for (const q of hills) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < q.r * q.r) return true; return false; }
+
+// ---------- 🛝 놀이터 맵 (2026-12-06) ----------
+function signSprite(text, color, x, y, z, w) {
+  const sc = document.createElement('canvas'); sc.width = 256; sc.height = 72;
+  const sg = sc.getContext('2d'); sg.fillStyle = color; sg.fillRect(0, 0, 256, 72);
+  sg.fillStyle = '#fff'; sg.font = 'bold 40px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText(text, 128, 38);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sc) }));
+  sp.scale.set(w || 9, (w || 9) * 72 / 256, 1); sp.position.set(x, y, z); world.add(sp);
+}
+// 🎢 룹디룹: 바닥 (x,z)에서 a 방향으로 들어가 거꾸로 한 바퀴 → 오른쪽으로 W만큼 비킨 길로 나옴
+function loopPoint(L, th, side) {
+  const fx = Math.sin(L.a), fz = Math.cos(L.a), rx = -Math.cos(L.a), rz = Math.sin(L.a), off = L.W * th / (Math.PI * 2) + (side || 0);
+  return [L.x + fx * L.R * Math.sin(th) + rx * off, L.R * (1 - Math.cos(th)), L.z + fz * L.R * Math.sin(th) + rz * off];
+}
+function addLoop(x, z, a, R, W) {
+  const L = { x, z, a, R, W, hw: 3.5 };
+  const N = 96, pos = [], col = [], idx = [], c1 = new THREE.Color(0xf43f5e), c2 = new THREE.Color(0xfacc15);
+  for (let i = 0; i <= N; i++) {
+    const th = Math.PI * 2 * i / N, c = (i >> 2) % 2 ? c1 : c2;
+    for (const sd of [-L.hw, L.hw]) { const p = loopPoint(L, th, sd); pos.push(p[0], p[1] + 0.05, p[2]); col.push(c.r, c.g, c.b); }
+    if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  world.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  // 양옆 난간 (가는 띠) + 받치는 기둥 2개
+  for (const sd of [-L.hw - 0.2, L.hw + 0.2]) {
+    const pts = []; for (let i = 0; i <= N; i++) { const p = loopPoint(L, Math.PI * 2 * i / N, sd); pts.push(new THREE.Vector3(p[0], p[1] + 0.6, p[2])); }
+    world.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.18, 6), lam(0x1e293b)));
+  }
+  const rx = -Math.cos(a), rz = Math.sin(a);
+  for (const sd of [-L.hw - 1.4, L.W + L.hw + 1.4]) {
+    const px = x + rx * sd, pz = z + rz * sd;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, R * 2 + 1, 10), lam(0x64748b)); post.position.set(px, R + 0.5, pz); world.add(post);
+    circles.push({ x: px, z: pz, r: 0.7, h: 99 });
+  }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(L.W + L.hw * 2 + 3.6, 0.5, 0.5), lam(0x64748b));
+  top.position.set(x + rx * (L.W / 2), R * 2 + 1, z + rz * (L.W / 2)); top.rotation.y = a; world.add(top);
+  loops.push(L);
+  mapDraw.push({ t: 'loop', x: x + rx * L.W / 2, z: z + rz * L.W / 2, r: R * 0.9, c: '#f43f5e' });
+  signSprite('🎢 룹디룹', '#f43f5e', x + rx * (L.W + L.hw + 1.4), R * 2 + 4, z + rz * (L.W + L.hw + 1.4));
+}
+// 🛹 반 통 길: 가운데 x = cx, z0~z1로 김. 바닥 반폭 F, 벽은 둥글게(반지름 R) 올라가 거의 세로(70°) 가장자리에서 끝, 그 밖은 좁은 턱(deck)
+function addHalfPipe(cx, z0, z1, F, R) {
+  const lipA = 70 * Math.PI / 180, P = { cx, z0, z1, F, R, lipD: R * Math.sin(lipA), lipH: R * (1 - Math.cos(lipA)), deck: 3 };
+  const prof = [];   // 가로 모양 (x, 높이)
+  const half = F + P.lipD + P.deck;
+  prof.push([-half, 0], [-half, P.lipH]);
+  for (let i = 16; i >= 0; i--) { const d = P.lipD * i / 16; prof.push([-(F + d), P.R - Math.sqrt(P.R * P.R - d * d)]); }
+  for (let i = 0; i <= 16; i++) { const d = P.lipD * i / 16; prof.push([F + d, P.R - Math.sqrt(P.R * P.R - d * d)]); }
+  prof.push([half, P.lipH], [half, 0]);
+  prof.splice(2, 0, [-(F + P.lipD), P.lipH]); prof.splice(prof.length - 2, 0, [F + P.lipD, P.lipH]);
+  const shape = new THREE.Shape(); shape.moveTo(prof[0][0], prof[0][1]); for (const q of prof.slice(1)) shape.lineTo(q[0], q[1]);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: z1 - z0, bevelEnabled: false });
+  const m = new THREE.Mesh(geo, [lam(0x38bdf8), lam(0x0ea5e9)]); m.position.set(cx, 0.01, z0); world.add(m);
+  for (const z of [z0, z1]) signSprite('🛹 반 통 길', '#0284c7', cx, P.lipH + 5, z);
+  pipes.push(P);
+  mapDraw.push({ t: 'pipe', x0: cx - half, x1: cx + half, z0, z1, c: '#38bdf8' });
+}
+function pipeAt(x, z) {   // 반 통 길 안(바닥·벽)이면 { P, sgn(오른쪽 벽 +1/왼쪽 -1), d(벽에서 얼마나), s(기울기) }
+  for (const P of pipes) {
+    if (z <= P.z0 || z >= P.z1) continue;
+    const dx = x - P.cx, d = Math.abs(dx) - P.F;
+    if (d >= P.lipD) continue;
+    const dd = Math.max(0, d);
+    return { P, sgn: dx >= 0 ? 1 : -1, d, s: dd / Math.sqrt(P.R * P.R - dd * dd) };
+  }
+  return null;
+}
+function buildPlayground() {
+  // 출발 → 룹디룹으로 가는 길
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(7, 140), lam(0x475569)); lane.rotation.x = -Math.PI / 2; lane.position.set(0, 0.03, -120); world.add(lane);
+  mapDraw.push({ t: 'rect', x0: -3.5, x1: 3.5, z0: -190, z1: -50, c: '#475569' });
+  addLoop(0, -50, 0, 7, 7);   // 반지름 7m → 시속 약 95km 넘게 들어가야 한 바퀴 (떨어지는 힘 20 기준)
+  // 엄청 큰 점프대 (높이 14m) + 내려앉는 점프대 (뒤쪽은 벽)
+  addRamp(-100, -40, 0, 40, 14, 14, 0xef4444);
+  addRamp(-100, 40, Math.PI, 60, 16, 8, 0x22c55e);
+  boxes.push({ x0: -108, x1: -92, z0: 9.6, z1: 10.4, h: 8 });
+  signSprite('🚀 엄청 큰 점프대', '#ef4444', -100, 20, -62, 12);
+  addHalfPipe(100, -120, 120, 6, 9);
+  // 작은 점프대 몇 개
+  addRamp(-40, 100, Math.PI / 2, 14, 8, 3.5, 0xa855f7);
+  addRamp(40, -60, -Math.PI / 2, 14, 8, 3.5, 0xa855f7);
+  addRamp(-150, 120, 0, 16, 9, 5, 0xa855f7);
+}
 
 // ---------- 부딪히면 날아가는 물건 (공사장) ----------
 //  r = 부딪히는 크기 · ext = 바닥에서 가운데까지 · mass = 무게 · money = 처음 부딪히면 버는 돈 · lie = 넘어졌을 때 높이
@@ -1394,7 +1492,7 @@ function buildWorld(n) {
   scene.remove(world);
   world.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   world = new THREE.Group(); scene.add(world);
-  for (const a of [boxes, circles, ramps, plateaus, mounds, hills, props, spinners, mapDraw, ices, craters]) a.length = 0;
+  for (const a of [boxes, circles, ramps, plateaus, mounds, hills, loops, pipes, props, spinners, mapDraw, ices, craters]) a.length = 0;
   cityBackT = 0; clearNuke();   // ☢ 새 맵은 건물이 다 있음
   const M = MAPS[n];
   seed = M.seed;
@@ -1436,6 +1534,10 @@ function groundAt(x, z) {
   for (const m of mounds) {
     const dx = x - m.x, dz = z - m.z, d2 = dx * dx + dz * dz, rr = m.r * m.r;
     if (d2 < rr) { const hh = m.h * (1 - d2 / rr); if (hh > g) g = hh; }
+  }
+  for (const P of pipes) if (z > P.z0 && z < P.z1) {
+    const d = Math.abs(x - P.cx) - P.F;
+    if (d > 0 && d < P.lipD + P.deck) { const hh = d < P.lipD ? P.R - Math.sqrt(P.R * P.R - d * d) : P.lipH; if (hh > g) g = hh; }
   }
   for (const q of hills) {
     const dx = x - q.x, dz = z - q.z, d2 = dx * dx + dz * dz;
@@ -1549,7 +1651,7 @@ function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 �
   if (!Array.isArray(save.maps)) save.maps = [1];
   save.maps = save.maps.filter(n => MAPS[n]);
   if (!save.maps.includes(1)) save.maps.unshift(1);
-  if (!save.maps.includes(save.map)) save.map = 1;
+  if (!mapOpen(save.map)) save.map = 1;
   // 가 본 맵 (처음 들어가면 그 맵 새 탈것이 상점에 나옴). 예전 기록은 맵 1 + 지금 맵만 가 본 것으로
   if (!Array.isArray(save.visited)) save.visited = [1, save.map];
   save.visited = [...new Set(save.visited.filter(n => save.maps.includes(n)))];
@@ -2093,7 +2195,12 @@ const OTHER_CARS_5 = [
   ['rover', null, -130, -30, 0.5], ['rover', 0xfacc15, 60, 40, 2], ['rover', null, -40, 120, -1], ['spacetank', null, 150, -40, Math.PI],
   ['spacetank', 0x0f766e, -100, 90, 0.8], ['rocket', null, 0, -150, 0], ['car', 0xf1f5f9, 110, -175, 1.2], ['car', 0x38bdf8, -170, 60, 0],
 ];
-const CARS_BY_MAP = { 1: OTHER_CARS, 2: OTHER_CARS_2, 3: OTHER_CARS_3, 4: OTHER_CARS_4, 5: OTHER_CARS_5 };
+// 놀이터 맵의 차
+const OTHER_CARS_6 = [
+  ['car', 0x2563eb, 150, -170, 0.5], ['truck', null, -160, -60, 1.2], ['bus', null, -50, 160, Math.PI / 2], ['car', 0xec4899, 40, 160, 2],
+  ['junk', null, 160, 160, -1], ['car', 0x16a34a, -160, 170, 0], ['rc', null, 40, -170, 0],
+];
+const CARS_BY_MAP = { 1: OTHER_CARS, 2: OTHER_CARS_2, 3: OTHER_CARS_3, 4: OTHER_CARS_4, 5: OTHER_CARS_5, 6: OTHER_CARS_6 };
 
 let player = null, playerGen = 0;
 function spawnPlayer() {
@@ -2641,6 +2748,7 @@ function flyCar(car, dt) {   // 🛩 하늘 자동차: 땅·하늘 모두 이걸
 function moveCar(car, dt) {
   if (car.remote) return;   // 같이 하기: 친구 차는 친구 기기가 보낸 위치로만
   if (car.wingFall) return fallCar(car, dt);   // 🪽 날개가 부러져 추락 중
+  if (car.loop) return loopCar(car, dt);       // 🎢 룹디룹 도는 중
   if (car.spec.fly) return flyCar(car, dt);
   if (car.spec.jet && car.isPlayer) {   // 🚀 로켓: 땅에 있으면 연료가 다시 참, ⬆를 누르면 불꽃으로 날기
     if (car.fuel == null) car.fuel = JET_FUEL;
@@ -2728,12 +2836,25 @@ function moveCar(car, dt) {
   car.vx = vf * nfx + vl * nrx; car.vz = vf * nfz + vl * nrz;
   car.vf = vf;
 
+  // 🛹 반 통 길 벽: 기울어진 만큼 아래(통 가운데)로 끌려감
+  const pa0 = car.onGround && pipes.length ? pipeAt(car.x, car.z) : null;
+  if (pa0 && pa0.d > 0) car.vx -= pa0.sgn * gravity * Math.min(pa0.s, 2.75) * dt;
   const ox = car.x, oz = car.z;
   car.x += car.vx * dt; car.z += car.vz * dt;
+  // 🎢 룹디룹 입구를 앞으로 지나가면 한 바퀴 시작
+  if (loops.length && car.onGround) for (const L of loops) {
+    const fx = Math.sin(L.a), fz = Math.cos(L.a), u0 = (ox - L.x) * fx + (oz - L.z) * fz, u1 = (car.x - L.x) * fx + (car.z - L.z) * fz;
+    const w = -(car.x - L.x) * Math.cos(L.a) + (car.z - L.z) * Math.sin(L.a), v = car.vx * fx + car.vz * fz;
+    if (u0 < 0 && u1 >= 0 && Math.abs(w) < L.hw && v > 2 && Math.cos(car.h - L.a) > 0.7) { startLoop(car, L, v); placeOnLoop(car); return; }
+  }
   // 위아래 (점프대·떨어지기)
   const g = groundAt(car.x, car.z);
-  if (car.onGround) {
-    if (g - car.y > (car.spec.climb || 0.6)) {   // 점프대 옆·뒤 높은 벽에 부딪힘 (몬스터 트럭·탐사차는 더 높이 넘음)
+  const pa = pipes.length ? pipeAt(car.x, car.z) : null;
+  if (car.onGround && pa && pa.d > pa.P.lipD - 0.35 && car.vx * pa.sgn > 0.5) {   // 🛹 가장자리까지 올라감 → 위로 붕 (바깥으로는 안 나감)
+    car.onGround = false; car.vy = Math.abs(car.vx); car.vx = 0;
+    car.x = pa.P.cx + pa.sgn * (pa.P.F + pa.P.lipD - 0.4); car.y = groundAt(car.x, car.z);
+  } else if (car.onGround) {
+    if (g - car.y > (car.spec.climb || 0.6) && !pa) {   // 점프대 옆·뒤 높은 벽에 부딪힘 (몬스터 트럭·탐사차는 더 높이 넘음)
       car.x = ox; car.z = oz;
       const sp = Math.hypot(car.vx, car.vz) || 1;
       hitStatic(car, -car.vx / sp, -car.vz / sp, 0, car.x + car.vx / sp * 2, car.z + car.vz / sp * 2);
@@ -2749,6 +2870,11 @@ function moveCar(car, dt) {
     car.vy -= gravity * dt;
     car.y += car.vy * dt;
     if (car.y <= g) {
+      const pl = pipes.length ? pipeAt(car.x, car.z) : null;
+      if (pl && pl.d > 0) {   // 🛹 반 통 길 벽에 내려앉음 → 떨어지던 힘이 통 안쪽으로 미끄러지는 힘이 됨 (안 부서짐)
+        car.vx -= pl.sgn * Math.abs(car.vy); car.y = g; car.onGround = true; car.vy = 0; car.groundVy = 0;
+        return;
+      }
       const imp = -car.vy;
       car.y = g; car.onGround = true; car.vy = 0; car.groundVy = 0;
       if (imp > FALL_SAFE) {
@@ -2761,6 +2887,33 @@ function moveCar(car, dt) {
           { color: 0xc8b59a, life: 0.9, s0: 1, s1: 3, a: 0.6, vx: (rnd() - 0.5) * 3, vy: 1, vz: (rnd() - 0.5) * 3 });
     }
   }
+}
+
+// 🎢 룹디룹: 들어가면 바퀴가 길에 붙어 한 바퀴 — 올라갈수록 느려지고, 꼭대기 근처에서 너무 느리면 툭 떨어짐 (아이가 고름)
+function startLoop(car, L, v) { car.loop = { L, th: 0, v }; car.onGround = true; car.drifting = false; car.burn = false; }
+function placeOnLoop(car) {
+  const S = car.loop, L = S.L, p = loopPoint(L, S.th, 0), fx = Math.sin(L.a), fz = Math.cos(L.a);
+  car.x = p[0]; car.y = p[1]; car.z = p[2]; car.h = L.a;
+  car.vx = fx * S.v * Math.cos(S.th); car.vz = fz * S.v * Math.cos(S.th); car.vy = S.v * Math.sin(S.th); car.vf = S.v; car.w = 0;
+}
+function loopCar(car, dt) {
+  const S = car.loop, L = S.L, fx = Math.sin(L.a), fz = Math.cos(L.a);
+  S.v -= gravity * Math.sin(S.th) * dt;
+  if (car.isPlayer && !car.wrecked && state === 'play' && !shopOpen && ctrl('gas')) S.v += car.spec.accel * 0.3 * dt;
+  if (S.v <= 0.5 || S.v * S.v < -gravity * L.R * Math.cos(S.th)) {   // 너무 느림 → 길에서 떨어짐
+    const v = Math.max(0, S.v);
+    car.loop = null; car.onGround = false;
+    car.vx = fx * v * Math.cos(S.th); car.vz = fz * v * Math.cos(S.th); car.vy = v * Math.sin(S.th);
+    return;
+  }
+  S.th += S.v * dt / L.R;
+  if (S.th >= Math.PI * 2) {   // 한 바퀴 다 돎 → 옆 길로 나옴
+    S.th = Math.PI * 2; placeOnLoop(car);
+    car.loop = null; car.onGround = true; car.y = groundAt(car.x, car.z); car.vy = 0; car.groundVy = 0;
+    car.vx = fx * S.v; car.vz = fz * S.v;
+    return;
+  }
+  placeOnLoop(car);
 }
 
 // 기계에 눌리기
@@ -2797,18 +2950,23 @@ function syncCar(car, dt) {
   g.position.set(car.x, car.y, car.z);
   if (car.burn) g.position.y += Math.sin(performance.now() * 0.06) * 0.025;   // 공회전하면 부르르 떨림
   g.rotation.y = car.h;
+  g.rotation.order = builtMap === PLAY_MAP ? 'YXZ' : 'XYZ';   // 놀이터 맵: 크게 기울어도 차 방향 기준으로 기울게
   const vy = car.onGround ? car.groundVy : car.vy;
   const sp = Math.max(4, Math.abs(car.vf || 0));
   let pt = -Math.atan2(vy, sp) * Math.sign(car.vf || 1);
-  pt = Math.max(-0.6, Math.min(0.6, pt));
-  car.pitch += (pt - car.pitch) * Math.min(1, dt * 8);
+  const cap = pipes.length ? 1.25 : 0.6;
+  pt = Math.max(-cap, Math.min(cap, pt));
+  if (car.loop) car.pitch = -car.loop.th;   // 🎢 룹디룹: 길 따라 빙글
+  else car.pitch += (pt - car.pitch) * Math.min(1, dt * 8);
   // 바퀴가 빠진 쪽으로 기울기
   let tilt = 0, nose = 0;
   for (const w of car.wheels) if (w.lost) { tilt += w.side * 0.09; nose += w.end * 0.06; }
   g.rotation.x = car.pitch + nose;
   // 오토바이는 도는 쪽으로 기울기
   const lean = car.spec.lean ? car.steerS * 0.35 * Math.min(1, Math.abs(car.vf || 0) / 10) : 0;
-  g.rotation.z = tilt + lean;
+  let bank = 0;   // 🛹 반 통 길 벽을 옆으로 달리면 옆으로 기움
+  if (pipes.length && car.onGround && !car.loop) { const rx = -Math.cos(car.h), rz = Math.sin(car.h); bank = Math.atan2(groundAt(car.x + rx, car.z + rz) - groundAt(car.x - rx, car.z - rz), 2); }
+  g.rotation.z = tilt + lean - bank;
   g.scale.y = car.crushed;
   for (const w of car.wheels) {
     if (w.lost) continue;
@@ -2936,6 +3094,13 @@ function updateCamera(dt, snap) {
     camera.position.copy(tmpV); camera.lookAt(tmpL);
     camPos.copy(tmpV);
     if (camera.fov !== 75) { camera.fov = 75; camera.updateProjectionMatrix(); }
+  } else if (car.loop) {   // 🎢 룹디룹 도는 동안은 옆에서 크게 보여 줌
+    const L = car.loop.L, rx = -Math.cos(L.a), rz = Math.sin(L.a), side = L.W / 2 - 26, back = -L.R * 1.3;   // 비스듬히 (기둥에 안 가리게)
+    tmpV.set(L.x + rx * side + Math.sin(L.a) * back, L.R + 3, L.z + rz * side + Math.cos(L.a) * back);
+    if (snap) camPos.copy(tmpV); else camPos.lerp(tmpV, 1 - Math.exp(-4 * dt));
+    camLook.set(car.x, car.y + 1, car.z);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+    if (camera.fov !== 65) { camera.fov = 65; camera.updateProjectionMatrix(); }
   } else {
     const fx = Math.sin(car.h), fz = Math.cos(car.h);
     const ca = car.h + camYaw, cd = car.spec.cam[0] * (1 + Math.max(0, camLift) * 0.25);
@@ -2964,6 +3129,8 @@ function drawMapBg() {
     if (d.gone) continue;   // ☢ 핵폭탄으로 없어진 건물
     if (d.t === 'rect') { g.fillStyle = d.c; g.fillRect(mapX(d.x0), mapY(d.z1), (d.x1 - d.x0) * MS, (d.z1 - d.z0) * MS); }
     else if (d.t === 'dot') { g.fillStyle = d.c; g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.fill(); }
+    else if (d.t === 'pipe') { g.fillStyle = d.c; g.fillRect(mapX(d.x0), mapY(d.z1), (d.x1 - d.x0) * MS, (d.z1 - d.z0) * MS); g.fillStyle = '#0369a1'; g.fillRect(mapX(d.x0 + (d.x1 - d.x0) * 0.33), mapY(d.z1), (d.x1 - d.x0) * 0.34 * MS, (d.z1 - d.z0) * MS); }
+    else if (d.t === 'loop') { g.strokeStyle = d.c; g.lineWidth = 3; g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.stroke(); }
     else if (d.t === 'ring') { g.strokeStyle = d.c; g.lineWidth = Math.max(2, d.r * MS * 0.4); g.beginPath(); g.arc(mapX(d.x), mapY(d.z), d.r * MS, 0, 7); g.stroke(); }
   }
   for (const d of mapDraw) if (d.t === 'ramp') {
@@ -3703,7 +3870,28 @@ function opBox() {
   const ga = document.createElement('input'); ga.id = 'opGiftAmt'; ga.inputMode = 'numeric'; ga.placeholder = '보낼 돈'; ga.maxLength = 10; d.appendChild(ga);
   const gb = document.createElement('button'); gb.id = 'opGiftBtn'; gb.textContent = '🎁 보내기';
   gb.addEventListener('click', () => opGift(gt.value, ga.value)); d.appendChild(gb);
+  // 🛝 놀이터 맵 초대 (2026-12-06 아이가 고름: 별명을 적고 초대, 취소도 됨)
+  const it = document.createElement('input'); it.id = 'opInviteTo'; it.placeholder = '초대할 별명'; it.maxLength = 10; it.autocomplete = 'off'; it.spellcheck = false; it.setAttribute('autocapitalize', 'off'); d.appendChild(it);
+  const ib = document.createElement('button'); ib.id = 'opInviteBtn'; ib.textContent = '🛝 초대';
+  ib.addEventListener('click', () => opInvite(it.value, true)); d.appendChild(ib);
+  const ub = document.createElement('button'); ub.id = 'opUninviteBtn'; ub.textContent = '초대 취소';
+  ub.addEventListener('click', () => opInvite(it.value, false)); d.appendChild(ub);
+  const il = document.createElement('div'); il.id = 'opInviteList'; il.textContent = '🛝 초대한 사람: …'; d.appendChild(il);
+  loadInvites();
   return d;
+}
+async function opInvite(to, on) {
+  if (!account || !account.op) return;
+  to = String(to || '').trim();
+  if (to.length < 2) { $('shopMsg').textContent = '초대할 사람 별명을 적어 주세요'; return; }
+  let j; try { j = await api('/op/invite?game=' + GAME, { method: 'POST', body: JSON.stringify({ to, on }) }); } catch (_) { $('shopMsg').textContent = '인터넷 연결을 확인해 주세요'; return; }
+  $('shopMsg').textContent = j.ok ? (on ? '🛝 ' + j.to + '을(를) 놀이터 맵에 초대했어요' : '🛝 ' + j.to + ' 초대를 취소했어요') : (j.error || '하지 못했어요');
+  loadInvites();
+}
+async function loadInvites() {
+  let j; try { j = await api('/op/invites?game=' + GAME); } catch (_) { return; }
+  const el = document.getElementById('opInviteList'); if (!el || !j.ok || !Array.isArray(j.list)) return;
+  el.textContent = '🛝 초대한 사람: ' + (j.list.length ? j.list.join(', ') : '아직 없어요');
 }
 function opUnlockAll() {
   if (!account || !account.op) return;
@@ -3857,13 +4045,26 @@ function renderMapPick() {
       });
       box.appendChild(b);
     }
+    if (canPlayground()) {   // 🛝 초대받은 사람·운영자만 보이는 놀이터 맵
+      const M = MAPS[PLAY_MAP], b = document.createElement('button');
+      b.className = 'mapb play' + (save.map === PLAY_MAP ? ' on' : '');
+      b.textContent = M.icon + ' ' + M.name;
+      b.addEventListener('click', () => { if (inPanel) closeMapPanel(); if (save.map !== PLAY_MAP) switchMap(PLAY_MAP); });
+      box.appendChild(b);
+    }
     showLockHint(hintId);
   }
   $('mapBtn').classList.toggle('hidden', !!chal || !!room);
 }
+// 초대가 취소됐으면 놀이터 맵에서 나옴 (서버 기록을 볼 때마다 확인)
+function checkPlaygroundAccess() {
+  if (!canPlayground() && save.map === PLAY_MAP) { save.map = 1; saveNow(); }
+  if (!canPlayground() && builtMap === PLAY_MAP && !room) { resetMap(1); if (state === 'play') showBanner('🛝 놀이터 맵 초대가 끝났어요', 2.6); }
+  renderMapPick();
+}
 function switchMap(n, quiet) {
   if (room) { if (state === 'play') showBanner('👫 같이 하기 중엔 방장이 맵을 골라요', 2.6); return; }
-  if (!save.maps.includes(n)) return;
+  if (!mapOpen(n)) return;
   let fresh = 0;   // 처음 들어온 맵이면 그 맵 새 탈것 수
   if (!save.visited.includes(n)) { save.visited.push(n); fresh = shopCars(n).length; }
   save.map = n;
@@ -4235,7 +4436,7 @@ async function roomOpen(mode, code) {
   if (!/^\d{4}$/.test(code || '')) { $('coopMsg').textContent = '방 번호는 숫자 4개예요'; return; }
   const ws = new WebSocket(SERVER.replace('https', 'wss') + '/busu/' + code + '/ws?mode=' + mode);
   room = { ws, id: 0, code, host: 0, map: 1, phase: 'play', players: new Map(), remotes: new Map(), sendT: 0, lastSent: '', lastT: 0, offset: 0, rejected: '',
-    wantMap: mode === 'create' ? save.map : 0 };   // 방을 만든 사람의 맵에서 시작
+    wantMap: mode === 'create' ? roomMapFor(save.map) : 0 };   // 방을 만든 사람의 맵에서 시작
   ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', nick: coopNick(), color: '#888888', type: save.current, token: account ? account.token : undefined }));   // 열쇠: 서버가 진짜 👑 운영자인지 확인
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (room && room.ws === ws) onRoomMsg(m); };
   ws.onclose = () => {
@@ -4606,6 +4807,7 @@ function refreshWho() {
 function guestSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (_) { return null; } }
 function sessionExpired() {
   account = null; try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+  if (typeof checkPlaygroundAccess === 'function') checkPlaygroundAccess();
   applyLoaded(guestSave());
   $('accHint').textContent = '별명 계정에서 나왔어요. 다시 들어와 주세요.';
 }
@@ -4627,7 +4829,7 @@ async function doLogin(create, keep) {
   }
   if (!j.ok) { hint.textContent = j.error || '들어가지 못했어요'; return; }
   const before = copyOf(save);   // 손님으로 하던 기록
-  account = { nick: j.nick, token: j.token, op: !!j.op };
+  account = { nick: j.nick, token: j.token, op: !!j.op, pg: !!j.pg };
   try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {}
   // 이 기기에 남은 그 별명 기록 / 서버 기록 / (이 게임은 처음이면) 지금 하던 기록 중에서 고름
   let local = null; try { local = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (_) {}
@@ -4647,6 +4849,7 @@ async function doLogout() {
   await pushNow();
   try { api('/logout', { method: 'POST' }); } catch (_) {}
   account = null; try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+  if (typeof checkPlaygroundAccess === 'function') checkPlaygroundAccess();
   applyLoaded(guestSave());
   $('accHint').textContent = '손님으로 바뀌었어요 (이 기기에만 저장)';
 }
