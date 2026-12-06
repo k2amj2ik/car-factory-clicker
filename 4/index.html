@@ -593,7 +593,8 @@ const craters = [];   // 달 구덩이 {x,z,r,h}
 //  sky = 하늘색 · fog = 안개 [가까이, 멀리] · light = [하늘빛, 햇빛] 밝기 · grip = 눈길 미끄러움(1 = 보통) · gravity = 떨어지는 힘
 const MAPS = {
   1: { name: '풀밭·도시', icon: '🌳', ground: 0x6dbb4a, mapBg: '#6dbb4a', sky: 0x9fd3f5, wall: 0xf87171, seed: 7,
-       spawn: { x: -12, z: 0, h: -Math.PI / 2 }, crusher: [-60, 70], build: () => buildFields() },
+       spawn: { x: -12, z: 0, h: -Math.PI / 2 }, crusher: [-60, 70], build: () => buildFields(),
+       grinders: [['spike', -140, -80, 0], ['mixer', -60, -75, 0], ['fan', -168, 110, Math.PI / 2]] },
   2: { name: '공사장', icon: '🚧', ground: 0xc9a46c, mapBg: '#c9a46c', sky: 0x9fd3f5, wall: 0xf97316, seed: 11,
        spawn: { x: -160, z: -160, h: Math.PI / 4 }, crusher: [60, -60], build: () => buildSite() },
   3: { name: '눈 덮인 마을', icon: '❄️', ground: 0xf8fafc, mapBg: '#eef2f7', sky: 0xcfe0ef, wall: 0x60a5fa, seed: 23,
@@ -606,7 +607,8 @@ const MAPS = {
        spawn: { x: -160, z: 0, h: Math.PI / 2 }, crusher: [80, 100], build: () => buildMoon() },
   // 🛝 놀이터 맵 (2026-12-06 아이가 고름: 운영자가 별명으로 초대한 사람만 · 360도 룹디룹 · 엄청 큰 점프대 · 반 통 길) — 사는 차례(MAP_COUNT)에는 안 들어감
   6: { name: '놀이터 맵', icon: '🛝', ground: 0x9bd770, mapBg: '#9bd770', sky: 0xbfe6ff, wall: 0xa855f7, seed: 61, invite: true,
-       spawn: { x: 0, z: -185, h: 0 }, crusher: [-150, -150], build: () => buildPlayground() },
+       spawn: { x: 0, z: -185, h: 0 }, crusher: [-150, -150], build: () => buildPlayground(),
+       grinders: [['spike', -100, -130, 0], ['mixer', -60, -150, 0], ['fan', -110, 118, 0]] },
 };
 const MAP_COUNT = 5;
 const PLAY_MAP = 6;
@@ -882,6 +884,101 @@ function finishProps() {   // 같은 물건끼리 한 번에 그리기
 }
 
 // ---------- 부수는 기계 (위에서 쾅 누르는 기계) ----------
+// ---------- 🌵🌀🌬 분쇄기 3개 (2026-12-06 아이가 고름: 놀이터 맵 + 풀밭·도시 / 가시구덩이: 빠지면 콕! 바로 부서짐 · 믹서기: 갈아서 조각조각 없앰 · 선풍기: 센 바람으로 날림 + 날개에 닿아도 부서짐) ----------
+const grinders = [];
+const SPIKE_HALF = 4, MIXER_R = 5, FAN_REACH = 45, FAN_PUSH = 34, FAN_BLADE = 3.6, FAN_Y = 4.2;   // 가시구덩이 반폭 · 믹서기 반지름 · 바람 닿는 거리 · 바람 세기 · 선풍기 날개 반지름·높이
+function buildGrinders(list) {
+  grinders.length = 0;
+  for (const [kind, x, z, h] of list) {
+    const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = h; world.add(grp);
+    const G = { kind, x, z, h, grp, half: SPIKE_HALF, t: 0 };
+    if (kind === 'spike') {   // 어두운 구덩이 + 은색 가시 + 노랑·검정 테두리
+      part(grp, new THREE.BoxGeometry(SPIKE_HALF * 2, 0.06, SPIKE_HALF * 2), lam(0x1c1917), 0, 0.03, 0);
+      const sm = lam(0xd1d5db);
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const c = part(grp, new THREE.ConeGeometry(0.28, 1.1, 8), sm, i * 1.1, 0.6, j * 1.1); c.rotation.y = (i + j) * 0.7; }
+      for (const [sx, sz, w, d] of [[0, 1, 2, 0], [0, -1, 2, 0], [1, 0, 0, 2], [-1, 0, 0, 2]]) {
+        part(grp, new THREE.BoxGeometry(w ? SPIKE_HALF * 2 + 1 : 0.5, 0.25, d ? SPIKE_HALF * 2 + 1 : 0.5), lam((sx + sz) % 2 ? 0xfacc15 : 0x111827), sx * (SPIKE_HALF + 0.25), 0.12, sz * (SPIKE_HALF + 0.25));
+      }
+      mapDraw.push({ t: 'rect', x0: x - SPIKE_HALF, x1: x + SPIKE_HALF, z0: z - SPIKE_HALF, z1: z + SPIKE_HALF, c: '#7f1d1d', grinder: true });
+    } else if (kind === 'mixer') {   // 낮은 둥근 통 + 가운데서 빙빙 도는 칼날
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(MIXER_R, MIXER_R, 0.7, 28, 1, true), new THREE.MeshLambertMaterial({ color: 0x9ca3af, side: THREE.DoubleSide }));
+      wall.position.y = 0.35; grp.add(wall);
+      part(grp, new THREE.CylinderGeometry(MIXER_R, MIXER_R, 0.05, 28), lam(0x374151), 0, 0.03, 0);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(MIXER_R, 0.18, 8, 28), lam(0xef4444)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.7; grp.add(rim);
+      G.blades = new THREE.Group(); G.blades.position.y = 0.45; grp.add(G.blades);
+      for (let i = 0; i < 3; i++) { const bl = part(G.blades, new THREE.BoxGeometry(MIXER_R * 1.8, 0.15, 0.5), lam(0xe5e7eb), 0, 0, 0); bl.rotation.y = i * Math.PI / 3; bl.rotation.x = 0.25; }
+      part(G.blades, new THREE.CylinderGeometry(0.5, 0.6, 0.8, 12), lam(0x111827), 0, 0.2, 0);
+      mapDraw.push({ t: 'dot', x, z, r: MIXER_R, c: '#6b7280', grinder: true });
+    } else if (kind === 'fan') {   // 기둥 + 둥근 망 + 빙빙 도는 날개 3개 (앞쪽 = h 방향으로 바람)
+      part(grp, new THREE.BoxGeometry(3, 0.4, 3), lam(0x1f2937), 0, 0.2, -0.8);
+      part(grp, new THREE.CylinderGeometry(0.35, 0.45, FAN_Y, 12), lam(0x6b7280), 0, FAN_Y / 2, -0.8);
+      part(grp, new THREE.CylinderGeometry(0.9, 0.9, 1.4, 16), lam(0x374151), 0, FAN_Y, -0.6).rotation.x = Math.PI / 2;
+      const cage = new THREE.Mesh(new THREE.TorusGeometry(FAN_BLADE + 0.2, 0.14, 8, 32), lam(0x93c5fd)); cage.position.set(0, FAN_Y, 0.5); grp.add(cage);
+      G.blades = new THREE.Group(); G.blades.position.set(0, FAN_Y, 0.3); grp.add(G.blades);
+      for (let i = 0; i < 3; i++) { const piv = new THREE.Group(); piv.rotation.z = i * Math.PI * 2 / 3; G.blades.add(piv); part(piv, new THREE.BoxGeometry(0.9, FAN_BLADE, 0.12), lam(0x38bdf8), 0, FAN_BLADE / 2, 0).rotation.y = 0.35; }
+      circles.push({ x: x - Math.sin(h) * 0.8, z: z - Math.cos(h) * 0.8, r: 0.6, h: FAN_Y + 1, keep: true });
+      mapDraw.push({ t: 'rect', x0: x - 1.5, x1: x + 1.5, z0: z - 1.5, z1: z + 1.5, c: '#38bdf8', grinder: true });
+    }
+    grinders.push(G);
+  }
+}
+function grindWreck(car, banner) {   // 기계에 부서짐 (돈은 부수는 기계와 같이)
+  if (car.wrecked) return;
+  damageCar(car, 1000 * car.spec.armor, car.x, car.z + 1, 0, -1, 30);
+  if (!car.wrecked) { car.damage = 100; wreck(car, 0, 0); }
+  if (!car.isPlayer && payable(car)) addMoney(CRUSH_BONUS);
+  if (car.isPlayer) showBanner(banner, 2.5);
+}
+function shredCar(car) {   // 🌀 갈아서 조각조각 → 차가 없어짐
+  car.shredded = true;
+  for (const o of [...car.doors, ...car.bumpers]) detach(car, o, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2);
+  for (const w of car.wheels) if (!w.lost) { w.lost = true; detach(car, w.pivot, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2); }
+  for (let i = 0; i < 30; i++) emit(smokePool, car.x, car.y + 0.8, car.z, { color: i % 3 ? 0x9ca3af : car.color || 0xef4444, life: 0.9 + rnd() * 0.5, s0: 0.5, s1: 1.6, a: 0.95, vx: (rnd() - 0.5) * 14, vy: 3 + rnd() * 7, vz: (rnd() - 0.5) * 14 });
+  car.group.visible = false; car.blob.visible = false;
+  if (car.isPlayer) showBanner('🌀 믹서기에 갈려서 조각조각! 새 차가 나와요', 2.5);
+  playCrash(30);
+}
+function updateGrinders(dt) {
+  for (const G of grinders) {
+    G.t += dt;
+    if (G.kind === 'mixer') G.blades.rotation.y += 9 * dt;
+    if (G.kind === 'fan') G.blades.rotation.z -= 12 * dt;
+    const fx = Math.sin(G.h), fz = Math.cos(G.h);
+    for (const car of cars) {
+      if (car.remote || car.bot || car.shredded) continue;
+      const dx = car.x - G.x, dz = car.z - G.z, alt = car.y - groundAt(car.x, car.z);
+      if (G.kind === 'spike') {
+        if (Math.abs(dx) < SPIKE_HALF && Math.abs(dz) < SPIKE_HALF && alt < 0.9 && !car.wrecked) {
+          car.vx *= 0.2; car.vz *= 0.2;
+          grindWreck(car, '🌵 가시구덩이에 콕! 새 차가 나와요');
+          for (let i = 0; i < 10; i++) emit(smokePool, car.x, car.y + 0.5, car.z, { color: 0x78716c, life: 0.8, s0: 0.8, s1: 2.4, a: 0.7, vx: (rnd() - 0.5) * 4, vy: 1 + rnd() * 2, vz: (rnd() - 0.5) * 4 });
+        }
+      } else if (G.kind === 'mixer') {
+        const d = Math.hypot(dx, dz);
+        if (d < MIXER_R && alt < 1.2) {   // 가운데로 빨려 들어가며 빙글빙글, 점점 부서짐
+          car.vx += -dx * 4 * dt - dz * 6 * dt; car.vz += -dz * 4 * dt + dx * 6 * dt;
+          car.vx *= Math.exp(-1.5 * dt); car.vz *= Math.exp(-1.5 * dt);
+          car.h += 7 * dt; car.w = 0;
+          if (!car.wrecked) {
+            car.mixAcc = (car.mixAcc || 0) + dt;
+            if (car.mixAcc > 0.2) { car.mixAcc = 0; damageCar(car, 22 * car.spec.armor, car.x + (rnd() - 0.5) * 2, car.z + (rnd() - 0.5) * 2, (rnd() - 0.5), (rnd() - 0.5), 18); if (car.isPlayer) playCrash(10); }
+            if (car.wrecked && !car.isPlayer && payable(car)) addMoney(CRUSH_BONUS);
+          } else { car.mixAcc = (car.mixAcc || 0) + dt; if (car.mixAcc > 0.6) shredCar(car); }
+        }
+      } else if (G.kind === 'fan') {
+        const u = dx * fx + dz * fz, w = -dx * fz + dz * fx;   // 앞으로 얼마나 · 옆으로 얼마나
+        if (u > -1.2 && u < 2.6 && Math.abs(w) < FAN_BLADE && car.y < FAN_Y + FAN_BLADE && car.y + car.spec.height > FAN_Y - FAN_BLADE && !car.wrecked) {   // 날개에 닿음 (기둥에 막혀도 차 앞이 날개까지 닿음)
+          grindWreck(car, '🌬 선풍기 날개에 쾅! 새 차가 나와요');
+          car.vx += fx * 18; car.vz += fz * 18; car.vy = 6; car.onGround = false;
+        } else if (u >= 2.6 && u < FAN_REACH && Math.abs(w) < 5 + u * 0.12) {   // 센 바람 (가까울수록 셈)
+          const f = FAN_PUSH * (1 - u / FAN_REACH) / Math.sqrt(car.spec.mass || 1);
+          car.vx += fx * f * dt; car.vz += fz * f * dt;
+          if (u < 22 && car.onGround && !car.loop) { car.onGround = false; car.vy = Math.max(car.vy || 0, 2.5 * (1 - u / 22) + 0.8); }   // 붕 떠서 날아감
+        }
+      }
+    }
+  }
+}
 const crusher = { x: -60, z: 70, half: 4, t: 0, bottom: 8, prevBottom: 8 };
 function buildCrusher(cx, cz) {
   crusher.x = cx; crusher.z = cz; crusher.t = 0; crusher.bottom = crusher.prevBottom = 8;
@@ -1555,6 +1652,7 @@ function buildWorld(n) {
     boxes.push({ x0: w[0], x1: w[1], z0: w[2], z1: w[3], h: 99 });
   }
   buildCrusher(M.crusher[0], M.crusher[1]);
+  buildGrinders(M.grinders || []);   // 🌵🌀🌬 분쇄기 (☢에도 남음)
   keepFrom(kw0);
 }
 
@@ -5297,6 +5395,7 @@ function frame(now) {
     if (props.length) collideProps();
   }
   updateCrusher(dt);
+  updateGrinders(dt);   // 🌵🌀🌬
   updateMeteors(dt);
   updateBlink(dt);
   if (dt > 0) { ensureTraffic(); ensureFlyers(); }
