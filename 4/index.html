@@ -123,7 +123,8 @@
   #bombBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(126px + env(safe-area-inset-bottom)); width:96px; height:60px; z-index:6;
     border-radius:18px; border:4px solid #1f2937; box-shadow:0 5px 0 #1f2937; background:#374151; color:#fff; font-size:19px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
   #bombBtn.wait { background:#9ca3af; }
-  #nukeBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(198px + env(safe-area-inset-bottom)); width:96px; height:52px; z-index:6;
+  #bombBtn.stack { bottom:calc(198px + env(safe-area-inset-bottom)); }   /* 🛩 하늘 자동차: 💥 쏘기 바로 위 */
+  #nukeBtn { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(270px + env(safe-area-inset-bottom)); width:96px; height:52px; z-index:6;
     border-radius:16px; border:4px solid #1f2937; box-shadow:0 4px 0 #1f2937; background:#facc15; color:#1f2937; font-size:16px; font-weight:900; -webkit-user-select:none; user-select:none; touch-action:none; padding:0; }
   #nukeBtn.wait { background:#9ca3af; color:#fff; }
   #nukeFlash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:30; transition:opacity 1.6s ease-out; }
@@ -240,7 +241,8 @@
     #bGas { font-size:19px; }
     #fireBtn { width:76px; height:46px; font-size:15px; bottom:calc(94px + env(safe-area-inset-bottom)); }
     #bombBtn { width:76px; height:46px; font-size:15px; bottom:calc(94px + env(safe-area-inset-bottom)); }
-    #nukeBtn { width:76px; height:40px; font-size:13px; bottom:calc(148px + env(safe-area-inset-bottom)); }
+    #bombBtn.stack { bottom:calc(148px + env(safe-area-inset-bottom)); }
+    #nukeBtn { width:76px; height:40px; font-size:13px; bottom:calc(202px + env(safe-area-inset-bottom)); }
     .flyB { width:76px; height:40px; font-size:13px; right:calc(100px + env(safe-area-inset-right)); } #upBtn { bottom:calc(140px + env(safe-area-inset-bottom)); } #downBtn { bottom:calc(94px + env(safe-area-inset-bottom)); }
     #meter { font-size:17px; padding:6px 14px; bottom:calc(10px + env(safe-area-inset-bottom)); }
     .sig { width:52px; height:46px; font-size:22px; bottom:calc(10px + env(safe-area-inset-bottom)); }
@@ -587,7 +589,7 @@ const MAP_COUNT = 5;
 const PLAY_MAP = 6;
 function canPlayground() { return !!(account && (account.op || account.pg)); }   // 👑 운영자이거나 초대받은 별명
 function mapOpen(n) { return n === PLAY_MAP ? canPlayground() : save.maps.includes(n); }
-function roomMapFor(n) { return n === PLAY_MAP ? 1 : n; }   // 같이 하기 방은 놀이터 맵에서 시작하지 않음 (초대 안 받은 친구가 따라 들어오면 안 돼서)
+function roomMapFor(n) { return n === PLAY_MAP && !canPlayground() ? 1 : n; }   // 🛝 초대받은 사람이 놀이터 맵에서 방을 만들면 놀이터 맵에서 시작 (초대 안 받은 친구는 서버가 못 들어오게 함)
 let mapGrip = 1;      // 지금 맵의 눈길 미끄러움
 let weather = null;   // 눈 내리기·별 하늘 (매 장면 움직임)
 let world = new THREE.Group(); scene.add(world);
@@ -2318,6 +2320,7 @@ let coopApplying = false;   // 친구 기기가 알려 준 부서짐을 적용�
 function payable(car) {
   if (meteorHitting && !car.isPlayer) return false;   // 운석이 부순 남의 차는 돈 없음
   if (trafficHitting) return false;                   // 다니는 차가 저희끼리·주차된 차와 부딪힌 건 돈 없음
+  if (car.flyer && car.flyer.noPay) return false;      // 🛸 하늘 차끼리 부딪혀 떨어진 건 돈 없음
   if (!room) return true;
   if (coopApplying || car.remote) return false;
   return car.isPlayer || car.byMeT > 0;
@@ -2353,6 +2356,7 @@ function damageCar(car, amount, px, pz, nx, nz, imp) {
     emit(smokePool, px, car.y + 0.8, pz, { color: 0xd1d5db, life: 0.8, s0: 0.8, s1: 2.6, a: 0.7,
       vx: nx * 2 + (rnd() - 0.5) * 2, vy: 1 + rnd() * 2, vz: nz * 2 + (rnd() - 0.5) * 2 });
   if (car.damage >= WING_BREAK && (car.spec.fly || car.spec.jet)) breakWings(car, nx, nz);   // 🪽
+  if (car.flyer) flyerHit(car, nx, nz);   // 🛸
   if (car.damage >= 100) wreck(car, nx, nz);
 }
 function dentAt(car, px, pz, nx, nz, strength) {
@@ -2377,6 +2381,7 @@ function loseWheel(car, L, nx, nz) {
 }
 function wreck(car, nx, nz) {
   car.wrecked = true; car.wreckT = 0;
+  if (car.flyer) flyerHit(car, nx, nz);   // 🛸 한 방에 부서져도 추락
   if (typeof missionEvent === 'function') {   // 📋 파괴 목록
     const mine = !car.isPlayer && payable(car);
     if (mine) { missionEvent('wreck'); if (car.spec.mass >= 3) missionEvent('big'); if (player && Math.hypot(player.vx, player.vz) >= FAST_HIT && Math.hypot(car.x - player.x, car.z - player.z) < 12) missionEvent('fast'); }
@@ -2397,7 +2402,7 @@ function wreck(car, nx, nz) {
     playerWreckT = NEW_CAR_DELAY;
   } else if (!car.remote) {
     car.removeAt = 25; // 25초 뒤 새것으로 다시 나옴
-    if (car.traffic) car.noRespawn = true;   // 다니는 차는 다른 곳에서 새로 나옴 (ensureTraffic)
+    if (car.traffic || car.flyer) car.noRespawn = true;   // 다니는 차·하늘 차는 다른 곳에서 새로 나옴 (ensureTraffic·ensureFlyers)
   }
 }
 
@@ -2558,7 +2563,7 @@ function collideCars() {
       } else if (imp > HIT_SAFE) {
         const px = (pa[0] + pb[0]) / 2, pz = (pa[1] + pb[1]) / 2;
         const dmg = (imp - HIT_SAFE) * HIT_DAMAGE * 0.8;
-        trafficHitting = (A.traffic || B.traffic) && !A.isPlayer && !B.isPlayer && !(A.byMeT > 0) && !(B.byMeT > 0);
+        trafficHitting = (A.traffic || B.traffic || A.flyer || B.flyer) && !A.isPlayer && !B.isPlayer && !(A.byMeT > 0) && !(B.byMeT > 0);
         damageCar(A, dmg * 2 * mB / (mA + mB), px, pz, -nx, -nz, imp);   // 무거운 차에 부딪히면 더 부서짐
         damageCar(B, dmg * 2 * mA / (mA + mB), px, pz, nx, nz, imp);
         trafficHitting = false;
@@ -2749,6 +2754,7 @@ function moveCar(car, dt) {
   if (car.remote) return;   // 같이 하기: 친구 차는 친구 기기가 보낸 위치로만
   if (car.wingFall) return fallCar(car, dt);   // 🪽 날개가 부러져 추락 중
   if (car.loop) return loopCar(car, dt);       // 🎢 룹디룹 도는 중
+  if (car.flyer && !car.flyer.broken && !car.wrecked) return flyerMove(car, dt);   // 🛸 하늘 나는 컴퓨터 차
   if (car.spec.fly) return flyCar(car, dt);
   if (car.spec.jet && car.isPlayer) {   // 🚀 로켓: 땅에 있으면 연료가 다시 참, ⬆를 누르면 불꽃으로 날기
     if (car.fuel == null) car.fuel = JET_FUEL;
@@ -2975,7 +2981,7 @@ function syncCar(car, dt) {
   }
   if (car.crank && !car.wrecked) car.crank.rotation.x += (car.vf || 0) * dt * 1.6;   // 자전거 페달: 달릴 때만 빙글
   if (car.flame) {   // 로켓 불꽃: 액셀을 밟으면
-    const on = car.isPlayer && (car.throttle || 0) > 0 && !car.wrecked;
+    const on = (car.isPlayer && (car.throttle || 0) > 0 || car.flyer && !car.flyer.broken && !car.onGround) && !car.wrecked;
     car.flame.visible = on;
     if (on) car.flame.scale.set(1, 1, 0.75 + Math.random() * 0.6);
   }
@@ -3149,7 +3155,7 @@ function drawMini() {
       continue;
     }
     mg.fillStyle = c.wrecked ? '#111' : '#' + new THREE.Color(c.color).getHexString();
-    mg.strokeStyle = '#000'; mg.lineWidth = 1.5;
+    mg.strokeStyle = flyerAlive(c) ? '#fff' : '#000'; mg.lineWidth = flyerAlive(c) ? 2.5 : 1.5;   // 🛸 하늘 차는 흰 테두리
     mg.beginPath(); mg.arc(mapX(c.x), mapY(c.z), 4.5, 0, 7); mg.fill(); mg.stroke();
   }
   // 나 (노란 화살표)
@@ -3351,7 +3357,7 @@ function driveTraffic(c, dt) {
   let blocked = false;
   if (t.pushT > 0) t.pushT -= dt;
   else for (const o of cars) {
-    if (o === c || o.remote || avoid && o === P) continue;
+    if (o === c || o.remote || avoid && o === P || Math.abs(o.y - c.y) > 2.5) continue;
     const ox = o.x - c.x, oz = o.z - c.z, ahead = ox * fx + oz * fz;
     if (ahead > 0 && ahead < 12 && Math.abs(ox * rx + oz * rz) < 2.4) { blocked = true; break; }
   }
@@ -3360,6 +3366,135 @@ function driveTraffic(c, dt) {
   const v = t.v = Math.max(0, t.v + Math.max(-14 * dt, Math.min(5 * dt, goal - t.v)));   // 자기 빠르기를 기억 (멈춘 차 브레이크가 끼어들지 않게)
   c.vx = fx * v; c.vz = fz * v; c.w = 0;
   t.setVx = c.vx; t.setVz = c.vz;
+}
+
+// ---------- 🛸 하늘 나는 컴퓨터 차 (2026-12-06 아이가 고름: 모든 맵 · 4대 · 가끔 땅에 내려앉기 · 하늘에서 맞으면 빙글빙글 추락 → 쾅 + 돈) ----------
+const FLYER_N = 4, FLYER_SPEED = 16, FLYER_ALT = [18, 34], FLYER_CLIMB = 6, FLYER_TURN = 1.0;   // 대수 · 빠르기(m/초, 약 58km/h) · 나는 높이(땅에서 m) · 오르내리기 · 도는 빠르기
+const FLYER_COLORS = [0xf472b6, 0x34d399, 0xfbbf24, 0xa78bfa, 0xfb923c, 0x60a5fa];
+const FLYER_SPEC = Object.assign({}, VEHICLES.sky, { ram: false, gun: false, armor: 1, mass: 1.5 });   // 운영자 하늘 자동차와 같은 모양, 한 방 박기·총은 없음
+function flyersWanted() { return state === 'play' && !room && builtMap != null; }   // 같이 하기에서는 친구 화면과 달라져서 안 나옴
+function flyerAlive(c) { return c.flyer && !c.wrecked && !c.flyer.broken; }
+function flyerWaypoint(f) { const L = WORLD - 40; f.tx = (Math.random() * 2 - 1) * L; f.tz = (Math.random() * 2 - 1) * L; }
+const FLYER_TALL = 90;   // 이보다 높게 적힌 것(타워 크레인 등)은 넘지 않고 옆으로 비켜 감
+function flyerCeil(x, z, r) {   // 이 근처(r m 안)에서 넘어가야 하는 가장 높은 곳 (건물·기둥 꼭대기, 땅)
+  let top = groundAt(x, z);
+  for (const b of boxes) if (b.h < FLYER_TALL && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) top = Math.max(top, b.h);
+  for (const c of circles) if (c.h < FLYER_TALL && Math.hypot(x - c.x, z - c.z) < c.r + r) top = Math.max(top, c.h);
+  return top;
+}
+function flyerAvoid(c) {   // 넘을 수 없는 높은 것이 가까우면 밀어내는 방향 (x, z)
+  let ax = 0, az = 0;
+  const push = (qx, qz) => { const dx = c.x - qx, dz = c.z - qz, d = Math.hypot(dx, dz); if (d < 35 && d > 0.01) { const k = (35 - d) / 35 * 5; ax += dx / d * k; az += dz / d * k; } };
+  for (const b of boxes) if (b.h >= FLYER_TALL) push(Math.max(b.x0, Math.min(c.x, b.x1)), Math.max(b.z0, Math.min(c.z, b.z1)));
+  for (const q of circles) if (q.h >= FLYER_TALL) push(q.x, q.z);
+  let dy = 0;   // 다른 하늘 차가 가까우면 옆으로 + 높은 차는 위로, 낮은 차는 아래로
+  for (const o of cars) if (o !== c && flyerAlive(o) && !o.onGround && Math.abs(o.y - c.y) < 7 && Math.hypot(o.x - c.x, o.z - c.z) < 35) { push(o.x, o.z); dy += c.y >= o.y ? 8 : -8; }
+  return [ax, az, dy];
+}
+function spawnFlyer() {
+  const L = WORLD - 40;
+  for (let tries = 0; tries < 40; tries++) {
+    const x = (Math.random() * 2 - 1) * L, z = (Math.random() * 2 - 1) * L;
+    if (player && Math.hypot(x - player.x, z - player.z) < 40) continue;
+    const used = cars.filter(c => c.flyer).length;
+    const c = newCarState('sky', FLYER_COLORS[used % FLYER_COLORS.length], x, z, Math.random() * Math.PI * 2, false);
+    c.spec = FLYER_SPEC;
+    const alt = FLYER_ALT[0] + Math.random() * (FLYER_ALT[1] - FLYER_ALT[0]);
+    c.y = Math.max(groundAt(x, z) + alt, flyerCeil(x, z, 25) + 6); c.onGround = false;
+    c.flyer = { mode: 'cruise', t: 12 + Math.random() * 18, alt, tx: 0, tz: 0, sx: 0, sz: 0, parkT: 0, ceil: c.y - alt, ceilT: 0 };
+    flyerWaypoint(c.flyer);
+    return c;
+  }
+  return null;
+}
+function ensureFlyers() {
+  if (!flyersWanted()) { if (room) for (const c of cars.slice()) if (c.flyer) removeCar(c); return; }
+  let alive = 0; for (const c of cars) if (flyerAlive(c)) alive++;
+  for (; alive < FLYER_N; alive++) if (!spawnFlyer()) break;
+}
+function flyerSpot() {   // 내려앉을 빈 땅: 평평하고, 건물·기둥·점프대·차·부수는 기계에서 떨어진 곳
+  const L = WORLD - 40;
+  for (let tries = 0; tries < 30; tries++) {
+    const x = (Math.random() * 2 - 1) * L, z = (Math.random() * 2 - 1) * L, g = groundAt(x, z);
+    if ([[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => Math.abs(groundAt(x + a, z + b) - g) > 0.15)) continue;
+    if (rampAt(x, z) || boxes.some(b => x > b.x0 - 6 && x < b.x1 + 6 && z > b.z0 - 6 && z < b.z1 + 6)) continue;
+    if (circles.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 6)) continue;
+    if (loops.some(l => Math.hypot(x - l.x, z - l.z) < l.R + 10)) continue;
+    if (Math.hypot(x - crusher.x, z - crusher.z) < 14 || player && Math.hypot(x - player.x, z - player.z) < 14) continue;
+    if (cars.some(c => !c.flyer && Math.hypot(c.x - x, c.z - z) < 9) || cars.some(c => c.flyer && c.flyer.mode !== 'cruise' && Math.hypot(c.flyer.sx - x, c.flyer.sz - z) < 9)) continue;
+    return { x, z };
+  }
+  return null;
+}
+function flyerMove(c, dt) {   // moveCar가 부름: 하늘 차가 스스로 날기 → 내려앉기 → 쉬기 → 날아오르기
+  const f = c.flyer, g = groundAt(c.x, c.z);
+  if (f.mode === 'park') {   // 땅에서 쉬는 중: 보통 차처럼 밀리기만
+    flyCar(c, dt);
+    f.parkT -= dt;
+    if (f.parkT <= 0) { f.mode = 'up'; c.onGround = false; f.ceil = flyerCeil(c.x, c.z, 40); }   // 둘레 건물보다 높이 오른 다음 출발
+    return;
+  }
+  let v = FLYER_SPEED, tx = f.tx, tz = f.tz, vyT = 0;
+  if (f.mode === 'up' || f.mode === 'down') {   // 제자리에서 수직으로
+    v = 0; vyT = f.mode === 'up' ? FLYER_CLIMB : -FLYER_CLIMB * 0.8;
+    if (f.mode === 'down' && cars.some(o => o !== c && !o.flyer && o.y < c.y && Math.hypot(o.x - c.x, o.z - c.z) < 5)) { vyT = 0; if ((f.waitT = (f.waitT || 0) + dt) > 4) { f.mode = 'up'; f.waitT = 0; f.ceil = flyerCeil(c.x, c.z, 40); } }   // 밑에 차가 오면 기다림 (오래 걸리면 다른 데로)
+    if (f.mode === 'up' && c.y - g > 10 && c.y > f.ceil + 6) { f.ceilT = 0; f.mode = 'cruise'; f.t = 15 + Math.random() * 20; flyerWaypoint(f); }
+  } else {
+    if (f.mode === 'land') { tx = f.sx; tz = f.sz; }
+    const d = Math.hypot(tx - c.x, tz - c.z);
+    if (f.mode === 'cruise') {
+      if (d < 15) flyerWaypoint(f);
+      f.t -= dt;
+      if (f.t <= 0) { const sp = flyerSpot(); if (sp) { f.mode = 'land'; f.sx = sp.x; f.sz = sp.z; } else f.t = 5; }
+    } else {   // land: 내려앉을 곳 위로 천천히
+      v = Math.min(FLYER_SPEED, 2 + d * 0.6);
+      if (d < 2.5) f.mode = 'down';
+      else if (cars.some(o => o !== c && !o.flyer && Math.hypot(o.x - f.sx, o.z - f.sz) < 5)) { f.mode = 'cruise'; f.t = 8; }   // 누가 그 자리에 왔으면 다른 데로
+    }
+    if ((f.ceilT -= dt) <= 0) {   // 앞 47m·둘레 40m 안의 가장 높은 건물보다 위로 미리
+      f.ceilT = 0.2; const fx = Math.sin(c.h), fz = Math.cos(c.h);
+      let top = flyerCeil(c.x, c.z, 40); for (let k = 1; k <= 5; k++) top = Math.max(top, flyerCeil(c.x + fx * 8 * k, c.z + fz * 8 * k, 7));
+      f.ceil = top; f.avoid = flyerAvoid(c);
+    }
+    const dd = Math.hypot(tx - c.x, tz - c.z) || 1, av = f.avoid || [0, 0];
+    const want = Math.atan2((tx - c.x) / dd + av[0], (tz - c.z) / dd + av[1]);
+    let dh = want - c.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    const tr = FLYER_TURN * (Math.hypot(av[0], av[1]) > 1 ? 2 : 1);   // 비켜 갈 땐 더 빨리 돎
+    c.w = Math.max(-tr, Math.min(tr, dh * 2));
+    c.h += c.w * dt;
+    const yT = Math.max(g + f.alt + (f.mode === 'cruise' ? av[2] || 0 : 0), f.ceil + 6);
+    vyT = Math.max(-FLYER_CLIMB, Math.min(FLYER_CLIMB * 2.2, (yT - c.y) * 1.5));
+  }
+  c.vx = Math.sin(c.h) * v; c.vz = Math.cos(c.h) * v; c.vf = v;
+  c.vy = vyT; c.throttle = 1; c.drifting = false; c.burn = false;
+  c.x += c.vx * dt; c.z += c.vz * dt; c.y = Math.min(c.y + c.vy * dt, g + FLY_MAX);
+  if (c.y <= g) {
+    c.y = g; c.vy = 0;
+    if (f.mode === 'down') { f.mode = 'park'; f.parkT = 5 + Math.random() * 4; c.vx = c.vz = 0; c.onGround = true; c.groundVy = 0; c.w = 0; c.throttle = 0; }
+  } else c.onGround = false;
+}
+function flyerHit(c, nx, nz) {   // 맞으면 날개가 떨어져 나감 → 하늘이면 빙글빙글 추락, 땅이면 다시 못 뜸
+  const f = c.flyer;
+  if (!f || f.broken) return;
+  f.broken = true; f.noPay = trafficHitting || meteorHitting;
+  for (const w of c.wingParts || []) detach(c, w, nx || 0, nz || 0);
+  for (let i = 0; i < 10; i++) emit(smokePool, c.x, c.y + 1, c.z, { color: 0x374151, life: 1.2, s0: 1, s1: 3.5, a: 0.8, vx: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 4 });
+  if (c.y - groundAt(c.x, c.z) > 0.8) { c.wingFall = true; c.onGround = false; c.vy = Math.min(c.vy || 0, 2); }
+  if (player && Math.hypot(player.x - c.x, player.z - c.z) < 80) playCrash(14);
+}
+function aimFlyer(x, y, z, fx, fz) {   // 🛩 하늘 자동차로 쏠 때 앞(약 25도 안, 100m 안)에 하늘 차가 있으면 그쪽으로 (가는 곳을 미리 보고)
+  let best = null, bd = 1e9;
+  for (const c of cars) {
+    if (!flyerAlive(c) || c.wingFall || c.onGround) continue;
+    const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
+    if (d < 4 || d > 100 || (dx * fx + dz * fz) / d < 0.9) continue;
+    if (d < bd) { bd = d; best = c; }
+  }
+  if (!best) return null;
+  let px = best.x, py = best.y + 0.9, pz = best.z;
+  for (let k = 0; k < 2; k++) { const t = Math.hypot(px - x, py - y, pz - z) / SHOT_SPEED; px = best.x + best.vx * t; py = best.y + 0.9 + best.vy * t; pz = best.z + best.vz * t; }
+  const t = Math.hypot(px - x, py - y, pz - z) / SHOT_SPEED;
+  return { vx: (px - x) / t, vy: (py - y) / t, vz: (pz - z) / t };
 }
 
 // ---------- 깜빡이 (2026-12-05 아이 요청: ◀ ▶ 버튼, 딸깍 소리, 한 번 더 누르면 꺼짐) ----------
@@ -3387,7 +3522,8 @@ const BOMB_GAP = 2, BOMB_R = 8, BOMB_LIFE = 8;   // 터지는 넓이 반지름 8
 let bombT = 0;
 const bombGeo = new THREE.SphereGeometry(0.5, 12, 8);
 function canBomb() {
-  return state === 'play' && !shopOpen && player && !player.wrecked && !player.wingBroken && player.spec.jet && !player.onGround && !race &&
+  return state === 'play' && !shopOpen && player && !player.wrecked && !player.wingBroken && (player.spec.jet || player.spec.fly) && !player.onGround && !race &&   // 🛩 하늘 자동차도 (2026-12-06 아이 요청)
+   
     !(chal && chal.cd > 0) && !(room && room.waiting);
 }
 function addBomb(x, y, z, vx, vy, vz, remote) {
@@ -3640,8 +3776,10 @@ function fireGun() {
   fireT = FIRE_GAP;
   const c = player, fx = Math.sin(c.h), fz = Math.cos(c.h);
   const x = c.x + fx * 3.4, z = c.z + fz * 3.4, y = c.y + 2.15 * c.crushed;
-  const vx = fx * SHOT_SPEED + c.vx, vz = fz * SHOT_SPEED + c.vz;
-  const alt = y - groundAt(x, z), vy = c.spec.fly && alt > 3 ? -Math.min(30, alt * 1.6) : 0;   // 🛩 하늘에서 쏘면 아래로 비스듬히
+  let vx = fx * SHOT_SPEED + c.vx, vz = fz * SHOT_SPEED + c.vz;
+  const alt = y - groundAt(x, z); let vy = c.spec.fly && alt > 3 ? -Math.min(30, alt * 1.6) : 0;   // 🛩 하늘에서 쏘면 아래로 비스듬히
+  const aim = c.spec.fly ? aimFlyer(x, y, z, fx, fz) : null;   // 🛸 앞에 하늘 차가 있으면 그쪽으로
+  if (aim) { vx = aim.vx; vy = aim.vy; vz = aim.vz; }
   addShot(x, y, z, vx, vz, false, vy);
   playZap();
   c.vx -= fx * 1.2; c.vz -= fz * 1.2;   // 쏘면 살짝 뒤로 밀림
@@ -3687,7 +3825,8 @@ function updateShots(dt) {
   const ub = $('upBtn'), fp = jet ? Math.round(100 * (player.fuel == null ? JET_FUEL : player.fuel) / JET_FUEL) : -1;   // 🚀 ⬆ 버튼이 연료 눈금 (주황이 남은 연료)
   if (ub.dataset.fp !== String(fp)) { ub.dataset.fp = fp; ub.style.background = fp < 0 ? '' : 'linear-gradient(to top, #fdba74 ' + fp + '%, #e5e7eb ' + fp + '%)'; }
   if (bombT > 0) bombT = Math.max(0, bombT - dt);
-  const bb = $('bombBtn'); bb.classList.toggle('hidden', !(jet && !player.onGround)); bb.classList.toggle('wait', bombT > 0);
+  const skyAir = state === 'play' && player && player.spec.fly && !race && !player.wrecked && !player.wingBroken && !(room && room.waiting);   // 🛩 하늘 자동차도 날 때 💣
+  const bb = $('bombBtn'); bb.classList.toggle('hidden', !((jet || skyAir) && !player.onGround)); bb.classList.toggle('wait', bombT > 0); bb.classList.toggle('stack', !!(player && player.spec.gun));
   updateBombs(dt);
   updateNuke(dt);
   updateMissions(dt);
@@ -3706,9 +3845,10 @@ function updateShots(dt) {
       for (const c of cars) {
         if (c.isPlayer || c.bot || c.wrecked && !c.remote) continue;
         if (s.remote && !c.isPlayer) continue;   // 친구 공은 내 화면에선 보이기만 (맞는 건 쏜 사람 기기가 정함)
-        if (s.y < c.y - 0.3 || s.y > c.y + c.spec.height * c.crushed + 0.5) continue;
+        const wing = c.flyer && !c.onGround && !c.wrecked ? 1.5 : 0;   // 🛸 나는 하늘 차는 날개까지 맞음
+        if (s.y < c.y - 0.3 - wing || s.y > c.y + c.spec.height * c.crushed + 0.5 + wing) continue;
         if (Math.abs(c.x - s.x) > 8 || Math.abs(c.z - s.z) > 8) continue;
-        if (carCircles(c).some(([cx, cz]) => Math.hypot(s.x - cx, s.z - cz) < c.spec.r + SHOT_R)) {
+        if (carCircles(c).some(([cx, cz]) => Math.hypot(s.x - cx, s.z - cz) < c.spec.r + SHOT_R + wing)) {
           if (!s.remote) shotHitCar(s, c);
           shotBoom(s); gone = true; break;
         }
@@ -3986,7 +4126,7 @@ function trackBuyButton(n, then, msgId) {
 }
 // 🚀🛩 날 수 있는 탈것을 타면 나는 방법을 글로 알려 줌 (2026-12-05 밤 아이가 고름)
 let flyHintPending = false;
-function flyHintText(v) { return v.fly ? '🛩️ ⬆ 위로(E) · ⬇ 아래로(Q)로 날아요! 맨 위에선 ☢ 핵폭탄(N)' : v.jet ? '🚀 ⬆ 위로(E)를 누르고 있으면 날아요! 연료는 10초' : ''; }
+function flyHintText(v) { return v.fly ? '🛩️ ⬆ 위로(E) · ⬇ 아래로(Q)로 날아요! 날 땐 💣 폭탄(B), 맨 위에선 ☢ 핵폭탄(N)' : v.jet ? '🚀 ⬆ 위로(E)를 누르고 있으면 날아요! 연료는 10초' : ''; }
 function showFlyHint() { flyHintPending = false; const t = player && !race && flyHintText(player.spec); if (t) showBanner(t, 3.5); }
 function ride(key) {
   save.current = key; saveNow();
@@ -4442,8 +4582,9 @@ async function roomOpen(mode, code) {
   ws.onclose = () => {
     if (!room || room.ws !== ws) return;
     const why = room.rejected, was = room.id;
-    roomLeave(was ? '📡 연결이 끊겼어요. 혼자 놀기로 돌아왔어요' : '');
-    if (why) $('coopMsg').textContent = { noroom: '그 번호의 방이 없어요', full: '방이 꽉 찼어요 (4명까지)', busy: '다시 해 주세요' }[why] || '들어가지 못했어요';
+    roomLeave(was ? (why === 'playground' ? '🛝 놀이터 맵은 초대받은 사람만 갈 수 있어요. 혼자 놀기로 돌아왔어요' : '📡 연결이 끊겼어요. 혼자 놀기로 돌아왔어요') : '');
+    if (why === 'playground' && was) $('coopMsg').textContent = '';
+    else if (why) $('coopMsg').textContent = { noroom: '그 번호의 방이 없어요', full: '방이 꽉 찼어요 (4명까지)', busy: '다시 해 주세요', playground: '지금 이 방은 초대받은 사람만 들어갈 수 있는 🛝 놀이터 맵이에요' }[why] || '들어가지 못했어요';
     else if (!was) $('coopMsg').textContent = '들어가지 못했어요. 인터넷을 확인해 주세요';
   };
 }
@@ -4727,6 +4868,14 @@ function renderCoop() {
       b.addEventListener('click', () => { if (room && room.map !== n) roomSend({ t: 'map', n }); });
       H.appendChild(b);
     }
+    if (canPlayground()) {   // 🛝 놀이터 맵: 초대받은 방장만 — 고르면 초대 안 받은 친구는 방에서 나감 (2026-12-06 아이가 고름)
+      const M = MAPS[PLAY_MAP], b = document.createElement('button');
+      b.className = 'mapb play' + (room.map === PLAY_MAP ? ' on' : '');
+      b.textContent = M.icon + ' ' + M.name;
+      b.disabled = room.phase !== 'play';
+      b.addEventListener('click', () => { if (room && room.map !== PLAY_MAP) roomSend({ t: 'map', n: PLAY_MAP }); });
+      H.appendChild(b);
+    }
     const d = document.createElement('div');
     const db = document.createElement('button'); db.className = 'coopB'; db.id = 'coopDuel'; db.textContent = '⏱ 60초 대결';
     db.disabled = room.phase !== 'play';
@@ -4914,7 +5063,7 @@ function frame(now) {
   updateCrusher(dt);
   updateMeteors(dt);
   updateBlink(dt);
-  if (dt > 0) ensureTraffic();
+  if (dt > 0) { ensureTraffic(); ensureFlyers(); }
   if (props.length) updateProps(dt);
   for (const sp of spinners) sp.obj.rotation.y += sp.speed * dt;
   for (const c of cars.slice()) {
