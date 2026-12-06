@@ -2950,7 +2950,7 @@ function syncCar(car, dt) {
   g.position.set(car.x, car.y, car.z);
   if (car.burn) g.position.y += Math.sin(performance.now() * 0.06) * 0.025;   // 공회전하면 부르르 떨림
   g.rotation.y = car.h;
-  g.rotation.order = builtMap === PLAY_MAP ? 'YXZ' : 'XYZ';   // 놀이터 맵: 크게 기울어도 차 방향 기준으로 기울게
+  g.rotation.order = 'YXZ';   // 앞뒤 숙임·좌우 기울기를 차 방향 기준으로 (2026-12-06 고침: 예전 'XYZ'는 맵 기준이라 옆을 보고 점프대·언덕을 타면 좌우로 기울었음)
   const vy = car.onGround ? car.groundVy : car.vy;
   const sp = Math.max(4, Math.abs(car.vf || 0));
   let pt = -Math.atan2(vy, sp) * Math.sign(car.vf || 1);
