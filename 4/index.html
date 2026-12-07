@@ -167,8 +167,12 @@
   #shopMoney { font-size:20px; font-weight:800; color:#b45309; flex:1; }
   #opBox { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fef3c7; border:3px solid #f59e0b; border-radius:16px; padding:8px 12px; font-weight:800; }
   #opBox b { font-size:18px; margin-right:4px; }
-  #opInviteList, #opSecretList { flex-basis:100%; font-size:15px; color:#92400e; }
+  #opInviteList, #opSecretList, #opModList { flex-basis:100%; font-size:15px; color:#92400e; }
+  .opModRow { margin:4px 0; } .opModRow button { font-size:14px !important; padding:3px 8px !important; margin-left:4px; }
+  .card .modShare { margin-top:6px; color:#6b21a8; }
+  .card .shareBtn { margin-top:4px; font-size:14px; font-weight:800; padding:5px 8px; border-radius:10px; border:3px solid #1f2937; background:#e9d5ff; color:#1f2937; }
   .mapb.play { background:#ede9fe; }
+  .mapb.mod { background:#fce7f3; }
   #opBox input { width:130px; font-size:17px; padding:5px 8px; border:3px solid #1f2937; border-radius:10px; }
   #opBox button { font-size:16px; font-weight:800; padding:6px 12px; border-radius:12px; border:3px solid #1f2937; background:#fde68a; box-shadow:0 3px 0 #1f2937; }
   #shopClose { font-size:18px; font-weight:800; padding:8px 20px; border-radius:12px; border:3px solid #1f2937; background:#e5e7eb;
@@ -251,7 +255,9 @@
   #modHead { background:#fff; padding:10px 18px; border-bottom:3px solid #1f2937; }
   #modHead b { font-size:26px; }
   #modView { flex:1; min-height:0; position:relative; background:#dbeafe; }
-  #modCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #modCanvas, #modMap { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #modCanvas.hidden, #modMap.hidden { display:none; }
+  .shopSec.modSec { grid-column:1 / -1; }
   #modFoot { background:#fff; border-top:3px solid #1f2937; padding:8px 12px; display:flex; gap:8px; align-items:center; }
   #modName { flex:1; min-width:0; font-size:19px; font-weight:800; padding:6px 10px; border:3px solid #1f2937; border-radius:12px; }
   #modSave, #modCancel { font-size:18px; font-weight:900; padding:8px 14px; border-radius:12px; border:3px solid #1f2937; box-shadow:0 4px 0 #1f2937; color:#1f2937; }
@@ -259,6 +265,8 @@
   #modRight { flex:1; min-width:0; background:#fff; border:5px solid #1f2937; border-radius:24px; box-shadow:0 8px 0 #1f2937; overflow-y:auto;
     -webkit-overflow-scrolling:touch; touch-action:pan-y; padding:6px 14px 14px; }
   #modRight * { touch-action:pan-y; }
+  #modRight.view .modOpt, #modRight.view .modSw { pointer-events:none; }
+  #modSave.hidden { display:none; }
   .modRow { padding:8px 0 10px; border-bottom:2px dashed #e5e7eb; }
   .modRow > b { display:block; font-size:19px; margin-bottom:6px; }
   .modRow .note { font-size:13px; color:#6b7280; margin-top:4px; }
@@ -392,8 +400,8 @@
 <!-- 🧩 모드 만들기 (아이 그림: 왼쪽 큰 칸에 제목 + 차, 오른쪽에 고르는 칸 목록을 밀어 내리며) -->
 <div id="modEdit" class="hidden">
   <div id="modLeft">
-    <div id="modHead"><b>🧩 모드 만들기</b></div>
-    <div id="modView"><canvas id="modCanvas"></canvas></div>
+    <div id="modHead"><b id="modTitle">🧩 모드 만들기</b></div>
+    <div id="modView"><canvas id="modCanvas"></canvas><canvas id="modMap" class="hidden"></canvas></div>
     <div id="modFoot"><input id="modName" maxlength="10" autocomplete="off" placeholder="모드 이름"><button id="modSave">💾 저장</button><button id="modCancel">취소</button></div>
   </div>
   <div id="modRight"></div>
@@ -512,6 +520,7 @@ function mergeSaves(base, mine, theirs) {
   out.ups = [...new Set([...(theirs.ups || []), ...(mine.ups || [])])];   // ⚡ 산 업그레이드는 모두, 켜고 끈 것은 이 기기 것
   out.upOff = (mine.upOff || []).slice();
   { const mm = new Map(); for (const m of (theirs.mods || []).concat(mine.mods || [])) if (m && m.id) mm.set(m.id, m); out.mods = [...mm.values()]; }   // 🧩 모드는 모두 (같은 모드는 이 기기 것)
+  { const mm = new Map(); for (const m of (theirs.mapMods || []).concat(mine.mapMods || [])) if (m && m.id) mm.set(m.id, m); out.mapMods = [...mm.values()]; }   // 🗺 맵 모드도
   out.nukes = Math.max(0, base ? (theirs.nukes || 0) + (mine.nukes || 0) - (base.nukes || 0) : Math.max(theirs.nukes || 0, mine.nukes || 0));   // 📋 파괴 목록은 지금 기기 것
   out.updatedAt = Date.now();
   return out;
@@ -652,8 +661,8 @@ const MAPS = {
 const MAP_COUNT = 5;
 const PLAY_MAP = 6;
 function canPlayground() { return !!(account && (account.op || account.pg)); }   // 👑 운영자이거나 초대받은 별명
-function mapOpen(n) { return n === PLAY_MAP ? canPlayground() : save.maps.includes(n); }
-function roomMapFor(n) { return n === PLAY_MAP && !canPlayground() ? 1 : n; }   // 🛝 초대받은 사람이 놀이터 맵에서 방을 만들면 놀이터 맵에서 시작 (초대 안 받은 친구는 서버가 못 들어오게 함)
+function mapOpen(n) { return n === PLAY_MAP ? canPlayground() : isModMap(n) ? !!(MAPS[n] && MAPS[n].mod) && n !== ROOM_MOD_MAP : save.maps.includes(n); }
+function roomMapFor(n) { return isModMap(n) ? (save.mapMods.some(m => m.n === n) ? ROOM_MOD_MAP : 1) : n === PLAY_MAP && !canPlayground() ? 1 : n; }   // 🛝 초대받은 사람이 놀이터 맵에서 방을 만들면 놀이터 맵에서 시작 (초대 안 받은 친구는 서버가 못 들어오게 함)
 let mapGrip = 1;      // 지금 맵의 눈길 미끄러움
 let weather = null;   // 눈 내리기·별 하늘 (매 장면 움직임)
 let world = new THREE.Group(); scene.add(world);
@@ -1608,6 +1617,12 @@ function makeSpaceSky() {   // 별 + 지구 (카메라를 따라다녀서 언제
   g.userData.keep = true; world.add(g);   // 달 하늘은 ☢에도 남김
   weather = { update(dt) { g.position.copy(camera.position); earth.rotation.y += dt * 0.03; } };
 }
+// 🗺 맵 모드 만들기: 판판한 바닥 + 아이가 놓은 점프대·얼음 + 가장자리 고깔 (나머지는 맵 표 색·중력)
+function buildModMap(m) {
+  for (const r of m.ramps) addRamp(r[0], r[1], r[2] * Math.PI / 4, 16, 9, 4.5);
+  for (const q of m.ices) addIce(q[0], q[1], 15);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; addProp('cone', Math.cos(a) * 30, Math.sin(a) * 30, 0xf97316); }   // 가운데 고깔 동그라미
+}
 function buildMoon() {
   makeSpaceSky();
   // 구덩이
@@ -1892,17 +1907,57 @@ function modPrice(m) {
   const k = Math.min(1, sp * 0.4 + ar * 0.4 + (m.gun && !b.gun ? 0.12 : 0) + (m.size === 2 ? 0.05 : 0) + m.wheels * 0.015);
   return Math.round((1500 + 1500 * k) / 100) * 100;
 }
-function cleanMod(m) {   // 저장된 모드가 이상하면 고치거나 버림
-  if (!m || typeof m !== 'object' || !modBaseOk(m.base) || !save.owned.includes(m.base)) return null;   // 산 탈것 모양만
-  const id = String(m.id || '').replace(/[^a-z0-9]/g, '').slice(0, 12); if (!id) return null;
-  return { id, name: String(m.name || '내 모드').slice(0, 10) || '내 모드', base: m.base,
+const modFrom = m => (typeof m.from === 'string' && m.from ? { from: m.from.slice(0, 10) } : {});   // 📦 창고에서 산 모드: 만든 사람
+const modSrc = m => (typeof m.src === 'string' && /^[0-9a-f]{12}$/.test(m.src) ? { src: m.src } : {});    //            창고 번호
+function cleanMod(m, loose) {   // 저장된 모드가 이상하면 고치거나 버림 (loose = 친구 모드 보기용: 안 산 모양도 됨)
+  if (!m || typeof m !== 'object' || !modBaseOk(m.base) || !(loose || save.owned.includes(m.base))) return null;   // 산 탈것 모양만
+  const id = String(m.id || '').replace(/[^a-z0-9]/g, '').slice(0, 12); if (!id && !loose) return null;
+  return { ...modFrom(m), ...modSrc(m), id, name: String(m.name || '내 모드').slice(0, 10) || '내 모드', base: m.base,
     color: MOD_COLORS.includes(m.color) ? m.color : MOD_COLORS[0], size: [0, 1, 2].includes(m.size) ? m.size : 1,
     wheels: [0, 1, 2].includes(m.wheels) ? m.wheels : 0, gun: !!m.gun };
 }
 function registerMods() {   // 저장된 모드를 탈것 표에 넣음 (예전 것은 지우고 새로)
   for (const k of Object.keys(VEHICLES)) if (isModKey(k)) delete VEHICLES[k];
   for (const m of save.mods) VEHICLES[MOD_PREFIX + m.id] = modSpec(m);
+  registerMapMods();
 }
+// ---------- 🗺 맵 모드 (2026-12-07 아이 답: 바닥 색·하늘 색·중력·미끄러운 얼음·점프대 놓기) ----------
+// 맵 모드 한 개 = { id, name, n(맵 번호 101~), ground, sky(색 번호), grav(0 가볍게·1 보통·2 무겁게), ramps:[[x,z,방향0~7]], ices:[[x,z]] }
+const MAP_MOD_MAX = 4, MAP_MOD_N0 = 101, ROOM_MOD_MAP = 200;   // 같이 하기에서 방장이 고른 맵 모드는 모두 200번으로
+const MAP_RAMP_MAX = 12, MAP_ICE_MAX = 6, MAP_EDGE = 180;
+const MAP_GROUNDS = [[0x6dbb4a, '풀'], [0xc9a46c, '흙'], [0xf8fafc, '눈'], [0xe8d28a, '모래'], [0x9ca3af, '돌'], [0xa78bfa, '보라'], [0xf9a8d4, '분홍'], [0x60a5fa, '파랑'], [0x374151, '까만']];
+const MAP_SKIES = [[0x9fd3f5, '맑음'], [0xcfe0ef, '흐림'], [0xfdba74, '노을'], [0xf9a8d4, '분홍'], [0x6d28d9, '보라 밤'], [0x04050c, '우주']];
+const MAP_GRAVS = [[7, '🪶 가볍게 (붕~)'], [GRAVITY, '보통'], [32, '🪨 무겁게']];
+const MAP_SPAWN = { x: 0, z: -175, h: 0 }, MAP_CRUSHER = [150, 150];
+const hex6 = c => '#' + c.toString(16).padStart(6, '0');
+function mapModSpot(x, z) {   // 출발 자리·부수는 기계 근처에는 못 놓음
+  return Math.abs(x) <= MAP_EDGE && Math.abs(z) <= MAP_EDGE && Math.hypot(x - MAP_SPAWN.x, z - MAP_SPAWN.z) > 24 && Math.hypot(x - MAP_CRUSHER[0], z - MAP_CRUSHER[1]) > 22;
+}
+function cleanMapMod(m, roomCopy) {   // 저장된(또는 친구가 보낸) 맵 모드가 이상하면 고치거나 버림
+  if (!m || typeof m !== 'object') return null;
+  const id = String(m.id || '').replace(/[^a-z0-9]/g, '').slice(0, 12); if (!id && !roomCopy) return null;
+  const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+  const pts = (a, max, len) => (Array.isArray(a) ? a : []).filter(p => Array.isArray(p) && p.length === len && p.every(v => Number.isInteger(v)) && mapModSpot(p[0], p[1])).slice(0, max).map(p => len === 3 ? [p[0], p[1], ((p[2] % 8) + 8) % 8] : [p[0], p[1]]);
+  return { ...modFrom(m), ...modSrc(m), id, name: String(m.name || '내 맵').slice(0, 10) || '내 맵', n: int(m.n, MAP_MOD_N0, MAP_MOD_N0 + MAP_MOD_MAX - 1, 0),
+    ground: int(m.ground, 0, MAP_GROUNDS.length - 1, 0), sky: int(m.sky, 0, MAP_SKIES.length - 1, 0), grav: int(m.grav, 0, 2, 1),
+    ramps: pts(m.ramps, MAP_RAMP_MAX, 3), ices: pts(m.ices, MAP_ICE_MAX, 2) };
+}
+function mapModSpec(m) {
+  const sky = MAP_SKIES[m.sky][0], dark = m.sky >= 4;
+  return { name: m.name, icon: '🧩', ground: MAP_GROUNDS[m.ground][0], mapBg: hex6(MAP_GROUNDS[m.ground][0]), sky, wall: 0xa855f7, seed: 71,
+    light: dark ? [0.4, 0.85] : undefined, fog: dark ? [200, 600] : undefined, gravity: MAP_GRAVS[m.grav][0],
+    spawn: MAP_SPAWN, crusher: MAP_CRUSHER, build: () => buildModMap(m), mod: m.id || 'room' };
+}
+function mapModPrice(m) {   // 💰 친구가 살 때 1,500~3,000원 — 점프대·얼음이 많고 중력이 특별할수록 비쌈
+  const k = Math.min(1, m.ramps.length * 0.05 + m.ices.length * 0.04 + (m.grav !== 1 ? 0.15 : 0));
+  return Math.round((1500 + 1500 * k) / 100) * 100;
+}
+function registerMapMods() {
+  for (const k of Object.keys(MAPS)) if (+k >= MAP_MOD_N0 && +k !== ROOM_MOD_MAP) delete MAPS[k];
+  for (const m of save.mapMods) MAPS[m.n] = mapModSpec(m);
+}
+function isModMap(n) { return n >= MAP_MOD_N0; }
+function roomMapMd(m) { return m ? { name: m.name, ground: m.ground, sky: m.sky, grav: m.grav, ramps: m.ramps, ices: m.ices } : null; }
 function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 않게
   save.money = Math.max(0, +save.money || 0);
   if (save.sound === undefined) save.sound = true;
@@ -1911,6 +1966,9 @@ function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 �
   if (!save.owned.includes('car')) save.owned.unshift('car');
   if (!Array.isArray(save.mods)) save.mods = [];   // 🧩 내가 만든 모드
   { const seen = new Set(); save.mods = save.mods.map(cleanMod).filter(m => m && !seen.has(m.id) && seen.add(m.id)).slice(0, MOD_MAX); }
+  if (!Array.isArray(save.mapMods)) save.mapMods = [];   // 🗺 내가 만든 맵 모드 (맵 번호가 겹치면 빈 번호로)
+  { const seen = new Set(), used = new Set(); save.mapMods = save.mapMods.map(m => cleanMapMod(m)).filter(m => m && !seen.has(m.id) && seen.add(m.id)).slice(0, MAP_MOD_MAX);
+    for (const m of save.mapMods) { if (!m.n || used.has(m.n)) { m.n = 0; for (let n = MAP_MOD_N0; n < MAP_MOD_N0 + MAP_MOD_MAX; n++) if (!used.has(n) && !save.mapMods.some(o => o !== m && o.n === n)) { m.n = n; break; } } used.add(m.n); } }
   registerMods();
   if (!VEHICLES[save.current] || !(save.owned.includes(save.current) || isModKey(save.current))) save.current = 'car';
   if (VEHICLES[save.current].opOnly && !(typeof account !== 'undefined' && account && account.op)) save.current = 'car';   // 🛩 운영자만
@@ -2538,6 +2596,9 @@ const OTHER_CARS_6 = [
   ['car', 0x2563eb, 150, -170, 0.5], ['truck', null, -160, -60, 1.2], ['bus', null, -50, 160, Math.PI / 2], ['car', 0xec4899, 40, 160, 2],
   ['junk', null, 160, 160, -1], ['car', 0x16a34a, -160, 170, 0], ['rc', null, 40, -170, 0],
 ];
+// 🗺 맵 모드에 나오는 다른 차 (가운데 둘레에 빙 둘러)
+const MOD_MAP_CARS = [['car', 0x2563eb, -60, -40, 0.6], ['car', 0x16a34a, 60, -40, -0.6], ['bus', null, -90, 40, 1.4], ['car', 0xfacc15, 90, 40, -1.4],
+  ['truck', null, 0, 80, Math.PI], ['car', 0x9333ea, -40, 120, 2.6], ['car', 0xec4899, 40, 120, -2.6], ['car', 0x111827, 0, -100, 0]];
 const CARS_BY_MAP = { 1: OTHER_CARS, 2: OTHER_CARS_2, 3: OTHER_CARS_3, 4: OTHER_CARS_4, 5: OTHER_CARS_5, 6: OTHER_CARS_6 };
 
 let player = null, playerGen = 0;
@@ -2550,7 +2611,7 @@ function spawnPlayer() {
   playerGen++;   // 같이 하기: 새 차가 나오면 친구 화면에서도 새로 그림
 }
 function populate(n) {
-  CARS_BY_MAP[n].forEach((o, i) => { newCarState(o[0], o[1], o[2], o[3], o[4], false).idx = i; });   // 같이 하기: 컴퓨터 차 번호
+  (CARS_BY_MAP[n] || MOD_MAP_CARS).forEach((o, i) => { newCarState(o[0], o[1], o[2], o[3], o[4], false).idx = i; });   // 같이 하기: 컴퓨터 차 번호
   spawnPlayer();
 }
 buildWorld(save.map);
@@ -4476,7 +4537,7 @@ function upCard(k) {
   return card;
 }
 var shopTab = 'cars';
-function setShopTab(t) { shopTab = t; $('tabUps').textContent = canUpgrade() ? '🔐 비밀 업그레이드' : '🔒 비밀 업그레이드'; $('tabCars').classList.toggle('on', t === 'cars'); $('tabUps').classList.toggle('on', t === 'ups'); $('tabMods').classList.toggle('on', t === 'mods'); $('shopMsg').textContent = ''; renderShop(); }
+function setShopTab(t) { shopTab = t; $('tabUps').textContent = canUpgrade() ? '🔐 비밀 업그레이드' : '🔒 비밀 업그레이드'; $('tabCars').classList.toggle('on', t === 'cars'); $('tabUps').classList.toggle('on', t === 'ups'); $('tabMods').classList.toggle('on', t === 'mods'); $('shopMsg').textContent = ''; renderShop(); if (t === 'mods') loadModShop(); }
 $('tabCars').addEventListener('click', () => setShopTab('cars'));
 $('tabUps').addEventListener('click', () => setShopTab('ups'));
 $('tabMods').addEventListener('click', () => setShopTab('mods'));
@@ -4690,8 +4751,15 @@ function modDotStyle(c) { return 'background:#' + c.toString(16).padStart(6, '0'
 let modDelAsk = null;   // 지우기는 두 번 눌러야 (실수로 안 지워지게)
 function renderModsTab(list) {
   const info = document.createElement('div'); info.className = 'shopLock open';
-  info.textContent = '🧩 산 탈것 모양으로 나만의 차를 만들어요! 색·크기·바퀴·총을 고를 수 있어요 (속도·튼튼함은 그 모양 그대로). 모드는 ' + MOD_MAX + '개까지';
+  info.textContent = '🧩 나만의 차와 맵을 만들어요! 차는 산 탈것 모양으로 색·크기·바퀴·총을 고르고(속도·튼튼함은 그 모양 그대로), 맵은 바닥·하늘·중력을 고르고 점프대·얼음을 놓아요';
   list.appendChild(info);
+  if (account && account.op) {   // 👑 운영자: 올라온 모드 확인 (OK한 것만 창고에 보임)
+    const ob = document.createElement('div'); ob.id = 'opBox';
+    const t = document.createElement('b'); t.textContent = '👑 모드 확인'; ob.appendChild(t);
+    const ml = document.createElement('div'); ml.id = 'opModList'; ob.appendChild(ml);
+    list.appendChild(ob); if (opModCache) drawOpMods(); else ml.textContent = '🧩 확인할 모드를 불러오는 중…'; setTimeout(opLoadMods, 0);
+  }
+  { const sec = document.createElement('div'); sec.className = 'shopSec modSec'; sec.textContent = '🚗 내가 만든 차 (' + save.mods.length + '/' + MOD_MAX + ')'; list.appendChild(sec); }
   for (const m of save.mods) {
     const key = MOD_PREFIX + m.id, v = VEHICLES[key], b = VEHICLES[m.base], riding = save.current === key;
     const card = document.createElement('div'); card.className = 'card' + (riding ? ' riding' : '');
@@ -4708,6 +4776,7 @@ function renderModsTab(list) {
     const del = document.createElement('button'); del.textContent = modDelAsk === m.id ? '정말 지울까요?' : '🗑 지우기';
     del.addEventListener('click', () => { if (modDelAsk !== m.id) { modDelAsk = m.id; renderShop(); return; } modDelAsk = null; deleteMod(m.id); });
     row.appendChild(del); card.appendChild(row);
+    card.appendChild(modShareRow('car', m));
     list.appendChild(card);
   }
   const nw = document.createElement('div'); nw.className = 'card newMod';
@@ -4715,6 +4784,149 @@ function renderModsTab(list) {
   const nb = document.createElement('button'); nb.className = 'buy'; nb.textContent = '🧩 만들기';
   if (save.mods.length >= MOD_MAX) nb.disabled = true; else nb.addEventListener('click', () => openModEdit(null));
   nw.appendChild(nb); list.appendChild(nw);
+  // 🗺 맵 모드
+  const sec = document.createElement('div'); sec.className = 'shopSec modSec'; sec.textContent = '🗺 내가 만든 맵 (' + save.mapMods.length + '/' + MAP_MOD_MAX + ')'; list.appendChild(sec);
+  for (const m of save.mapMods) {
+    const here = builtMap === m.n;
+    const card = document.createElement('div'); card.className = 'card' + (here ? ' riding' : '');
+    card.innerHTML = '<div class="ic"><span class="modDot" style="background:' + hex6(MAP_GROUNDS[m.ground][0]) + ';border-color:' + hex6(MAP_SKIES[m.sky][0]) + ';border-width:6px"></span></div><div class="nm"></div>' +
+      '<div class="st">🟧 점프대 ' + m.ramps.length + ' · 🧊 얼음 ' + m.ices.length + '<br>중력 ' + MAP_GRAVS[m.grav][1] + '</div>' +
+      '<div class="st">친구가 사면 <b>' + won(mapModPrice(m)) + '</b></div>';
+    card.querySelector('.nm').textContent = m.name;
+    const btn = document.createElement('button'); btn.className = 'buy ride';
+    if (here) { btn.textContent = '여기 있어요 ✓'; btn.disabled = true; }
+    else { btn.textContent = '🗺 가기'; btn.addEventListener('click', () => { closeShop(); switchMap(m.n); }); if (room) { btn.disabled = true; btn.textContent = '👫 같이 하기 중'; } }
+    card.appendChild(btn);
+    const row = document.createElement('div'); row.className = 'modBtns';
+    const ed = document.createElement('button'); ed.textContent = '✏️ 고치기'; ed.addEventListener('click', () => openMapModEdit(m)); row.appendChild(ed);
+    const del = document.createElement('button'); del.textContent = modDelAsk === m.id ? '정말 지울까요?' : '🗑 지우기';
+    del.addEventListener('click', () => { if (modDelAsk !== m.id) { modDelAsk = m.id; renderShop(); return; } modDelAsk = null; deleteMapMod(m.id); });
+    row.appendChild(del); card.appendChild(row); card.appendChild(modShareRow('map', m)); list.appendChild(card);
+  }
+  const nm = document.createElement('div'); nm.className = 'card newMod';
+  nm.innerHTML = '<div class="ic">🗺</div><div class="nm">새 맵</div><div class="st">' + (save.mapMods.length < MAP_MOD_MAX ? '바닥·하늘·중력을 고르고 점프대·얼음을 놓아요' : '맵은 ' + MAP_MOD_MAX + '개까지예요') + '</div>';
+  const mb = document.createElement('button'); mb.className = 'buy'; mb.textContent = '🗺 만들기';
+  if (save.mapMods.length >= MAP_MOD_MAX) mb.disabled = true; else mb.addEventListener('click', () => openMapModEdit(null));
+  nm.appendChild(mb); list.appendChild(nm);
+  renderModStore(list);
+}
+// ---------- 📦 모드 창고 (서버): 운영자가 OK한 친구 모드를 사서 씀 (2026-12-07 아이 답: 1,500~3,000원) ----------
+let modShop = null, modMine = {}, modShopAt = 0;   // 창고 목록(null = 받는 중) · 내가 올린 것 'car:번호' → {id,status,buys}
+async function loadModShop(force) {
+  if (!force && Date.now() - modShopAt < 5000) return;
+  modShopAt = Date.now();
+  try { const j = await api('/mods/list?game=' + GAME); modShop = j.ok && Array.isArray(j.list) ? j.list : []; } catch (_) { modShop = []; }
+  if (account) { try { const j = await api('/mods/mine?game=' + GAME); if (j.ok && Array.isArray(j.list)) { modMine = {}; for (const x of j.list) modMine[x.kind + ':' + x.localId] = x; } } catch (_) {} }
+  if (shopOpen && shopTab === 'mods' && !$('shop').classList.contains('hidden')) renderShop();
+}
+function modWireData(kind, m) {   // 창고·같이 하기로 보내는 설정값만
+  return kind === 'car' ? { id: m.id, name: m.name, base: m.base, color: m.color, size: m.size, wheels: m.wheels, gun: !!m.gun }
+    : { id: m.id, name: m.name, ground: m.ground, sky: m.sky, grav: m.grav, ramps: m.ramps, ices: m.ices };
+}
+function modShareRow(kind, m) {
+  const d = document.createElement('div'); d.className = 'st modShare';
+  if (m.from) { d.textContent = '👤 ' + m.from + ' 님이 만든 모드'; return d; }
+  const st = modMine[kind + ':' + m.id];
+  const t = document.createElement('div');
+  t.textContent = !st ? '' : st.status === 'wait' ? '⏳ 👑 운영자 확인 기다리는 중' : st.status === 'ok' ? '✅ 창고에 있어요 · 산 친구 ' + st.buys + '명' : '❌ 운영자가 안 된대요 (고쳐서 다시 올려요)';
+  d.appendChild(t);
+  const b = document.createElement('button'); b.className = 'shareBtn'; b.textContent = st ? '📤 다시 올리기' : '📤 창고에 올리기';
+  b.addEventListener('click', () => uploadMod(kind, m));
+  d.appendChild(b);
+  return d;
+}
+async function uploadMod(kind, m) {
+  if (!account) { $('shopMsg').textContent = '👤 별명으로 들어가야 창고에 올릴 수 있어요 (처음 화면 「별명으로 저장하기」)'; return; }
+  $('shopMsg').textContent = '📤 올리는 중…';
+  const j = await api('/mods/upload?game=' + GAME, { method: 'POST', body: JSON.stringify({ kind, data: modWireData(kind, m), price: kind === 'car' ? modPrice(m) : mapModPrice(m) }) }).catch(() => ({}));
+  if (j.status === 401) { $('shopMsg').textContent = '👤 다시 들어와 주세요 (별명으로 저장하기)'; return; }
+  $('shopMsg').textContent = j.ok ? '📤 올렸어요! 👑 운영자가 OK하면 창고에 나와요' : '😢 ' + (j.error || '인터넷이 안 돼서 못 올렸어요');
+  loadModShop(true);
+}
+function modOwned(src) { return save.mods.some(m => m.src === src) || save.mapMods.some(m => m.src === src); }
+function renderModStore(list) {
+  const sec = document.createElement('div'); sec.className = 'shopSec modSec'; sec.textContent = '📦 모드 창고 — 친구들이 만든 모드 (👑 운영자가 OK한 것)'; list.appendChild(sec);
+  if (modShop === null) { const w = document.createElement('div'); w.className = 'shopLock open'; w.textContent = '창고를 여는 중…'; list.appendChild(w); return; }
+  const me = account ? account.nick.toLowerCase() : '';
+  const items = modShop.filter(x => x && x.data && String(x.owner).toLowerCase() !== me && !modOwned(x.id));
+  if (!items.length) { const w = document.createElement('div'); w.className = 'shopLock open'; w.textContent = '아직 살 수 있는 친구 모드가 없어요. 내 모드를 「📤 창고에 올리기」 해 봐요!'; list.appendChild(w); return; }
+  for (const x of items) {
+    const car = x.kind === 'car', m = car ? cleanMod(Object.assign({}, x.data, { id: 'v' }), true) : cleanMapMod(Object.assign({}, x.data, { id: 'v' }), true);
+    if (!m) continue;
+    const card = document.createElement('div'); card.className = 'card';
+    const dot = car ? modDotStyle(m.color) : 'background:' + hex6(MAP_GROUNDS[m.ground][0]) + ';border-color:' + hex6(MAP_SKIES[m.sky][0]) + ';border-width:6px';
+    const sum = car ? (VEHICLES[m.base].icon + ' ' + VEHICLES[m.base].name + ' · ' + MOD_SIZES[m.size][1] + (m.gun ? ' · 💥 총' : '')) : ('🗺 맵 · 🟧 ' + m.ramps.length + ' · 🧊 ' + m.ices.length + ' · 중력 ' + MAP_GRAVS[m.grav][1]);
+    card.innerHTML = '<div class="ic"><span class="modDot" style="' + dot + '"></span></div><div class="nm"></div><div class="st by"></div><div class="st">' + sum + '</div>';
+    card.querySelector('.nm').textContent = m.name;
+    card.querySelector('.by').textContent = '👤 ' + x.owner + ' · 산 친구 ' + (x.buys || 0) + '명';
+    const btn = document.createElement('button'); btn.className = 'buy';
+    const full = car ? save.mods.length >= MOD_MAX : save.mapMods.length >= MAP_MOD_MAX;
+    if (full) { btn.textContent = car ? '차 모드가 꽉 찼어요' : '맵 모드가 꽉 찼어요'; btn.disabled = true; btn.classList.add('need'); }
+    else if (car && !save.owned.includes(m.base)) { btn.textContent = '🔒 ' + VEHICLES[m.base].name + ' 먼저 사기'; btn.disabled = true; btn.classList.add('need'); }
+    else if (save.money < x.price) { btn.textContent = won(x.price - Math.floor(save.money)) + ' 더 모으기'; btn.disabled = true; btn.classList.add('need'); }
+    else { btn.textContent = won(x.price) + '에 사기'; btn.addEventListener('click', () => buyStoreMod(x)); }
+    card.appendChild(btn);
+    const row = document.createElement('div'); row.className = 'modBtns';
+    const v = document.createElement('button'); v.textContent = '👀 보기'; v.addEventListener('click', () => car ? openModEdit(m, true) : openMapModEdit(m, true)); row.appendChild(v);
+    if (account && account.op) { const rm = document.createElement('button'); rm.textContent = '🗑 내리기'; rm.addEventListener('click', () => opRemoveMod(x.id)); row.appendChild(rm); }
+    card.appendChild(row);
+    list.appendChild(card);
+  }
+}
+function buyStoreMod(x) {
+  const car = x.kind === 'car', id = Date.now().toString(36).slice(-8) + Math.floor(Math.random() * 36).toString(36);
+  if (save.money < x.price) return;
+  const base = Object.assign({}, x.data, { id, from: String(x.owner).slice(0, 10), src: x.id });
+  let m;
+  if (car) { m = cleanMod(base); if (!m || save.mods.length >= MOD_MAX) return; }
+  else {
+    let n = 0; for (let k = MAP_MOD_N0; k < MAP_MOD_N0 + MAP_MOD_MAX; k++) if (!save.mapMods.some(o => o.n === k)) { n = k; break; }
+    m = cleanMapMod(Object.assign(base, { n })); if (!m || !m.n || save.mapMods.length >= MAP_MOD_MAX) return;
+  }
+  save.money -= x.price;
+  if (car) save.mods.push(m); else { save.mapMods.push(m); delete save.best[m.n]; }
+  registerMods(); saveNow();
+  api('/mods/buy?game=' + GAME, { method: 'POST', body: JSON.stringify({ id: x.id }) }).catch(() => {});
+  if (car) ride(MOD_PREFIX + m.id); else { renderMapPick(); renderShop(); }
+  $('shopMsg').textContent = '🎉 ' + x.owner + ' 님의 「' + m.name + '」 모드를 샀어요!' + (car ? ' 이제 이 차로 달려요' : ' 「🗺 가기」로 가 봐요');
+  updateTitleMoney();
+}
+async function opRemoveMod(id) {
+  const j = await api('/mods/remove?game=' + GAME, { method: 'POST', body: JSON.stringify({ id }) }).catch(() => ({}));
+  $('shopMsg').textContent = j.ok ? '🗑 창고에서 내렸어요' : '😢 ' + (j.error || '못 내렸어요');
+  loadModShop(true);
+}
+// 👑 운영자: 올라온 모드 확인 (OK한 것만 창고에 보임)
+let opModCache = null;   // 마지막으로 받은 확인 목록 (상점을 다시 그려도 깜빡이지 않게)
+async function opLoadMods() {
+  const j = await api('/op/mods?game=' + GAME).catch(() => ({}));
+  if (!j.ok || !Array.isArray(j.list)) { const el = document.getElementById('opModList'); if (el && !opModCache) el.textContent = '🧩 확인할 모드를 못 불러왔어요'; return; }
+  const key = JSON.stringify(j.list.map(x => x.id + x.at));
+  if (opModCache && key === opModCache.key) return;
+  opModCache = { key, list: j.list }; drawOpMods();
+}
+function drawOpMods() {
+  const el = document.getElementById('opModList'); if (!el || !opModCache) return;
+  el.innerHTML = '';
+  const list = opModCache.list;
+  const t = document.createElement('div'); t.textContent = list.length ? '🧩 확인 기다리는 모드 ' + list.length + '개' : '🧩 확인 기다리는 모드가 없어요'; el.appendChild(t);
+  for (const x of list) {
+    const car = x.kind === 'car', m = car ? cleanMod(Object.assign({}, x.data, { id: 'v' }), true) : cleanMapMod(Object.assign({}, x.data, { id: 'v' }), true);
+    const r = document.createElement('div'); r.className = 'opModRow';
+    r.appendChild(document.createTextNode((car ? '🚗 ' : '🗺 ') + x.name + ' · 👤 ' + x.owner + ' · ' + won(x.price) + ' '));
+    if (m) { const v = document.createElement('button'); v.textContent = '👀 보기'; v.addEventListener('click', () => car ? openModEdit(m, true) : openMapModEdit(m, true)); r.appendChild(v); }
+    for (const [ok, label] of [[true, '✅ OK'], [false, '❌ 안 돼']]) {
+      const b = document.createElement('button'); b.textContent = label;
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        const j = await api('/op/mod?game=' + GAME, { method: 'POST', body: JSON.stringify({ id: x.id, ok }) }).catch(() => ({}));
+        if (j.ok) { opModCache.list = opModCache.list.filter(y => y.id !== x.id); opModCache.key = ''; drawOpMods(); $('shopMsg').textContent = ok ? '✅ 「' + x.name + '」 창고에 올렸어요' : '❌ 「' + x.name + '」 안 된다고 알렸어요'; }
+        loadModShop(true);
+      });
+      r.appendChild(b);
+    }
+    el.appendChild(r);
+  }
 }
 function deleteMod(id) {
   const key = MOD_PREFIX + id, wasRiding = save.current === key;
@@ -4773,7 +4985,7 @@ function modOpt(text, on, pick) {
 function renderModRight() {
   const R = $('modRight'), keepScroll = R.scrollTop; R.innerHTML = '';
   const D = modDraft;
-  R.appendChild(modOptRow('🚗 모양', modBases().map(k => modOpt(VEHICLES[k].icon + ' ' + VEHICLES[k].name, D.base === k, () => { D.base = k; if (VEHICLES[k].gun) D.gun = false; })),
+  R.appendChild(modOptRow('🚗 모양', (modViewOnly && !modBases().includes(D.base) ? [D.base].concat(modBases()) : modBases()).map(k => modOpt(VEHICLES[k].icon + ' ' + VEHICLES[k].name, D.base === k, () => { D.base = k; if (VEHICLES[k].gun) D.gun = false; })),
     '속도·튼튼함은 고른 모양 그대로예요. 상점에서 산 탈것만 고를 수 있어요'));
   R.appendChild(modOptRow('🎨 색', MOD_COLORS.map(c => {
     const s = document.createElement('button'); s.className = 'modSw' + (D.color === c ? ' on' : ''); s.style.cssText = modDotStyle(c);
@@ -4791,10 +5003,20 @@ function renderModRight() {
   R.appendChild(pr);
   R.scrollTop = keepScroll;
 }
-function openModEdit(m) {
+let modKind = 'car';   // 'car' 자동차 모드 · 'map' 맵 모드
+let modViewOnly = false;   // 👀 보기만 (창고·운영자 확인): 저장 없음, 못 고침
+function setModView(view) {
+  modViewOnly = !!view;
+  $('modSave').classList.toggle('hidden', modViewOnly); $('modCancel').textContent = modViewOnly ? '닫기' : '취소';
+  $('modName').readOnly = modViewOnly; $('modRight').classList.toggle('view', modViewOnly);
+}
+function openModEdit(m, view) {
+  setModView(view);
+  modKind = 'car'; $('modTitle').textContent = view ? '👀 모드 보기' : '🧩 모드 만들기';
+  $('modCanvas').classList.remove('hidden'); $('modMap').classList.add('hidden');
   modEditId = m ? m.id : null;
   modDraft = m ? Object.assign({}, m) : { name: '내 모드 ' + (save.mods.length + 1), base: modBaseOk(save.current) ? save.current : 'car', color: MOD_COLORS[Math.floor(Math.random() * MOD_COLORS.length)], size: 1, wheels: 0, gun: false };
-  if (!modBases().includes(modDraft.base)) modDraft.base = 'car';
+  if (!view && !modBases().includes(modDraft.base)) modDraft.base = 'car';
   $('modName').value = modDraft.name;
   $('modEdit').classList.remove('hidden');
   $('modRight').scrollTop = 0;
@@ -4803,11 +5025,12 @@ function openModEdit(m) {
 function closeModEdit() {
   $('modEdit').classList.add('hidden');
   if (modPrev) { modScene.remove(modPrev.group); modPrev.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); modPrev = null; }
-  modDraft = null; modEditId = null;
+  modDraft = null; modEditId = null; modKind = 'car';
   $('modName').blur();
 }
 function saveModEdit() {
-  const D = modDraft; if (!D) return;
+  const D = modDraft; if (!D || modViewOnly) return;
+  if (modKind === 'map') { saveMapModEdit(); return; }
   D.name = $('modName').value.trim().slice(0, 10) || '내 모드';
   const id = modEditId || Date.now().toString(36).slice(-8) + Math.floor(Math.random() * 36).toString(36);
   const m = cleanMod(Object.assign({}, D, { id })); if (!m) return;
@@ -4822,6 +5045,122 @@ function saveModEdit() {
 }
 $('modSave').addEventListener('click', saveModEdit);
 $('modCancel').addEventListener('click', closeModEdit);
+// ---------- 🗺 맵 모드 만들기 화면: 왼쪽은 위에서 본 지도(누르면 점프대·얼음이 놓임), 오른쪽은 고르는 칸 ----------
+let modTool = 'ramp';
+function openMapModEdit(m, view) {
+  setModView(view);
+  modKind = 'map'; modEditId = m ? m.id : null; modTool = 'ramp';
+  modDraft = m ? JSON.parse(JSON.stringify(m)) : { name: '내 맵 ' + (save.mapMods.length + 1), ground: 0, sky: 0, grav: 1, ramps: [[0, -120, 0]], ices: [] };
+  $('modTitle').textContent = view ? '👀 맵 보기' : '🗺 맵 모드 만들기';
+  $('modName').value = modDraft.name;
+  $('modCanvas').classList.add('hidden'); $('modMap').classList.remove('hidden');
+  $('modEdit').classList.remove('hidden'); $('modRight').scrollTop = 0;
+  renderMapRight(); drawModMap();
+}
+function modMapBox() {   // 지도를 그릴 네모 (정사각형, 가운데)
+  const cv = $('modMap'), w = cv.clientWidth, h = cv.clientHeight, S = Math.max(50, Math.min(w, h) - 16);
+  return { cv, w, h, S, x0: (w - S) / 2, y0: (h - S) / 2, k: S / (WORLD * 2) };
+}
+function drawModMap() {
+  if (modKind !== 'map' || !modDraft) return;
+  const B = modMapBox(), D = modDraft, dpr = Math.min(2, window.devicePixelRatio || 1), cv = B.cv;
+  if (cv.width !== Math.round(B.w * dpr) || cv.height !== Math.round(B.h * dpr)) { cv.width = Math.round(B.w * dpr); cv.height = Math.round(B.h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const X = x => B.x0 + (x + WORLD) * B.k, Y = z => B.y0 + (WORLD - z) * B.k;
+  g.fillStyle = hex6(MAP_SKIES[D.sky][0]); g.fillRect(0, 0, B.w, B.h);
+  g.fillStyle = hex6(MAP_GROUNDS[D.ground][0]); g.fillRect(B.x0, B.y0, B.S, B.S);
+  g.strokeStyle = '#a855f7'; g.lineWidth = 4; g.strokeRect(B.x0, B.y0, B.S, B.S);
+  g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 1;   // 모눈 (놓을 자리 가늠)
+  for (let v = -150; v <= 150; v += 50) { g.beginPath(); g.moveTo(X(v), B.y0); g.lineTo(X(v), B.y0 + B.S); g.moveTo(B.x0, Y(v)); g.lineTo(B.x0 + B.S, Y(v)); g.stroke(); }
+  for (const q of D.ices) { g.fillStyle = '#bfe6ff'; g.strokeStyle = '#7dd3fc'; g.lineWidth = 2; g.beginPath(); g.arc(X(q[0]), Y(q[1]), 15 * B.k, 0, 7); g.fill(); g.stroke(); }
+  g.strokeStyle = '#f97316'; g.lineWidth = 2; g.beginPath(); g.arc(X(0), Y(0), 30 * B.k, 0, 7); g.stroke();   // 가운데 고깔
+  for (const r of D.ramps) {
+    g.save(); g.translate(X(r[0]), Y(r[1])); g.rotate(r[2] * Math.PI / 4);
+    const w = 9 * B.k, l = 16 * B.k;
+    g.fillStyle = '#f59e0b'; g.fillRect(-w / 2, -l / 2, w, l); g.strokeStyle = '#92400e'; g.lineWidth = 1.5; g.strokeRect(-w / 2, -l / 2, w, l);
+    g.fillStyle = '#7c2d12'; g.beginPath(); g.moveTo(0, -l / 2 - 1); g.lineTo(-w * 0.4, -l * 0.05); g.lineTo(w * 0.4, -l * 0.05); g.fill();   // 화살표 = 높은 쪽(날아가는 쪽)
+    g.restore();
+  }
+  for (const o of MOD_MAP_CARS) { g.fillStyle = o[1] != null ? hex6(o[1]) : '#f59e0b'; g.fillRect(X(o[2]) - 3, Y(o[3]) - 3, 6, 6); }
+  g.fillStyle = '#6b7280'; g.fillRect(X(MAP_CRUSHER[0]) - 10 * B.k, Y(MAP_CRUSHER[1]) - 10 * B.k, 20 * B.k, 20 * B.k);
+  g.font = Math.round(Math.min(30, Math.max(16, B.S / 20))) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('🔨', X(MAP_CRUSHER[0]), Y(MAP_CRUSHER[1]));
+  g.fillText('🚗', X(MAP_SPAWN.x), Y(MAP_SPAWN.z) - 4);
+}
+function modMapTap(e) {
+  if (modKind !== 'map' || !modDraft || modViewOnly) return;
+  const B = modMapBox(), rc = B.cv.getBoundingClientRect();
+  const x = Math.round((e.clientX - rc.left - B.x0) / B.k - WORLD), z = Math.round(WORLD - (e.clientY - rc.top - B.y0) / B.k);
+  if (Math.abs(x) > WORLD || Math.abs(z) > WORLD) return;
+  const D = modDraft, near = (a, r) => { let best = -1, bd = r; a.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; best = i; } }); return best; };
+  let msg = '';
+  if (modTool === 'erase') {
+    const ri = near(D.ramps, 14), ii = ri < 0 ? near(D.ices, 17) : -1;
+    if (ri >= 0) D.ramps.splice(ri, 1); else if (ii >= 0) D.ices.splice(ii, 1); else msg = '지울 것이 없어요. 점프대나 얼음 위를 눌러요';
+  } else if (modTool === 'ramp') {
+    const ri = near(D.ramps, 10);
+    if (ri >= 0) D.ramps[ri][2] = (D.ramps[ri][2] + 1) % 8;   // 이미 있는 점프대를 누르면 방향이 돌아감
+    else if (!mapModSpot(x, z)) msg = '🚗 출발 자리나 🔨 기계 근처, 벽 가까이엔 못 놓아요';
+    else if (D.ramps.length >= MAP_RAMP_MAX) msg = '점프대는 ' + MAP_RAMP_MAX + '개까지예요';
+    else D.ramps.push([x, z, 0]);
+  } else if (modTool === 'ice') {
+    if (near(D.ices, 12) >= 0) msg = '거기엔 벌써 얼음이 있어요';
+    else if (!mapModSpot(x, z)) msg = '🚗 출발 자리나 🔨 기계 근처, 벽 가까이엔 못 놓아요';
+    else if (D.ices.length >= MAP_ICE_MAX) msg = '얼음은 ' + MAP_ICE_MAX + '개까지예요';
+    else D.ices.push([x, z]);
+  }
+  drawModMap(); renderMapRight(msg);
+}
+$('modMap').addEventListener('pointerdown', e => { e.preventDefault(); modMapTap(e); });
+function mapSwatch(c, on, pick) {
+  const s = document.createElement('button'); s.className = 'modSw' + (on ? ' on' : ''); s.style.cssText = 'background:' + hex6(c);
+  s.setAttribute('aria-label', '색'); s.addEventListener('click', () => { pick(); drawModMap(); renderMapRight(); }); return s;
+}
+function mapOpt(text, on, pick) {
+  const b = document.createElement('button'); b.className = 'modOpt' + (on ? ' on' : ''); b.textContent = text;
+  b.addEventListener('click', () => { pick(); drawModMap(); renderMapRight(); }); return b;
+}
+function renderMapRight(msg) {
+  const R = $('modRight'), keep = R.scrollTop, D = modDraft; R.innerHTML = '';
+  R.appendChild(modOptRow('🛠 지도에 놓기', [
+    mapOpt('🟧 점프대 ' + D.ramps.length + '/' + MAP_RAMP_MAX, modTool === 'ramp', () => { modTool = 'ramp'; }),
+    mapOpt('🧊 얼음 ' + D.ices.length + '/' + MAP_ICE_MAX, modTool === 'ice', () => { modTool = 'ice'; }),
+    mapOpt('🧽 지우기', modTool === 'erase', () => { modTool = 'erase'; })],
+    msg || (modTool === 'ramp' ? '지도를 누르면 점프대가 놓여요. 점프대를 한 번 더 누르면 방향이 돌아가요 (화살표 쪽으로 날아가요)' : modTool === 'ice' ? '지도를 누르면 미끄러운 얼음이 놓여요' : '지울 점프대나 얼음을 눌러요')));
+  R.appendChild(modOptRow('🟩 바닥 색', MAP_GROUNDS.map((g, i) => mapSwatch(g[0], D.ground === i, () => { D.ground = i; }))));
+  R.appendChild(modOptRow('🌤 하늘 색', MAP_SKIES.map((g, i) => mapSwatch(g[0], D.sky === i, () => { D.sky = i; }))));
+  R.appendChild(modOptRow('🪐 중력', MAP_GRAVS.map((g, i) => mapOpt(g[1], D.grav === i, () => { D.grav = i; })), '가볍게 하면 점프대에서 달처럼 붕 떠요'));
+  R.appendChild(modOptRow('🗑 다 지우기', [mapOpt('점프대·얼음 다 지우기', false, () => { D.ramps = []; D.ices = []; })]));
+  const pr = document.createElement('div'); pr.className = 'modRow';
+  pr.innerHTML = '<b>💰 친구가 사면</b>' + won(mapModPrice(D)) + ' <span class="note">(점프대·얼음이 많을수록 비싸요)</span>';
+  R.appendChild(pr);
+  R.scrollTop = keep;
+}
+function saveMapModEdit() {
+  const D = modDraft;
+  D.name = $('modName').value.trim().slice(0, 10) || '내 맵';
+  const id = modEditId || Date.now().toString(36).slice(-8) + Math.floor(Math.random() * 36).toString(36);
+  let n = (save.mapMods.find(x => x.id === id) || {}).n;
+  if (!n) for (let k = MAP_MOD_N0; k < MAP_MOD_N0 + MAP_MOD_MAX; k++) if (!save.mapMods.some(x => x.n === k)) { n = k; break; }
+  const m = cleanMapMod(Object.assign({}, D, { id, n })); if (!m || !m.n) return;
+  const i = save.mapMods.findIndex(x => x.id === id);
+  if (i >= 0) save.mapMods[i] = m; else if (save.mapMods.length < MAP_MOD_MAX) { save.mapMods.push(m); delete save.best[m.n]; } else return;
+  registerMapMods(); saveNow();
+  closeModEdit();
+  renderMapPick();
+  if (builtMap === m.n && !room) resetMap(m.n);   // 지금 그 맵에 있으면 새로 만듦
+  renderShop(); $('shopMsg').textContent = '🎉 「' + m.name + '」 ' + (i >= 0 ? '고치기 끝!' : '완성!') + ' 「🗺 가기」를 누르면 가 볼 수 있어요';
+}
+function deleteMapMod(id) {
+  const m = save.mapMods.find(x => x.id === id); if (!m) return;
+  save.mapMods = save.mapMods.filter(x => x.id !== id); delete save.best[m.n];
+  const here = save.map === m.n;
+  if (here) save.map = 1;
+  registerMapMods(); saveNow();
+  if (builtMap === m.n && !room) resetMap(1);
+  renderMapPick(); $('shopMsg').textContent = '🗑 맵을 지웠어요'; renderShop();
+}
+window.addEventListener('resize', () => { if (modKind === 'map' && modDraft) drawModMap(); });
 let modRenderer = null;   // 차 미리 보기는 작은 그림판을 따로 씀 (게임 그림판은 상점 창 밑에 가려서)
 function renderModPreview(dt) {
   const cv = $('modCanvas'), w = cv.clientWidth, h = cv.clientHeight;
@@ -4872,6 +5211,13 @@ function renderMapPick() {
       b.className = 'mapb play' + (save.map === PLAY_MAP ? ' on' : '');
       b.textContent = M.icon + ' ' + M.name;
       b.addEventListener('click', () => { if (inPanel) closeMapPanel(); if (save.map !== PLAY_MAP) switchMap(PLAY_MAP); });
+      box.appendChild(b);
+    }
+    for (const m of save.mapMods) {   // 🧩 내가 만든 맵
+      const b = document.createElement('button');
+      b.className = 'mapb mod' + (save.map === m.n ? ' on' : '');
+      b.textContent = '🧩 ' + m.name;
+      b.addEventListener('click', () => { if (inPanel) closeMapPanel(); if (save.map !== m.n) switchMap(m.n); });
       box.appendChild(b);
     }
     showLockHint(hintId);
@@ -5258,8 +5604,8 @@ async function roomOpen(mode, code) {
   if (!/^\d{4}$/.test(code || '')) { $('coopMsg').textContent = '방 번호는 숫자 4개예요'; return; }
   const ws = new WebSocket(SERVER.replace('https', 'wss') + '/busu/' + code + '/ws?mode=' + mode);
   room = { ws, id: 0, code, host: 0, map: 1, phase: 'play', players: new Map(), remotes: new Map(), sendT: 0, lastSent: '', lastT: 0, offset: 0, rejected: '',
-    wantMap: mode === 'create' ? roomMapFor(save.map) : 0 };   // 방을 만든 사람의 맵에서 시작
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', nick: coopNick(), color: '#888888', type: save.current, token: account ? account.token : undefined }));   // 열쇠: 서버가 진짜 👑 운영자인지 확인
+    wantMap: mode === 'create' ? roomMapFor(save.map) : 0, wantMd: mode === 'create' && isModMap(save.map) ? roomMapMd(save.mapMods.find(m => m.n === save.map)) : null };   // 방을 만든 사람의 맵에서 시작
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', nick: coopNick(), color: '#888888', type: VEHICLES[save.current].modBase || save.current, token: account ? account.token : undefined }));   // 열쇠: 서버가 진짜 👑 운영자인지 확인
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (room && room.ws === ws) onRoomMsg(m); };
   ws.onclose = () => {
     if (!room || room.ws !== ws) return;
@@ -5296,15 +5642,21 @@ function onRoomMsg(m) {
     room.host = m.host; room.phase = m.phase; room.duelEnd = m.duelEnd;
     if (room.wantMap) {   // 방을 만든 직후: 서버 방은 맵 1에서 시작 → 내 맵으로 바꿔 달라고 하고 기다림
       const want = room.wantMap; room.wantMap = 0;
-      if (m.map !== want && m.host === room.id) { room.map = m.map; roomSend({ t: 'map', n: want }); renderCoop(); return; }
+      if (m.map !== want && m.host === room.id && (want !== ROOM_MOD_MAP || room.wantMd)) { room.map = m.map; roomSend(want === ROOM_MOD_MAP ? { t: 'map', n: want, md: room.wantMd } : { t: 'map', n: want }); renderCoop(); return; }
     }
     const first = !room.gotRoom;
+    let mdChanged = false;   // 🧩 방장이 고른 맵 모드: 방이 나눠 준 내용으로 200번 맵을 만듦
+    if (m.map === ROOM_MOD_MAP) {
+      const md = cleanMapMod(Object.assign({}, m.mapMod || {}, { id: 'room' }), true), key = JSON.stringify(md);
+      if (md && key !== room.mdKey) { MAPS[ROOM_MOD_MAP] = mapModSpec(md); mdChanged = room.mdKey !== undefined && builtMap === ROOM_MOD_MAP; room.mdKey = key; }
+      if (!MAPS[ROOM_MOD_MAP]) m.map = 1;
+    }
     room.map = m.map; room.gotRoom = true;
     if (first && m.phase === 'duel' && room.players.get(room.id) && !room.players.get(room.id).inDuel) coopWait(true);
     if (first && m.phase === 'race' && room.players.get(room.id) && !room.players.get(room.id).inRace) coopWait(true);
     if (!first) for (const [id, p] of room.players) if (!before.has(id) && id !== room.id) showBanner('👋 ' + josaIGa(p.nick) + ' 들어왔어요', 2.6);
     for (const id of [...room.remotes.keys()]) if (!room.players.has(id)) { removeCar(room.remotes.get(id)); room.remotes.delete(id); }
-    if (first || m.map !== builtMap) {
+    if (first || m.map !== builtMap || mdChanged) {
       if (!first) showBanner('🗺 방장이 ' + MAPS[m.map].icon + ' ' + MAPS[m.map].name + (hasBatchim(MAPS[m.map].name) ? '으로' : '로') + ' 바꿨어요', 2.6);
       coopEnterMap(m.map, first);
     }
@@ -5478,8 +5830,20 @@ function nameTag(text, color) {
   return sp;
 }
 function coopTagText(id) { const p = room && room.players.get(id); return p ? (p.op ? '👑 ' : '') + p.nick : '친구'; }
+// 👫 친구 화면에 내 모드 차: 차 종류 글자에 모양·색·크기·바퀴·총을 담아 보냄 (m~모양~색번호~크기~바퀴~총)
+function modWireType(sp) {
+  if (!sp || !sp.mod || !sp.modBase) return '';
+  const ci = MOD_COLORS.indexOf(sp.color);
+  return ['m', sp.modBase, ci < 0 ? 0 : ci, MOD_SIZES.findIndex(z => z[0] === sp.modScale), sp.modWheels || 0, sp.gun && !VEHICLES[sp.modBase].gun ? 1 : 0].join('~');
+}
+function remoteModType(t) {   // 친구가 보낸 모드 차를 탈것 표에 잠깐 넣음 (이상하면 안 그림)
+  if (typeof t !== 'string' || !t.startsWith('m~')) return false;
+  const a = t.split('~'), m = cleanMod({ id: 'r', name: '친구 모드', base: a[1], color: MOD_COLORS[+a[2]], size: +a[3], wheels: +a[4], gun: a[5] === '1' }, true);
+  if (!m) return false;
+  VEHICLES[t] = modSpec(m); return true;
+}
 function updateRemote(m) {
-  if (!VEHICLES[m.type]) return;
+  if (!VEHICLES[m.type] && !remoteModType(m.type)) return;
   let c = room.remotes.get(m.id);
   if (c && (c.type !== m.type || c.gen !== m.g)) { removeCar(c); room.remotes.delete(m.id); c = null; }
   if (!c) {
@@ -5517,7 +5881,7 @@ function coopTick() {
   if (now - room.lastT < 100) return;
   const g = player.group;
   const m = { t: 'st', x: r2(player.x), y: r2(player.y), z: r2(player.z), h: r2(player.h), p: r2(g.rotation.x), r: r2(g.rotation.z),
-    vx: r2(player.vx), vz: r2(player.vz), type: player.spec.modBase || player.type, d: Math.round(player.damage), w: player.wrecked ? 1 : 0, c: r2(player.crushed), g: playerGen };
+    vx: r2(player.vx), vz: r2(player.vz), type: modWireType(player.spec) || player.type, d: Math.round(player.damage), w: player.wrecked ? 1 : 0, c: r2(player.crushed), g: playerGen };
   if (race && raceT() >= 0) m.pg = Math.round(raceProgress());
   const key = JSON.stringify(m);
   if (key === room.lastSent && now - room.lastT < 500) return;
@@ -5558,6 +5922,14 @@ function renderCoop() {
       b.addEventListener('click', () => { if (room && room.map !== PLAY_MAP) roomSend({ t: 'map', n: PLAY_MAP }); });
       H.appendChild(b);
     }
+    for (const mm of save.mapMods) {   // 🧩 내가 만든 맵 (방이 내용을 친구들에게 나눠 줌)
+      const b = document.createElement('button'), md = roomMapMd(mm), on = room.map === ROOM_MOD_MAP && room.mdKey === JSON.stringify(cleanMapMod(Object.assign({}, md, { id: 'room' }), true));
+      b.className = 'mapb mod' + (on ? ' on' : '');
+      b.textContent = '🧩 ' + mm.name;
+      b.disabled = room.phase !== 'play';
+      b.addEventListener('click', () => { if (room && !on) roomSend({ t: 'map', n: ROOM_MOD_MAP, md }); });
+      H.appendChild(b);
+    }
     const d = document.createElement('div');
     const db = document.createElement('button'); db.className = 'coopB'; db.id = 'coopDuel'; db.textContent = '⏱ 60초 대결';
     db.disabled = room.phase !== 'play';
@@ -5580,7 +5952,7 @@ function renderCoop() {
     const d = document.createElement('div');
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = coopColor(id);
     d.appendChild(dot);
-    d.appendChild(document.createTextNode((id === room.host ? '🏠 ' : '') + (p.op ? '👑 ' : '') + p.nick + (id === room.id ? ' (나)' : '') + ' · ' + (VEHICLES[p.type] ? VEHICLES[p.type].icon + ' ' + VEHICLES[p.type].name : '')));
+    d.appendChild(document.createTextNode((id === room.host ? '🏠 ' : '') + (p.op ? '👑 ' : '') + p.nick + (id === room.id ? ' (나)' : '') + ' · ' + (VEHICLES[p.type] && !String(p.type).startsWith('m~') ? VEHICLES[p.type].icon + ' ' + VEHICLES[p.type].name : String(p.type || '').startsWith('m~') ? '🧩 모드 차' : '')));
     L.appendChild(d);
   }
 }
