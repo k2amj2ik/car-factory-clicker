@@ -519,8 +519,10 @@ function mergeSaves(base, mine, theirs) {
   out.missions = mine.missions || theirs.missions || null;
   out.ups = [...new Set([...(theirs.ups || []), ...(mine.ups || [])])];   // ⚡ 산 업그레이드는 모두, 켜고 끈 것은 이 기기 것
   out.upOff = (mine.upOff || []).slice();
-  { const mm = new Map(); for (const m of (theirs.mods || []).concat(mine.mods || [])) if (m && m.id) mm.set(m.id, m); out.mods = [...mm.values()]; }   // 🧩 모드는 모두 (같은 모드는 이 기기 것)
-  { const mm = new Map(); for (const m of (theirs.mapMods || []).concat(mine.mapMods || [])) if (m && m.id) mm.set(m.id, m); out.mapMods = [...mm.values()]; }   // 🗺 맵 모드도
+  out.modGone = goneList((Array.isArray(theirs.modGone) ? theirs.modGone : []).concat(Array.isArray(mine.modGone) ? mine.modGone : []));   // 🗑 지운 모드 이름표는 두 기기 것 모두
+  const gone = new Set(out.modGone);
+  { const mm = new Map(); for (const m of (theirs.mods || []).concat(mine.mods || [])) if (m && m.id && !gone.has(m.id)) mm.set(m.id, m); out.mods = [...mm.values()]; }   // 🧩 모드는 모두 (같은 모드는 이 기기 것, 지운 것은 빼기)
+  { const mm = new Map(); for (const m of (theirs.mapMods || []).concat(mine.mapMods || [])) if (m && m.id && !gone.has(m.id)) mm.set(m.id, m); out.mapMods = [...mm.values()]; }   // 🗺 맵 모드도
   out.nukes = Math.max(0, base ? (theirs.nukes || 0) + (mine.nukes || 0) - (base.nukes || 0) : Math.max(theirs.nukes || 0, mine.nukes || 0));   // 📋 파괴 목록은 지금 기기 것
   out.updatedAt = Date.now();
   return out;
@@ -1958,13 +1960,20 @@ function registerMapMods() {
 }
 function isModMap(n) { return n >= MAP_MOD_N0; }
 function roomMapMd(m) { return m ? { name: m.name, ground: m.ground, sky: m.sky, grav: m.grav, ramps: m.ramps, ices: m.ices } : null; }
+// 🗑 지운 모드 이름표: 한 기기에서 지운 모드가 다른 기기 기록과 합칠 때 되살아나지 않게 기억 (최근 MOD_GONE_MAX개, 겹치면 하나만)
+const MOD_GONE_MAX = 100;
+function goneList(a) { const out = []; for (let i = a.length - 1; i >= 0 && out.length < MOD_GONE_MAX; i--) { const id = a[i]; if (typeof id === 'string' && /^[a-z0-9]{1,12}$/.test(id) && !out.includes(id)) out.push(id); } return out.reverse(); }   // 뒤(최근)부터 남김
+function markModGone(id) { save.modGone = goneList((save.modGone || []).filter(x => x !== id).concat([id])); }
 function fixSave() {   // 저장된 기록이 이상해도 게임이 멈추지 않게
   save.money = Math.max(0, +save.money || 0);
   if (save.sound === undefined) save.sound = true;
   if (!Array.isArray(save.owned)) save.owned = ['car'];
   save.owned = save.owned.filter(k => VEHICLES[k] && !isModKey(k));
   if (!save.owned.includes('car')) save.owned.unshift('car');
+  save.modGone = goneList(Array.isArray(save.modGone) ? save.modGone : []);   // 🗑 지운 모드 이름표
   if (!Array.isArray(save.mods)) save.mods = [];   // 🧩 내가 만든 모드
+  if (!Array.isArray(save.mapMods)) save.mapMods = [];
+  { const gone = new Set(save.modGone); save.mods = save.mods.filter(m => !(m && gone.has(m.id))); save.mapMods = save.mapMods.filter(m => !(m && gone.has(m.id))); }
   { const seen = new Set(); save.mods = save.mods.map(cleanMod).filter(m => m && !seen.has(m.id) && seen.add(m.id)).slice(0, MOD_MAX); }
   if (!Array.isArray(save.mapMods)) save.mapMods = [];   // 🗺 내가 만든 맵 모드 (맵 번호가 겹치면 빈 번호로)
   { const seen = new Set(), used = new Set(); save.mapMods = save.mapMods.map(m => cleanMapMod(m)).filter(m => m && !seen.has(m.id) && seen.add(m.id)).slice(0, MAP_MOD_MAX);
@@ -4930,7 +4939,7 @@ function drawOpMods() {
 }
 function deleteMod(id) {
   const key = MOD_PREFIX + id, wasRiding = save.current === key;
-  save.mods = save.mods.filter(m => m.id !== id);
+  save.mods = save.mods.filter(m => m.id !== id); markModGone(id);
   if (wasRiding) save.current = 'car';
   registerMods(); saveNow();
   if (wasRiding) { removeCar(player); playerWreckT = 0; spawnPlayer(); updateCamera(0, true); }
@@ -5153,7 +5162,7 @@ function saveMapModEdit() {
 }
 function deleteMapMod(id) {
   const m = save.mapMods.find(x => x.id === id); if (!m) return;
-  save.mapMods = save.mapMods.filter(x => x.id !== id); delete save.best[m.n];
+  save.mapMods = save.mapMods.filter(x => x.id !== id); markModGone(id); delete save.best[m.n];
   const here = save.map === m.n;
   if (here) save.map = 1;
   registerMapMods(); saveNow();
