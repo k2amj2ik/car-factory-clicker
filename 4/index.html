@@ -167,7 +167,7 @@
   #shopMoney { font-size:20px; font-weight:800; color:#b45309; flex:1; }
   #opBox { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fef3c7; border:3px solid #f59e0b; border-radius:16px; padding:8px 12px; font-weight:800; }
   #opBox b { font-size:18px; margin-right:4px; }
-  #opInviteList { flex-basis:100%; font-size:15px; color:#92400e; }
+  #opInviteList, #opSecretList { flex-basis:100%; font-size:15px; color:#92400e; }
   .mapb.play { background:#ede9fe; }
   #opBox input { width:130px; font-size:17px; padding:5px 8px; border:3px solid #1f2937; border-radius:10px; }
   #opBox button { font-size:16px; font-weight:800; padding:6px 12px; border-radius:12px; border:3px solid #1f2937; background:#fde68a; box-shadow:0 3px 0 #1f2937; }
@@ -356,7 +356,7 @@
 <div id="shop" class="hidden">
   <div id="shopBox">
     <div id="shopHead"><b>🛒 상점</b><span id="shopMoney"></span><button id="shopClose">닫기</button></div>
-    <div id="shopTabs"><button id="tabCars" class="on">🚗 탈것</button><button id="tabUps">⚡ 업그레이드</button></div>
+    <div id="shopTabs"><button id="tabCars" class="on">🚗 탈것</button><button id="tabUps">🔒 비밀 업그레이드</button></div>
     <div id="shopMsg"></div>
     <div id="shopList"></div>
   </div>
@@ -506,6 +506,7 @@ async function syncOnStart() {
     if (j.status === 401) { sessionExpired(); return; }
     if (!j.ok) return;
     if (account && !!j.op !== !!account.op) { account.op = !!j.op; try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {} refreshWho(); }   // 👑 운영자인지 서버가 정함
+    if (account && !!j.up !== !!account.up) { account.up = !!j.up; try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {} applyUps(); }   // 🔐 비밀 업그레이드 열림
     if (account && !!j.pg !== !!account.pg) { account.pg = !!j.pg; try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {} checkPlaygroundAccess(); }   // 🛝 놀이터 맵 초대
     const srv = j.save, mineChanged = !syncBase || (save.updatedAt || 0) !== baseStamp();
     if (!srv) { queuePush(); return; }
@@ -594,7 +595,7 @@ const craters = [];   // 달 구덩이 {x,z,r,h}
 const MAPS = {
   1: { name: '풀밭·도시', icon: '🌳', ground: 0x6dbb4a, mapBg: '#6dbb4a', sky: 0x9fd3f5, wall: 0xf87171, seed: 7,
        spawn: { x: -12, z: 0, h: -Math.PI / 2 }, crusher: [-60, 70], build: () => buildFields(),
-       grinders: [['spike', -140, -80, 0], ['mixer', -60, -75, 0], ['fan', -168, 110, Math.PI / 2]] },
+       grinders: [['spike', -140, -80, 0], ['mixer', -60, -75, 0], ['fan', -168, 110, Math.PI / 2], ['smash', 0, -80, 0]] },
   2: { name: '공사장', icon: '🚧', ground: 0xc9a46c, mapBg: '#c9a46c', sky: 0x9fd3f5, wall: 0xf97316, seed: 11,
        spawn: { x: -160, z: -160, h: Math.PI / 4 }, crusher: [60, -60], build: () => buildSite() },
   3: { name: '눈 덮인 마을', icon: '❄️', ground: 0xf8fafc, mapBg: '#eef2f7', sky: 0xcfe0ef, wall: 0x60a5fa, seed: 23,
@@ -608,7 +609,7 @@ const MAPS = {
   // 🛝 놀이터 맵 (2026-12-06 아이가 고름: 운영자가 별명으로 초대한 사람만 · 360도 룹디룹 · 엄청 큰 점프대 · 반 통 길) — 사는 차례(MAP_COUNT)에는 안 들어감
   6: { name: '놀이터 맵', icon: '🛝', ground: 0x9bd770, mapBg: '#9bd770', sky: 0xbfe6ff, wall: 0xa855f7, seed: 61, invite: true,
        spawn: { x: 0, z: -185, h: 0 }, crusher: [-150, -150], build: () => buildPlayground(),
-       grinders: [['spike', -100, -130, 0], ['mixer', -60, -150, 0], ['fan', -110, 118, 0]] },
+       grinders: [['spike', -100, -130, 0], ['mixer', -60, -150, 0], ['fan', -110, 118, 0], ['smash', -130, -110, -Math.PI / 2]] },
 };
 const MAP_COUNT = 5;
 const PLAY_MAP = 6;
@@ -906,9 +907,27 @@ function buildGrinders(list) {
       part(grp, new THREE.CylinderGeometry(MIXER_R, MIXER_R, 0.05, 28), lam(0x374151), 0, 0.03, 0);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(MIXER_R, 0.18, 8, 28), lam(0xef4444)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.7; grp.add(rim);
       G.blades = new THREE.Group(); G.blades.position.y = 0.45; grp.add(G.blades);
-      for (let i = 0; i < 3; i++) { const bl = part(G.blades, new THREE.BoxGeometry(MIXER_R * 1.8, 0.15, 0.5), lam(0xe5e7eb), 0, 0, 0); bl.rotation.y = i * Math.PI / 3; bl.rotation.x = 0.25; }
+      const bm = lam(0xcbd5e1), tipM = lam(0xef4444), L = MIXER_R * 0.82;
+      for (let i = 0; i < 4; i++) {
+        const piv = new THREE.Group(); piv.rotation.y = i * Math.PI / 2; G.blades.add(piv);
+        const bl = part(piv, new THREE.BoxGeometry(L, 0.1, 0.7), bm, 0.55 + L / 2, i % 2 ? 0.12 : 0, 0); bl.rotation.x = i % 2 ? 0.45 : -0.45; bl.userData.blade = true;   // 날마다 비틀림 (위·아래 번갈아)
+        part(piv, new THREE.BoxGeometry(0.25, 0.14, 0.75), tipM, 0.55 + L - 0.1, i % 2 ? 0.12 : 0, 0).rotation.x = bl.rotation.x;   // 빨간 끝
+      }
       part(G.blades, new THREE.CylinderGeometry(0.5, 0.6, 0.8, 12), lam(0x111827), 0, 0.2, 0);
       mapDraw.push({ t: 'dot', x, z, r: MIXER_R, c: '#6b7280', grinder: true });
+    } else if (kind === 'smash') {   // 🖐 문 모양 틀 + 위에 매달린 커다란 손바닥 (손바닥이 아래, 손가락은 앞쪽)
+      const fm = new THREE.MeshLambertMaterial({ color: 0xf97316, emissive: 0x7c2d12 });   // 그늘에서도 주황
+      for (const sx of [-1, 1]) { part(grp, new THREE.BoxGeometry(0.8, 10, 0.8), fm, sx * 4.6, 5, 0); circles.push({ x: x + Math.cos(h) * sx * 4.6, z: z - Math.sin(h) * sx * 4.6, r: 0.6, h: 10, keep: true }); }
+      part(grp, new THREE.BoxGeometry(10, 0.9, 1.2), fm, 0, 10.2, 0);
+      const skin = new THREE.MeshLambertMaterial({ color: 0xf9c9a0, emissive: 0x8a5a3c });   // 손바닥이 아래라 그늘져도 살색으로
+      G.hand = new THREE.Group(); G.handY = 7.5; G.hand.position.y = G.handY; grp.add(G.hand);
+      part(G.hand, new THREE.BoxGeometry(3.4, 0.6, 3.4), skin, 0, 0, 0);
+      for (let i = 0; i < 4; i++) part(G.hand, new THREE.BoxGeometry(0.62, 0.5, 2.0), skin, -1.2 + i * 0.8, 0, 2.6 - (i === 0 || i === 3 ? 0.3 : 0));
+      part(G.hand, new THREE.BoxGeometry(0.7, 0.5, 1.6), skin, 2.2, 0, 0.7).rotation.y = -0.6;   // 엄지
+      part(G.hand, new THREE.BoxGeometry(1.6, 0.7, 1.4), lam(0x1d4ed8), 0, 0.1, -2.2);   // 소매
+      G.rod = part(grp, new THREE.BoxGeometry(0.5, 1, 0.5), lam(0x6b7280), 0, 0, -1.6);
+      G.phase = 'idle'; G.pt = 0; G.cool = 0;
+      mapDraw.push({ t: 'rect', x0: x - 3, x1: x + 3, z0: z - 3, z1: z + 3, c: '#f97316', grinder: true });
     } else if (kind === 'fan') {   // 기둥 + 둥근 망 + 빙빙 도는 날개 3개 (앞쪽 = h 방향으로 바람)
       part(grp, new THREE.BoxGeometry(3, 0.4, 3), lam(0x1f2937), 0, 0.2, -0.8);
       part(grp, new THREE.CylinderGeometry(0.35, 0.45, FAN_Y, 12), lam(0x6b7280), 0, FAN_Y / 2, -0.8);
@@ -938,12 +957,38 @@ function shredCar(car) {   // 🌀 갈아서 조각조각 → 차가 없어짐
   if (car.isPlayer) showBanner('🌀 믹서기에 갈려서 조각조각! 새 차가 나와요', 2.5);
   playCrash(30);
 }
+const SMASH_HIT_Y = 1.0, SMASH_DOWN = 0.18, SMASH_UP = 1.0;   // 손바닥이 내려오는 곳 · 내려오는 시간 · 올라가는 시간(초)
+function smashZone(G, car, wide) { const dx = car.x - G.x, dz = car.z - G.z, u = dx * Math.sin(G.h) + dz * Math.cos(G.h), w = -dx * Math.cos(G.h) + dz * Math.sin(G.h);
+  return Math.abs(u) < (wide ? 3.2 : 2.6) && Math.abs(w) < (wide ? 3.8 : 3.2) && car.y - groundAt(car.x, car.z) < 2.5; }
+function updateSmash(G, dt, fx, fz) {
+  if (G.cool > 0) G.cool -= dt;
+  if (G.phase === 'idle') {
+    if (G.cool <= 0 && cars.some(c => !c.remote && !c.bot && !c.wrecked && !c.shredded && smashZone(G, c))) { G.phase = 'down'; G.pt = 0; }
+  } else if (G.phase === 'down') {
+    G.pt += dt;
+    if (G.pt >= SMASH_DOWN) {   // 짝!
+      for (const car of cars) {
+        if (car.remote || car.bot || car.shredded || !smashZone(G, car, true)) continue;
+        car.crushed = Math.min(car.crushed, 0.45);
+        grindWreck(car, '🖐 등짝 스매싱! 짝! 새 차가 나와요');
+        car.vx = fx * 28 + (rnd() - 0.5) * 4; car.vz = fz * 28 + (rnd() - 0.5) * 4; car.vy = 9; car.onGround = false; car.w = (rnd() - 0.5) * 6;
+      }
+      for (let i = 0; i < 16; i++) emit(smokePool, G.x, SMASH_HIT_Y, G.z, { color: 0xfde68a, life: 0.6, s0: 1, s1: 3, a: 0.8, vx: (rnd() - 0.5) * 12, vy: 1 + rnd() * 3, vz: (rnd() - 0.5) * 12 });
+      if (player && Math.hypot(player.x - G.x, player.z - G.z) < 60) { playThump(); playCrash(26); }
+      G.phase = 'up'; G.pt = 0;
+    }
+  } else if (G.phase === 'up') { G.pt += dt; if (G.pt >= SMASH_UP) { G.phase = 'idle'; G.cool = 0.8; } }
+  const k = G.phase === 'down' ? Math.min(1, G.pt / SMASH_DOWN) : G.phase === 'up' ? 1 - Math.min(1, G.pt / SMASH_UP) : 0;
+  G.hand.position.y = G.handY + (SMASH_HIT_Y - G.handY) * k;
+  const top = 9.8, bot = G.hand.position.y + 0.3; G.rod.scale.y = Math.max(0.05, top - bot); G.rod.position.y = (top + bot) / 2;
+}
 function updateGrinders(dt) {
   for (const G of grinders) {
     G.t += dt;
     if (G.kind === 'mixer') G.blades.rotation.y += 9 * dt;
     if (G.kind === 'fan') G.blades.rotation.z -= 12 * dt;
     const fx = Math.sin(G.h), fz = Math.cos(G.h);
+    if (G.kind === 'smash') { updateSmash(G, dt, fx, fz); continue; }
     for (const car of cars) {
       if (car.remote || car.bot || car.shredded) continue;
       const dx = car.x - G.x, dz = car.z - G.z, alt = car.y - groundAt(car.x, car.z);
@@ -1759,8 +1804,11 @@ VEHICLES.sky = { opOnly: true, fly: true, gun: true, ram: true, name: '하늘 �
 // ✈️ 비행기 (2026-12-06 아이가 고름: 운영자만·공짜, 달려서 빨라지면 ⬆로 뜸, 하늘에선 멈추지 못하고 계속 앞으로)
 VEHICLES.plane = { opOnly: true, plane: true, name: '비행기', icon: '✈️', price: 0, color: 0xf8fafc, seat: [0, 1.25, 0.6], rider: 'pop',
   top: 55, accel: 12, armor: 2, mass: 2, turn: 1.2, circles: [1.8, -1.8], r: 1.0, height: 1.9, eye: [0, 1.85, 0.5], look: [0, 1.6, 12], cam: [12, 4.2], hood: [2.6, 1.2], pitch: 1, blob: [3.4, 2.8] };
+// 🦾 철갑 슈퍼카 (2026-12-07 아이가 고름) — 초음속 경주차보다 빠르고(초속 92m ≈ 331km/h) 우주 탱크보다 단단함(5.5). 달 맵 상점, 30,000원
+VEHICLES.iron = { map: 5, name: '철갑 슈퍼카', icon: '🦾', price: 30000, color: 0x52525b, seat: [0, 1.05, -0.25], rider: 'pop', top: 92, accel: 34, armor: 5.5, mass: 3, turn: 1.7,
+  circles: [1.6, -1.6], r: 1.0, height: 1.35, eye: [0, 1.5, -0.2], look: [0, 1.2, 12], cam: [9, 3.2], hood: [-2.4, 0.95], pitch: 1.8, blob: [1.25, 2.9] };
 const VEHICLE_ORDER = ['car', 'rc', 'cycle', 'bike', 'truck', 'bus', 'tank', 's4', 's1', 'bolt', 'sonic', 'dump', 'dozer', 'excavator', 'snowmobile', 'sled', 'plow',
-                       'junk', 'garbage', 'monster', 'rover', 'spacetank', 'rocket'];
+                       'junk', 'garbage', 'monster', 'rover', 'spacetank', 'rocket', 'iron'];
 // 맵(트랙)은 차례대로 사서 엶 (2026-12-05 아이 요청: 탈것을 다 사는 대신 트랙을 사면 열림)
 const MAP_PRICE = { 2: 5000, 3: 10000, 4: 15000, 5: 20000 };
 const mapOf = k => VEHICLES[k].map || 1;
@@ -2226,6 +2274,36 @@ function buildSpaceTank(g, color) {
   return { body, cab, doors: [hatch], bumpers: [barrel, rear], wheels, steer, turret, gunPitch };
 }
 
+// 🦾 철갑 슈퍼카 — 낮고 넓은 슈퍼카 몸통 + 두꺼운 쇠판(옆·보닛·지붕·앞 들이받이) + 쇠못 + 빨간 빛 줄 + 큰 뒤 날개
+function buildIronCar(g, color) {
+  const mat = new THREE.MeshLambertMaterial({ color }), plate = lam(0x27272a), bolt = lam(0xa1a1aa), red = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const body = part(g, segBox(2.1, 0.55, 4.6), mat, 0, 0.7, 0);
+  const cab = part(g, segBox(1.3, 0.45, 1.7), new THREE.MeshLambertMaterial({ color: 0x111827 }), 0, 1.18, -0.3);   // 검은 유리 지붕
+  const armorParts = [];
+  for (const sd of [-1, 1]) {   // 옆 쇠판 + 쇠못 줄
+    const pl = part(g, new THREE.BoxGeometry(0.14, 0.5, 3.4), plate, sd * 1.1, 0.72, 0); armorParts.push(pl);
+    for (const z of [-1.4, -0.7, 0, 0.7, 1.4]) part(pl, new THREE.SphereGeometry(0.06, 6, 4), bolt, sd * 0.08, 0.14, z);
+    part(g, new THREE.BoxGeometry(0.03, 0.06, 3.6), red, sd * 1.06, 1.0, 0.1);   // 빨간 빛 줄
+  }
+  const hoodPl = part(g, new THREE.BoxGeometry(1.7, 0.1, 1.5), plate, 0, 1.0, 1.4); armorParts.push(hoodPl);   // 보닛 쇠판
+  for (const sx of [-0.6, 0, 0.6]) part(hoodPl, new THREE.SphereGeometry(0.06, 6, 4), bolt, sx, 0.06, 0.4);
+  const roofPl = part(g, new THREE.BoxGeometry(1.1, 0.08, 1.1), plate, 0, 1.44, -0.4); armorParts.push(roofPl);   // 지붕 쇠판
+  const ram = part(g, new THREE.BoxGeometry(2.2, 0.4, 0.25), plate, 0, 0.55, 2.4); armorParts.push(ram);   // 앞 들이받이
+  for (const sx of [-0.75, 0, 0.75]) { const sp = part(ram, new THREE.ConeGeometry(0.12, 0.4, 8), bolt, sx, 0, 0.3); sp.rotation.x = Math.PI / 2; }
+  for (const sx of [-0.75, 0.75]) part(g, new THREE.BoxGeometry(0.4, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }), sx, 0.8, 2.32);   // 앞불
+  const wing = part(g, new THREE.BoxGeometry(2.3, 0.08, 0.6), plate, 0, 1.45, -2.1);   // 큰 뒤 날개
+  for (const sd of [-0.8, 0.8]) part(g, new THREE.BoxGeometry(0.08, 0.5, 0.3), plate, sd, 1.18, -2.1);
+  const rear = part(g, new THREE.BoxGeometry(2.0, 0.3, 0.2), red, 0, 0.75, -2.35);   // 빨간 뒷불
+  const doors = [-1, 1].map(sd => part(g, new THREE.BoxGeometry(0.08, 0.35, 1.2), mat, sd * 1.18, 1.05, -0.3));
+  const wheels = [];
+  for (const sx of [-1, 1]) {
+    addWheel(g, wheels, sx * 1.05, 0.48, 1.55, 0.48, 0.5, true, sx, 1);
+    addWheel(g, wheels, sx * 1.05, 0.52, -1.55, 0.52, 0.6, false, sx, -1);
+  }
+  const steer = addSteerWheel(g, 0, 1.1, 0.25, 0.12, -0.5);
+  return { body, cab, doors, bumpers: [ram, rear, wing], wheels, steer, armorParts };
+}
+
 // 로켓 자동차 (뒤에서 불꽃이 나옴 — 엄청 빠름)
 function buildRocket(g, color) {
   const mat = new THREE.MeshLambertMaterial({ color });
@@ -2272,7 +2350,7 @@ function buildPlane(g, color) {   // ✈️ 몸통 + 큰 날개 + 꼬리 + 앞 �
 }
 const BUILDERS = { plane: buildPlane, truck: buildTruck, bus: buildBus, cycle: buildCycle, bike: buildBike, s4: buildFormula, s1: buildFormula, bolt: buildFormula, sonic: buildFormula,
   dump: buildDump, dozer: buildDozer, excavator: buildExcavator, snowmobile: buildSnowmobile, sled: buildSled, plow: buildPlow,
-  junk: buildJunk, garbage: buildGarbage, monster: buildMonster, rover: buildRover, spacetank: buildSpaceTank, tank: buildSpaceTank, rocket: buildRocket };
+  junk: buildJunk, garbage: buildGarbage, monster: buildMonster, rover: buildRover, spacetank: buildSpaceTank, tank: buildSpaceTank, rocket: buildRocket, iron: buildIronCar };
 
 function buildSkyCar(g, color) {   // 자동차 + 양옆 날개 + 꼬리 날개 + 뒤 불꽃
   const v = buildCar(g, color, 1, false);
@@ -3820,7 +3898,7 @@ const NUKE_GAP = 30, NUKE_BACK = 30, NUKE_TOP = 1.5;   // 다시 쏘기까지 ·
 let nukeT = 0, nukeFlashes = 0, nukeQuietT = 0;
 function atTop(c) { return c.y - groundAt(c.x, c.z) >= FLY_MAX - NUKE_TOP; }
 function skyNuke(c) { return c.type === 'sky'; }   // 👑 운영자 하늘 자동차: 사지 않아도, 줄지 않음
-function nukeReady(c) { return (c.spec.fly || c.spec.jet || c.spec.plane) && !c.wrecked && !c.wingBroken && atTop(c) && (skyNuke(c) || (save.nukes || 0) > 0); }
+function nukeReady(c) { return (c.spec.fly || c.spec.jet || c.spec.plane) && !c.wrecked && !c.wingBroken && atTop(c) && (skyNuke(c) || canUpgrade() && (save.nukes || 0) > 0); }
 function canNuke() {
   return state === 'play' && !shopOpen && player && nukeReady(player) && !race &&
     !(chal && chal.cd > 0) && !(room && room.waiting);
@@ -4234,7 +4312,8 @@ const UPGRADES = {
 };
 const UP_ORDER = ['gun', 'bomb', 'wing', 'nuke'];
 function hasUp(k) { return (save.ups || []).includes(k); }
-function upOn(k) { return hasUp(k) && !(save.upOff || []).includes(k); }
+function canUpgrade() { return !!(typeof account !== 'undefined' && account && (account.op || account.up)); }   // 🔐 운영자이거나 열어 준 별명
+function upOn(k) { return canUpgrade() && hasUp(k) && !(save.upOff || []).includes(k); }
 function carSpec(type) {   // 내 차 = 탈것 + 켜 둔 업그레이드
   const base = VEHICLES[type], sp = Object.assign({}, base);
   if (upOn('gun')) sp.gun = true;
@@ -4269,7 +4348,7 @@ function applyUps() {   // 상점에서 사거나 켜고 끄면 지금 차에 �
 }
 function buyUp(k) {
   const u = UPGRADES[k];
-  if (!u || save.money < u.price || (k !== 'nuke' && hasUp(k))) return false;
+  if (!canUpgrade() || !u || save.money < u.price || (k !== 'nuke' && hasUp(k))) return false;
   save.money -= u.price;
   if (k === 'nuke') save.nukes = (save.nukes || 0) + 1;
   else { save.ups = (save.ups || []).concat(k); save.upOff = (save.upOff || []).filter(x => x !== k); }
@@ -4281,7 +4360,7 @@ function buyUp(k) {
   return true;
 }
 function setUpOn(k, on) {
-  if (!hasUp(k)) return;
+  if (!canUpgrade() || !hasUp(k)) return;
   save.upOff = (save.upOff || []).filter(x => x !== k); if (!on) save.upOff.push(k);
   saveNow(); applyUps();
   if (k === 'wing' && on) flyHintPending = true;
@@ -4302,7 +4381,7 @@ function upCard(k) {
   return card;
 }
 var shopTab = 'cars';
-function setShopTab(t) { shopTab = t; $('tabCars').classList.toggle('on', t === 'cars'); $('tabUps').classList.toggle('on', t === 'ups'); $('shopMsg').textContent = ''; renderShop(); }
+function setShopTab(t) { shopTab = t; $('tabUps').textContent = canUpgrade() ? '🔐 비밀 업그레이드' : '🔒 비밀 업그레이드'; $('tabCars').classList.toggle('on', t === 'cars'); $('tabUps').classList.toggle('on', t === 'ups'); $('shopMsg').textContent = ''; renderShop(); }
 $('tabCars').addEventListener('click', () => setShopTab('cars'));
 $('tabUps').addEventListener('click', () => setShopTab('ups'));
 function won(n) { return Math.floor(n).toLocaleString('ko-KR') + '원'; }
@@ -4350,6 +4429,14 @@ function opBox() {
   const ub = document.createElement('button'); ub.id = 'opUninviteBtn'; ub.textContent = '초대 취소';
   ub.addEventListener('click', () => opInvite(it.value, false)); d.appendChild(ub);
   const il = document.createElement('div'); il.id = 'opInviteList'; il.textContent = '🛝 초대한 사람: …'; d.appendChild(il);
+  // 🔐 비밀 업그레이드 열어주기 (2026-12-07 아이가 고름: 별명으로 따로)
+  const st = document.createElement('input'); st.id = 'opSecretTo'; st.placeholder = '열어 줄 별명'; st.maxLength = 10; st.autocomplete = 'off'; st.spellcheck = false; st.setAttribute('autocapitalize', 'off'); d.appendChild(st);
+  const sb = document.createElement('button'); sb.id = 'opSecretBtn'; sb.textContent = '🔐 비밀 업그레이드 열기';
+  sb.addEventListener('click', () => opSecret(st.value, true)); d.appendChild(sb);
+  const su = document.createElement('button'); su.id = 'opUnsecretBtn'; su.textContent = '닫기';
+  su.addEventListener('click', () => opSecret(st.value, false)); d.appendChild(su);
+  const sl = document.createElement('div'); sl.id = 'opSecretList'; sl.textContent = '🔐 열어 준 사람: …'; d.appendChild(sl);
+  loadSecrets();
   loadInvites();
   return d;
 }
@@ -4360,6 +4447,19 @@ async function opInvite(to, on) {
   let j; try { j = await api('/op/invite?game=' + GAME, { method: 'POST', body: JSON.stringify({ to, on }) }); } catch (_) { $('shopMsg').textContent = '인터넷 연결을 확인해 주세요'; return; }
   $('shopMsg').textContent = j.ok ? (on ? '🛝 ' + j.to + '을(를) 놀이터 맵에 초대했어요' : '🛝 ' + j.to + ' 초대를 취소했어요') : (j.error || '하지 못했어요');
   loadInvites();
+}
+async function opSecret(to, on) {
+  if (!account || !account.op) return;
+  to = String(to || '').trim();
+  if (to.length < 2) { $('shopMsg').textContent = '열어 줄 사람 별명을 적어 주세요'; return; }
+  let j; try { j = await api('/op/invite?game=' + GAME + '&kind=up', { method: 'POST', body: JSON.stringify({ to, on }) }); } catch (_) { $('shopMsg').textContent = '인터넷 연결을 확인해 주세요'; return; }
+  $('shopMsg').textContent = j.ok ? (on ? '🔐 ' + j.to + '에게 비밀 업그레이드를 열어 줬어요' : '🔐 ' + j.to + '의 비밀 업그레이드를 닫았어요') : (j.error || '하지 못했어요');
+  loadSecrets();
+}
+async function loadSecrets() {
+  let j; try { j = await api('/op/invites?game=' + GAME + '&kind=up'); } catch (_) { return; }
+  const el = document.getElementById('opSecretList'); if (!el || !j.ok || !Array.isArray(j.list)) return;
+  el.textContent = '🔐 열어 준 사람: ' + (j.list.length ? j.list.join(', ') : '아직 없어요');
 }
 async function loadInvites() {
   let j; try { j = await api('/op/invites?game=' + GAME); } catch (_) { return; }
@@ -4404,7 +4504,10 @@ function opAddMoney(text) {
 function renderShop() {
   $('shopMoney').textContent = '💰 ' + won(save.money);
   const list = $('shopList'); list.innerHTML = '';
-  if (shopTab === 'ups') { for (const k of UP_ORDER) list.appendChild(upCard(k)); return; }   // ⚡ 업그레이드 칸
+  if (shopTab === 'ups') {
+    if (!canUpgrade()) { const d = document.createElement('div'); d.className = 'shopLock'; d.textContent = '🔒 비밀 업그레이드는 👑 운영자가 열어 줘야 해요. 운영자에게 별명을 알려 주세요!' + (account ? '' : ' (먼저 별명으로 들어가야 해요)'); list.appendChild(d); return; }
+    for (const k of UP_ORDER) list.appendChild(upCard(k)); return;
+  }   // ⚡ 업그레이드 칸
   if (account && account.op) list.appendChild(opBox());
   for (let n = 1; n <= MAP_COUNT; n++) {
     const M = MAPS[n], keys = shopCars(n);
@@ -5312,7 +5415,7 @@ async function doLogin(create, keep) {
   }
   if (!j.ok) { hint.textContent = j.error || '들어가지 못했어요'; return; }
   const before = copyOf(save);   // 손님으로 하던 기록
-  account = { nick: j.nick, token: j.token, op: !!j.op, pg: !!j.pg };
+  account = { nick: j.nick, token: j.token, op: !!j.op, pg: !!j.pg, up: !!j.up };
   try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (_) {}
   // 이 기기에 남은 그 별명 기록 / 서버 기록 / (이 게임은 처음이면) 지금 하던 기록 중에서 고름
   let local = null; try { local = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (_) {}
