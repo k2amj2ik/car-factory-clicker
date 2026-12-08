@@ -88,6 +88,10 @@
   #chalRank .me { color:#2563eb; }
   #coopDuel { background:#fde047; }
   #coopRace { background:#fca5a5; margin-left:8px; }
+  #coopPvp { background:#c4b5fd; margin-left:8px; }
+  #pvpBox { display:inline-block; background:rgba(17,24,39,.85); color:#fff; font-weight:900; font-size:18px; padding:6px 16px; border-radius:14px; white-space:nowrap; text-align:left; line-height:1.35; }
+  #pvpBox .dot { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  #pvpBox .out { color:#9ca3af; }
   #raceBox { display:inline-block; background:rgba(17,24,39,.85); color:#fff; font-weight:900; font-size:22px; padding:6px 16px; border-radius:14px; white-space:nowrap; }
   #raceEnd { position:absolute; inset:0; z-index:30; background:rgba(17,24,39,.6); display:flex; align-items:center; justify-content:center; }
   #raceEndBox { background:#fff; border:5px solid #1f2937; border-radius:24px; padding:14px 26px 16px; text-align:center; color:#1f2937; min-width:300px; }
@@ -337,7 +341,7 @@
     #coopCode { font-size:18px; padding:2px 4px; } #coopMsg { font-size:12px; min-height:15px; margin:2px 0; } #coopCodeShow { font-size:26px; } #coopList { font-size:13px; margin:2px 0 4px; line-height:1.4; }
     #chalBtn { top:162px; font-size:13px; padding:4px 8px; }
     #chalBox { font-size:18px; padding:4px 12px; } #chalBox #chalBest { font-size:11px; }
-    #raceBox { font-size:16px; padding:4px 10px; } #raceEndBox { padding:6px 16px 8px; } #raceEndBox b { font-size:18px; margin-bottom:2px; } #raceRank div { font-size:15px; padding:1px 0; } #raceOk { margin-top:4px; }
+    #raceBox { font-size:16px; padding:4px 10px; } #pvpBox { font-size:13px; padding:3px 10px; line-height:1.25; } #raceEndBox { padding:6px 16px 8px; } #raceEndBox b { font-size:18px; margin-bottom:2px; } #raceRank div { font-size:15px; padding:1px 0; } #raceOk { margin-top:4px; }
     #chalEndBox { padding:8px 18px 10px; } #chalEndBox b { font-size:18px; } #chalScore { font-size:30px; margin:2px 0 0; }
     #chalRec { font-size:14px; min-height:18px; margin-bottom:6px; } #chalRank { font-size:13px; margin-bottom:6px; line-height:1.35; } #duelWait { font-size:18px; padding:8px 16px; } #duelWait small { font-size:12px; } .chalB { font-size:16px; padding:6px 16px; }
   }
@@ -356,6 +360,7 @@
   <div id="topMid">
     <div id="money">💰 0원</div>
     <div id="raceBox" class="hidden"></div>
+    <div id="pvpBox" class="hidden"></div>
     <div id="chalBox" class="hidden">⏱ <span id="chalT">60</span>초 &nbsp; ⭐ <span id="chalS">0</span>점<span id="chalBest"></span></div>
     <div id="dmgWrap">부서짐<span id="dmgBar"><span id="dmgFill" style="display:block"></span></span><span id="dmgPct">0%</span></div>
   </div>
@@ -2885,6 +2890,7 @@ function wreck(car, nx, nz) {
   if (car.isPlayer) {
     showBanner(car.crushed < 0.9 ? '🔨 기계에 납작! 새 차가 나와요' : '💥 완전히 부서졌어요! 새 차가 나와요');
     playerWreckT = NEW_CAR_DELAY;
+    if (pvp && room && !pvp.out && pvpT() >= 0) pvpLoseLife();   // ⚔ pvp
   } else if (!car.remote) {
     car.removeAt = 25; // 25초 뒤 새것으로 다시 나옴
     if (car.traffic || car.flyer) car.noRespawn = true;   // 다니는 차·하늘 차는 다른 곳에서 새로 나옴 (ensureTraffic·ensureFlyers)
@@ -4495,6 +4501,7 @@ function toggleView() {
   updateCamera(0, true);
 }
 function newCar() {
+  if (pvp) return;   // ⚔ pvp 중엔 새 차로 고치기 없음
   removeCar(player);
   playerWreckT = 0;
   spawnPlayer();
@@ -5812,9 +5819,81 @@ async function roomOpen(mode, code) {
     else if (!was) $('coopMsg').textContent = '들어가지 못했어요. 인터넷을 확인해 주세요';
   };
 }
+// ---------- ⚔ pvp (2026-12-08 아이가 고름: 목숨 3개 · 끝까지 살아남은 사람이 이김 · 들이받기·폭탄·총·기계 뭐든 다로 부숨 · 이기면 5,000원) ----------
+// 목숨은 서버가 세요: 내 차가 부서지면 pvpdie를 보내고, 서버가 모두에게 목숨(room)·탈락·우승(pvpResult)을 알려 줘요
+const PVP_LIVES = 3, PVP_PRIZE = 5000;
+const PVP_SLOTS = [[-6, 0], [6, 0], [-6, 8], [6, 8]];   // 출발 자리 (서로 겹치지 않게)
+var pvp = null;   // { at, said, out }
+function pvpT() { return pvp ? (Date.now() + (room ? room.offset : 0) - pvp.at) / 1000 : 0; }
+function pvpButtons(on) {
+  for (const id of ['chalBtn', 'shopBtn', 'newBtn', 'coopBtn', 'mapBtn']) $(id).classList.toggle('hidden', on);
+  if (!on) { $('mapBtn').classList.toggle('hidden', !!room); $('chalBtn').classList.toggle('hidden', !!room); }
+  $('pvpBox').classList.toggle('hidden', !on);
+  updateDuelFreeBtn();
+}
+function startPvp(at) {
+  if (state !== 'play' || !room || room.waiting) return;
+  if (chal) stopChal();
+  if (race) endRaceLocal(true);
+  shopOpen = false; for (const id of ['shop', 'mapPanel', 'coopPanel', 'chalEnd', 'raceEnd']) $(id).classList.add('hidden');
+  pvp = { at, said: '', out: false };
+  if (player) removeCar(player);
+  playerWreckT = 0; spawnPlayer();   // 모두 새 차로 시작
+  const ids = [...room.players.keys()].sort((a, b) => a - b), sl = PVP_SLOTS[Math.max(0, ids.indexOf(room.id)) % PVP_SLOTS.length];
+  player.x += sl[0]; player.z += sl[1]; player.y = groundAt(player.x, player.z);
+  pvpButtons(true); renderPvpBox(); updateCamera(0, true);
+}
+function endPvpLocal(quiet) {
+  if (!pvp) return;
+  pvp = null;
+  pvpButtons(false);
+  if (player && player.wrecked) {   // 탈락했거나 부서진 채로 끝남 → 새 차
+    const old = player; old.isPlayer = false; old.removeAt = 30; old.noRespawn = true;
+    playerWreckT = 0; spawnPlayer(); updateCamera(0, true);
+  }
+  if (!quiet) renderCoop();
+}
+function pvpLoseLife() {
+  roomSend({ t: 'pvpdie' });
+  const me = room.players.get(room.id), left = Math.max(0, (me && me.lives ? me.lives : PVP_LIVES) - 1);
+  if (me) me.lives = left;
+  renderPvpBox();
+  if (left > 0) showBanner('💔 부서졌어요! 목숨 ' + left + '개 남았어요', 2.6);
+  else { pvp.out = true; playerWreckT = 0; showBanner('💀 탈락! 친구들이 싸우는 걸 구경해요', 3.5); }
+}
+function renderPvpBox() {
+  if (!pvp || !room) return;
+  const B = $('pvpBox'); B.innerHTML = '';
+  const h = document.createElement('div'); h.textContent = pvpT() < 0 ? '⚔ pvp · 곧 시작!' : '⚔ pvp · 끝까지 살아남기'; B.appendChild(h);
+  for (const [id, p] of room.players) {
+    if (!p.inPvp) continue;
+    const d = document.createElement('div'), dot = document.createElement('span');
+    dot.className = 'dot'; dot.style.background = coopColor(id); d.appendChild(dot);
+    if (!(p.lives > 0)) d.className = 'out';
+    d.appendChild(document.createTextNode(p.nick + (id === room.id ? ' (나)' : '') + ' ' + (p.lives > 0 ? '❤'.repeat(p.lives) : '💀 탈락')));
+    B.appendChild(d);
+  }
+}
+function updatePvp() {
+  if (!pvp) return;
+  if (!room) { endPvpLocal(true); return; }
+  const t = pvpT();
+  if (t < 0) {
+    const say = t < -3 ? '⚔ pvp!' : t < -2 ? '3' : t < -1 ? '2' : '1';
+    if (say !== pvp.said) { pvp.said = say; showBanner(say, 1.1, say.length === 1); playThump(0.4); renderPvpBox(); }
+  } else if (pvp.said !== 'go') { pvp.said = 'go'; showBanner('출발! 끝까지 살아남아요', 1.6); playThump(0.9); renderPvpBox(); }
+}
+function pvpResult(m) {
+  const w = (m.rank || []).find(r => r.id === m.win), wasOut = !!(pvp && pvp.out);
+  endPvpLocal();
+  if (room.waiting) coopWait(false);
+  if (m.win && m.win === room.id) { save.money += PVP_PRIZE; saveNow(); showBanner('🏆 내가 끝까지 살아남았어요! +' + won(PVP_PRIZE), 4); playCrash(18); }
+  else showBanner((wasOut ? '💀 탈락! ' : '') + (w ? '🏆 ' + josaIGa(w.nick) + ' 끝까지 살아남았어요!' : '⚔ pvp 끝! 이긴 사람이 없어요'), 4);
+}
 function roomLeave(reason) {
   if (!room) return;
   if (race) endRaceLocal(true);
+  if (pvp) endPvpLocal(true);
   const r = room; room = null;
   try { r.ws.close(); } catch (_) {}
   if (r.waiting) {   // 대결을 기다리다 나감 → 상자 닫고 내 차·버튼 되돌림
@@ -5835,7 +5914,7 @@ function onRoomMsg(m) {
   else if (m.t === 'room') {
     const before = room.players;
     room.players = new Map(m.players.map(p => [p.id, p]));
-    room.host = m.host; room.phase = m.phase; room.duelEnd = m.duelEnd;
+    room.host = m.host; room.phase = m.phase; room.duelEnd = m.duelEnd; room.pvpAt = m.pvpAt || 0;
     if (room.wantMap) {   // 방을 만든 직후: 서버 방은 맵 1에서 시작 → 내 맵으로 바꿔 달라고 하고 기다림
       const want = room.wantMap; room.wantMap = 0;
       if (m.map !== want && m.host === room.id && (want !== ROOM_MOD_MAP || room.wantMd)) { room.map = m.map; roomSend(want === ROOM_MOD_MAP ? { t: 'map', n: want, md: room.wantMd } : { t: 'map', n: want }); renderCoop(); return; }
@@ -5850,6 +5929,7 @@ function onRoomMsg(m) {
     room.map = m.map; room.gotRoom = true;
     if (first && m.phase === 'duel' && room.players.get(room.id) && !room.players.get(room.id).inDuel) coopWait(true);
     if (first && m.phase === 'race' && room.players.get(room.id) && !room.players.get(room.id).inRace) coopWait(true);
+    if (first && m.phase === 'pvp' && room.players.get(room.id) && !room.players.get(room.id).inPvp) coopWait(true);
     if (!first) for (const [id, p] of room.players) if (!before.has(id) && id !== room.id) showBanner('👋 ' + josaIGa(p.nick) + ' 들어왔어요', 2.6);
     for (const id of [...room.remotes.keys()]) if (!room.players.has(id)) { removeCar(room.remotes.get(id)); room.remotes.delete(id); }
     if (first || m.map !== builtMap || mdChanged) {
@@ -5858,6 +5938,7 @@ function onRoomMsg(m) {
     }
     renderMapPick();
     renderCoop();
+    renderPvpBox();
   } else if (m.t === 'left') {
     const p = room.players.get(m.id);
     if (room.remotes.has(m.id)) { removeCar(room.remotes.get(m.id)); room.remotes.delete(m.id); }
@@ -5866,6 +5947,13 @@ function onRoomMsg(m) {
   else if (m.t === 'duel') { if (!room.waiting) { closeCoop(); startChal(true); } }
   else if (m.t === 'race') { if (!room.waiting) { closeCoop(); startRace(m.at); } }
   else if (m.t === 'raceResult') raceResult(m);
+  else if (m.t === 'pvp') { if (!room.waiting) { closeCoop(); startPvp(m.at); } }
+  else if (m.t === 'pvpResult') pvpResult(m);
+  else if (m.t === 'pvpdie') {   // 친구 차가 부서짐 → 목숨판
+    const p = room.players.get(m.id);
+    if (p && m.id !== room.id) { p.lives = m.lives | 0; if (pvp) showBanner(m.lives > 0 ? '💥 ' + p.nick + ' 목숨 ' + m.lives + '개!' : '💀 ' + josaIGa(p.nick) + ' 탈락했어요!', 2.4); }
+    renderPvpBox();
+  }
   else if (m.t === 'nuke') { if (!room.waiting && [m.x, m.y, m.z].every(Number.isFinite)) startNukeDrop(m.x, m.y, m.z, true); }
   else if (m.t === 'bomb') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vy, m.vz].every(Number.isFinite)) addBomb(m.x, m.y, m.z, m.vx, m.vy, m.vz, true); }
   else if (m.t === 'shot') { if (!room.waiting && [m.x, m.y, m.z, m.vx, m.vz].every(Number.isFinite)) addShot(m.x, m.y, m.z, m.vx, m.vz, true, Number.isFinite(m.vy) ? m.vy : 0); }
@@ -5874,6 +5962,7 @@ function onRoomMsg(m) {
     if (room.waiting) coopWait(false);
     if (chal && chal.duel) stopChal();
     if (race) endRaceLocal();
+    if (pvp) endPvpLocal();
     showBanner('🚗 방장이 자유주행으로 바꿨어요', 2.6);
   }
   else if (m.t === 'result') coopResult(m);
@@ -5907,6 +5996,7 @@ function coopWait(on) {
   if (!on) { coopEnterMap(room.map, false); renderCoop(); }
 }
 function coopWaitTick() {
+  if (room.phase === 'pvp') { $('duelWait').innerHTML = '⚔ 친구들이 pvp 중이에요<small>끝나면 같이 놀아요</small>'; return; }
   if (room.phase === 'race') { $('duelWait').innerHTML = '🏁 친구들이 도시 경주 중이에요<small>끝나면 같이 놀아요</small>'; return; }
   const left = Math.max(0, Math.ceil((room.duelEnd - (Date.now() + room.offset)) / 1000));
   $('duelWait').innerHTML = '⏱ 친구들이 대결 중이에요 · ' + left + '초<small>끝나면 같이 놀아요</small>';
@@ -6086,9 +6176,9 @@ function coopTick() {
   roomSend(m);
 }
 function updateDuelFreeBtn() {   // 대결 중엔 방 버튼이 숨어서, 방장에게만 「🚗 자유주행」을 따로 보여 줌
-  $('duelFreeBtn').classList.toggle('hidden', !(room && room.id && room.host === room.id && ((chal && chal.duel) || (race && !race.result))));
+  $('duelFreeBtn').classList.toggle('hidden', !(room && room.id && room.host === room.id && ((chal && chal.duel) || (race && !race.result) || pvp)));
 }
-tapButton('duelFreeBtn', () => { if (room && room.host === room.id && ((chal && chal.duel) || race)) roomSend({ t: 'free' }); });
+tapButton('duelFreeBtn', () => { if (room && room.host === room.id && ((chal && chal.duel) || race || pvp)) roomSend({ t: 'free' }); });
 function renderCoop() {
   const inRoom = !!(room && room.id);
   $('coopOut').classList.toggle('hidden', inRoom);
@@ -6100,7 +6190,7 @@ function renderCoop() {
   $('coopCodeShow').textContent = room.code;
   const H = $('coopHost'); H.innerHTML = '';
   const now = document.createElement('div'); now.id = 'coopNow';
-  now.textContent = '🎮 지금 놀이: ' + (room.phase === 'duel' ? '⏱ 60초 대결' : room.phase === 'race' ? '🏁 도시 경주' : '🚗 자유주행');
+  now.textContent = '🎮 지금 놀이: ' + (room.phase === 'duel' ? '⏱ 60초 대결' : room.phase === 'race' ? '🏁 도시 경주' : room.phase === 'pvp' ? '⚔ pvp' : '🚗 자유주행');
   H.appendChild(now);
   if (room.host === room.id) {
     for (let n = 1; n <= MAP_COUNT; n++) {
@@ -6133,11 +6223,14 @@ function renderCoop() {
     db.addEventListener('click', () => roomSend({ t: 'duel' }));
     const fb = document.createElement('button'); fb.className = 'coopB' + (room.phase === 'play' ? ' on' : ''); fb.id = 'coopFree';
     fb.textContent = '🚗 자유주행' + (room.phase === 'play' ? ' ✓' : '');
-    fb.addEventListener('click', () => { if (room.phase === 'duel' || room.phase === 'race') roomSend({ t: 'free' }); else closeCoop(); });
+    fb.addEventListener('click', () => { if (room.phase === 'duel' || room.phase === 'race' || room.phase === 'pvp') roomSend({ t: 'free' }); else closeCoop(); });
     const rb = document.createElement('button'); rb.className = 'coopB'; rb.id = 'coopRace'; rb.textContent = '🏁 도시 경주';
     rb.disabled = room.phase !== 'play';
     rb.addEventListener('click', () => roomSend({ t: 'race' }));
-    d.appendChild(db); d.appendChild(rb); d.appendChild(fb); H.appendChild(d);
+    const pb = document.createElement('button'); pb.className = 'coopB'; pb.id = 'coopPvp'; pb.textContent = '⚔ pvp';
+    pb.disabled = room.phase !== 'play' || room.players.size < 2;   // 친구가 있어야
+    pb.addEventListener('click', () => roomSend({ t: 'pvp' }));
+    d.appendChild(db); d.appendChild(rb); d.appendChild(pb); d.appendChild(fb); H.appendChild(d);
   } else {
     const M = MAPS[room.map], t = document.createElement('div');
     t.textContent = '🗺 지금 맵: ' + M.icon + ' ' + M.name + ' · 맵과 놀이는 🏠 방장이 골라요';
@@ -6358,7 +6451,7 @@ function frame(now) {
   updateChainSound(dt);
   updateCamera(dt, false);
   if (weather) weather.update(dt);
-  if (state === 'play') { updateChal(dt); updateRace(dt); updateHud(dt); drawMini(); }
+  if (state === 'play') { updateChal(dt); updateRace(dt); updatePvp(); updateHud(dt); drawMini(); }
   updateShots(dt);
   if (room) coopTick();
   if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0) saveNow(); }
