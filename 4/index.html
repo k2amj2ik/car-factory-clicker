@@ -185,6 +185,7 @@
   #shopTabs { display:flex; gap:10px; padding:8px 18px 0; }
   #shopTabs button { font-size:18px; font-weight:900; padding:7px 18px; border-radius:14px; border:3px solid #1f2937; background:#f3f4f6; color:#1f2937; box-shadow:0 4px 0 #1f2937; }
   #shopTabs button.on { background:#fde68a; }
+  .tuneCard .pips { color:#f59e0b; letter-spacing:2px; }
   .upCard .ds { font-size:13px; color:#374151; line-height:1.35; min-height:36px; margin:2px 0; }
   .upCard .buy.off { background:#e5e7eb; }
   .upCard .buy.on { background:#bbf7d0; }
@@ -395,7 +396,7 @@
 <div id="shop" class="hidden">
   <div id="shopBox">
     <div id="shopHead"><b>🛒 상점</b><span id="shopMoney"></span><button id="shopClose">닫기</button></div>
-    <div id="shopTabs"><button id="tabCars" class="on">🚗 탈것</button><button id="tabUps">🔒 비밀 업그레이드</button><button id="tabMods">🧩 모드</button></div>
+    <div id="shopTabs"><button id="tabCars" class="on">🚗 탈것</button><button id="tabTune">🔧 업그레이드</button><button id="tabUps">🔒 비밀 업그레이드</button><button id="tabMods">🧩 모드</button></div>
     <div id="shopMsg"></div>
     <div id="shopList"></div>
   </div>
@@ -487,6 +488,16 @@ let account = null;   // { nick, token, op } — 별명 계정에 들어와 있�
 try { account = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null'); } catch (e) {}
 const saveKey = () => account ? SAVE_KEY + ':' + account.nick : SAVE_KEY;
 let save = { money: 0, sound: true };
+// ---------- 🔧 그냥 업그레이드 (2026-12-08 아이가 고름: 누구나 삼 · 엔진·바디·타이어 · 1단→2단→3단 · 산 차 하나에만) ----------
+const TUNE = {
+  engine: { icon: '🔥', name: '엔진', ds: '최고 속도와 출발 힘이 세져요' },
+  body:   { icon: '🛡', name: '바디', ds: '차가 단단해져서 덜 부서져요' },
+  tire:   { icon: '🛞', name: '타이어', ds: '눈길·얼음에서 덜 미끄러져요' },
+};
+const TUNE_ORDER = ['engine', 'body', 'tire'], TUNE_MAX = 3, TUNE_PRICE = [1000, 3000, 8000];   // 1단·2단·3단 값
+const TUNE_TOP = 0.12, TUNE_ACCEL = 0.2, TUNE_ARMOR = 0.4;   // 한 단마다 최고 속도 +12% · 가속 +20% · 단단함 +40%
+const tuneCarKey = () => player ? player.type : save.current;
+function tuneLv(key, part) { return Math.min(TUNE_MAX, Math.max(0, (((save.tune || {})[key] || {})[part]) | 0)); }
 try { Object.assign(save, JSON.parse(localStorage.getItem(saveKey()) || '{}')); } catch (e) {}
 let saveTimer = 0;
 function writeLocal() { try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (e) {} }
@@ -523,6 +534,8 @@ function mergeSaves(base, mine, theirs) {
   out.missions = mine.missions || theirs.missions || null;
   out.ups = [...new Set([...(theirs.ups || []), ...(mine.ups || [])])];   // ⚡ 산 업그레이드는 모두, 켜고 끈 것은 이 기기 것
   out.upOff = (mine.upOff || []).slice();
+  out.tune = {};   // 🔧 차마다·부품마다 높은 단계
+  for (const sv of [theirs.tune, mine.tune]) for (const k in (sv || {})) { out.tune[k] = out.tune[k] || {}; for (const pt in sv[k]) out.tune[k][pt] = Math.max(out.tune[k][pt] || 0, sv[k][pt] | 0); }
   out.modGone = goneList((Array.isArray(theirs.modGone) ? theirs.modGone : []).concat(Array.isArray(mine.modGone) ? mine.modGone : []));   // 🗑 지운 모드 이름표는 두 기기 것 모두
   const gone = new Set(out.modGone);
   { const mm = new Map(); for (const m of (theirs.mods || []).concat(mine.mods || [])) if (m && m.id && !gone.has(m.id)) mm.set(m.id, m); out.mods = [...mm.values()]; }   // 🧩 모드는 모두 (같은 모드는 이 기기 것, 지운 것은 빼기)
@@ -648,7 +661,7 @@ const craters = [];   // 달 구덩이 {x,z,r,h}
 const MAPS = {
   1: { name: '풀밭·도시', icon: '🌳', ground: 0x6dbb4a, mapBg: '#6dbb4a', sky: 0x9fd3f5, wall: 0xf87171, seed: 7,
        spawn: { x: -12, z: 0, h: -Math.PI / 2 }, crusher: [-60, 70], build: () => buildFields(),
-       grinders: [['spike', -140, -80, 0], ['mixer', -60, -75, 0], ['fan', -168, 110, Math.PI / 2], ['smash', 0, -80, 0]] },
+       grinders: [['spike', -140, -80, 0], ['mixer', -60, -75, 0], ['fan', -168, 110, Math.PI / 2], ['smash', 0, -80, 0], ['roller', -100, -80, 0]] },
   2: { name: '공사장', icon: '🚧', ground: 0xc9a46c, mapBg: '#c9a46c', sky: 0x9fd3f5, wall: 0xf97316, seed: 11,
        spawn: { x: -160, z: -160, h: Math.PI / 4 }, crusher: [60, -60], build: () => buildSite() },
   3: { name: '눈 덮인 마을', icon: '❄️', ground: 0xf8fafc, mapBg: '#eef2f7', sky: 0xcfe0ef, wall: 0x60a5fa, seed: 23,
@@ -662,7 +675,7 @@ const MAPS = {
   // 🛝 놀이터 맵 (2026-12-06 아이가 고름: 운영자가 별명으로 초대한 사람만 · 360도 룹디룹 · 엄청 큰 점프대 · 반 통 길) — 사는 차례(MAP_COUNT)에는 안 들어감
   6: { name: '놀이터 맵', icon: '🛝', ground: 0x9bd770, mapBg: '#9bd770', sky: 0xbfe6ff, wall: 0xa855f7, seed: 61, invite: true,
        spawn: { x: 0, z: -185, h: 0 }, crusher: [-150, -150], build: () => buildPlayground(),
-       grinders: [['spike', -100, -130, 0], ['mixer', -60, -150, 0], ['fan', -110, 118, 0], ['smash', -130, -110, -Math.PI / 2]] },
+       grinders: [['spike', -100, -130, 0], ['mixer', -60, -150, 0], ['fan', -110, 118, 0], ['smash', -130, -110, -Math.PI / 2], ['roller', -20, -130, 0]] },
 };
 const MAP_COUNT = 5;
 const PLAY_MAP = 6;
@@ -940,6 +953,7 @@ function finishProps() {   // 같은 물건끼리 한 번에 그리기
 // ---------- 부수는 기계 (위에서 쾅 누르는 기계) ----------
 // ---------- 🌵🌀🌬 분쇄기 3개 (2026-12-06 아이가 고름: 놀이터 맵 + 풀밭·도시 / 가시구덩이: 빠지면 콕! 바로 부서짐 · 믹서기: 갈아서 조각조각 없앰 · 선풍기: 센 바람으로 날림 + 날개에 닿아도 부서짐) ----------
 const grinders = [];
+const ROLL_R = 1.6, ROLL_GAP = 0.6, ROLL_H = 2.8, ROLL_W = 2 * ROLL_R + ROLL_GAP / 2;   // ⚙ 롤러 반지름 · 두 롤러 사이 · 높이 · 기계 반폭
 const SPIKE_HALF = 4, MIXER_R = 5, FAN_REACH = 45, FAN_PUSH = 34, FAN_BLADE = 3.6, FAN_Y = 4.2;   // 가시구덩이 반폭 · 믹서기 반지름 · 바람 닿는 거리 · 바람 세기 · 선풍기 날개 반지름·높이
 function buildGrinders(list) {
   grinders.length = 0;
@@ -981,6 +995,18 @@ function buildGrinders(list) {
       G.rod = part(grp, new THREE.BoxGeometry(0.5, 1, 0.5), lam(0x6b7280), 0, 0, -1.6);
       G.phase = 'idle'; G.pt = 0; G.cool = 0;
       mapDraw.push({ t: 'rect', x0: x - 3, x1: x + 3, z0: z - 3, z1: z + 3, c: '#f97316', grinder: true });
+    } else if (kind === 'roller') {   // ⚙ 서 있는 톱니 롤러 2개가 맞물려 반대로 빙빙 (앞쪽 = h 방향으로 빨아들여 내보냄)
+      part(grp, new THREE.BoxGeometry(2 * ROLL_W + 1, 0.12, 2 * ROLL_R + 1.2), lam(0x292524), 0, 0.06, 0);
+      for (const sz of [-1, 1]) for (let i = -3; i <= 3; i++) part(grp, new THREE.BoxGeometry(1.0, 0.14, 0.4), lam(i % 2 ? 0xfacc15 : 0x111827), i * 1.0, 0.08, sz * (ROLL_R + 0.4));   // 노랑·검정 줄 (들어가는 쪽·나오는 쪽)
+      G.rollers = [];
+      for (const sd of [-1, 1]) {
+        const r = new THREE.Group(); r.position.set(sd * (ROLL_R + ROLL_GAP / 2), 0, 0); grp.add(r); G.rollers.push(r);
+        part(r, new THREE.CylinderGeometry(ROLL_R * 0.8, ROLL_R * 0.8, ROLL_H, 18), lam(0x52525b), 0, ROLL_H / 2, 0);
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, t = part(r, new THREE.BoxGeometry(0.5, ROLL_H * 0.92, 0.7), lam(0xd4d4d8), Math.cos(a) * ROLL_R * 0.85, ROLL_H / 2, Math.sin(a) * ROLL_R * 0.85); t.rotation.y = -a; }   // 톱니
+        part(r, new THREE.CylinderGeometry(ROLL_R * 0.35, ROLL_R * 0.35, 0.2, 12), lam(0xef4444), 0, ROLL_H + 0.1, 0);
+      }
+      part(grp, new THREE.BoxGeometry(2 * ROLL_W + 0.6, 0.5, 0.6), lam(0xf97316), 0, ROLL_H + 0.45, 0);   // 위 다리
+      mapDraw.push({ t: 'rect', x0: x - ROLL_W, x1: x + ROLL_W, z0: z - ROLL_R, z1: z + ROLL_R, c: '#a8a29e', grinder: true });
     } else if (kind === 'fan') {   // 기둥 + 둥근 망 + 빙빙 도는 날개 3개 (앞쪽 = h 방향으로 바람)
       part(grp, new THREE.BoxGeometry(3, 0.4, 3), lam(0x1f2937), 0, 0.2, -0.8);
       part(grp, new THREE.CylinderGeometry(0.35, 0.45, FAN_Y, 12), lam(0x6b7280), 0, FAN_Y / 2, -0.8);
@@ -1001,13 +1027,13 @@ function grindWreck(car, banner) {   // 기계에 부서짐 (돈은 부수는 �
   if (!car.isPlayer && payable(car)) addMoney(CRUSH_BONUS);
   if (car.isPlayer) showBanner(banner, 2.5);
 }
-function shredCar(car) {   // 🌀 갈아서 조각조각 → 차가 없어짐
-  car.shredded = true;
-  for (const o of [...car.doors, ...car.bumpers]) detach(car, o, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2);
-  for (const w of car.wheels) if (!w.lost) { w.lost = true; detach(car, w.pivot, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2); }
-  for (let i = 0; i < 30; i++) emit(smokePool, car.x, car.y + 0.8, car.z, { color: i % 3 ? 0x9ca3af : car.color || 0xef4444, life: 0.9 + rnd() * 0.5, s0: 0.5, s1: 1.6, a: 0.95, vx: (rnd() - 0.5) * 14, vy: 3 + rnd() * 7, vz: (rnd() - 0.5) * 14 });
+function shredCar(car, banner, ox, oz) {   // 🌀 갈아서 조각조각 → 차가 없어짐 (ox·oz: ⚙ 조각이 우르르 나가는 쪽)
+  car.shredded = true; ox = ox || 0; oz = oz || 0;
+  for (const o of [...car.doors, ...car.bumpers]) detach(car, o, ox * 3 + (rnd() - 0.5) * 2, oz * 3 + (rnd() - 0.5) * 2);
+  for (const w of car.wheels) if (!w.lost) { w.lost = true; detach(car, w.pivot, ox * 3 + (rnd() - 0.5) * 2, oz * 3 + (rnd() - 0.5) * 2); }
+  for (let i = 0; i < 30; i++) emit(smokePool, car.x, car.y + 0.8, car.z, { color: i % 3 ? 0x9ca3af : car.color || 0xef4444, life: 0.9 + rnd() * 0.5, s0: 0.5, s1: 1.6, a: 0.95, vx: (rnd() - 0.5) * 14 + ox * 12, vy: 3 + rnd() * 7, vz: (rnd() - 0.5) * 14 + oz * 12 });
   car.group.visible = false; car.blob.visible = false;
-  if (car.isPlayer) showBanner('🌀 믹서기에 갈려서 조각조각! 새 차가 나와요', 2.5);
+  if (car.isPlayer) showBanner(banner || '🌀 믹서기에 갈려서 조각조각! 새 차가 나와요', 2.5);
   playCrash(30);
 }
 const SMASH_HIT_Y = 1.0, SMASH_DOWN = 0.18, SMASH_UP = 1.0;   // 손바닥이 내려오는 곳 · 내려오는 시간 · 올라가는 시간(초)
@@ -1040,6 +1066,7 @@ function updateGrinders(dt) {
     G.t += dt;
     if (G.kind === 'mixer') G.blades.rotation.y += 9 * dt;
     if (G.kind === 'fan') G.blades.rotation.z -= 12 * dt;
+    if (G.kind === 'roller') { G.rollers[0].rotation.y -= 6 * dt; G.rollers[1].rotation.y += 6 * dt; }   // 항상 빙빙 (맞물려 반대로)
     const fx = Math.sin(G.h), fz = Math.cos(G.h);
     if (G.kind === 'smash') { updateSmash(G, dt, fx, fz); continue; }
     for (const car of cars) {
@@ -1062,6 +1089,17 @@ function updateGrinders(dt) {
             if (car.mixAcc > 0.2) { car.mixAcc = 0; damageCar(car, 22 * car.spec.armor, car.x + (rnd() - 0.5) * 2, car.z + (rnd() - 0.5) * 2, (rnd() - 0.5), (rnd() - 0.5), 18); if (car.isPlayer) playCrash(10); }
             if (car.wrecked && !car.isPlayer && payable(car)) addMoney(CRUSH_BONUS);
           } else { car.mixAcc = (car.mixAcc || 0) + dt; if (car.mixAcc > 0.6) shredCar(car); }
+        }
+      } else if (G.kind === 'roller') {
+        const u = dx * fx + dz * fz, w = -dx * fz + dz * fx;
+        if (Math.abs(u) < ROLL_R + 1.2 && Math.abs(w) < ROLL_W + 0.6 && alt < ROLL_H) {   // 톱니에 걸림 → 가운데로 끌려 들어가 앞쪽으로 지나감
+          const rx = -fz, rz = fx, sp = 5;
+          car.vx = fx * sp - rx * w * 6; car.vz = fz * sp - rz * w * 6; car.w = 0;
+          car.rollAcc = (car.rollAcc || 0) + dt;
+          if (!car.wrecked) {
+            if (car.rollAcc > 0.12) { car.rollAcc = 0; damageCar(car, 30 * car.spec.armor, car.x + rx * (rnd() - 0.5) * 2, car.z + rz * (rnd() - 0.5) * 2, rx * Math.sign(w || 1), rz * Math.sign(w || 1), 20); if (car.isPlayer) playCrash(12); }
+            if (car.wrecked && !car.isPlayer && payable(car)) addMoney(CRUSH_BONUS);
+          } else if (u > -0.3) { car.vx = fx * 14; car.vz = fz * 14; shredCar(car, '⚙ 톱니 롤러에 갈려서 조각조각! 새 차가 나와요', fx, fz); }   // 조각은 반대쪽으로 우르르
         }
       } else if (G.kind === 'fan') {
         const u = dx * fx + dz * fz, w = -dx * fz + dz * fx;   // 앞으로 얼마나 · 옆으로 얼마나
@@ -3096,8 +3134,9 @@ const ICE_KICK = 0.9;       // 빠르게 얼음에 올라서면 뒤가 옆으로
 function onIce(car) { for (const c of ices) if ((car.x - c.x) ** 2 + (car.z - c.z) ** 2 < c.r * c.r) return true; return false; }
 function gripAt(car) {
   let k = car.spec.grip || 1;
-  if (mapGrip < 1 && !car.spec.snow) k *= mapGrip;
-  if (onIce(car)) k = car.spec.iceProof ? 1 : k * ICE_GRIP;   // 눈썰매 자동차는 얼음에서 꽉 붙잡음
+  const tire = car.spec.tire || 0;   // 🔧 타이어 단계
+  if (mapGrip < 1 && !car.spec.snow) k *= mapGrip + (1 - mapGrip) * tire / TUNE_MAX;
+  if (onIce(car)) k = car.spec.iceProof ? 1 : k * (ICE_GRIP + 0.05 * tire);   // 눈썰매 자동차는 얼음에서 꽉 붙잡음
   return k;
 }
 // ---------- 🪽 날개가 부러지면 추락 (2026-12-06 아이가 고름: 부서짐 50% 또는 날다가 건물에 세게 부딪히면 / 빙글빙글 돌며 추락 → 땅에 닿으면 콰광) ----------
@@ -4485,6 +4524,10 @@ function canUpgrade() { return !!(typeof account !== 'undefined' && account && (
 function upOn(k) { return canUpgrade() && hasUp(k) && !(save.upOff || []).includes(k); }
 function carSpec(type) {   // 내 차 = 탈것 + 켜 둔 업그레이드
   const base = VEHICLES[type], sp = Object.assign({}, base);
+  { const e = tuneLv(type, 'engine'), bd = tuneLv(type, 'body'), t = tuneLv(type, 'tire');   // 🔧 이 차에 올린 단계
+    if (e) { sp.top = base.top * (1 + TUNE_TOP * e); sp.accel = base.accel * (1 + TUNE_ACCEL * e); }
+    if (bd) sp.armor = base.armor * (1 + TUNE_ARMOR * bd);
+    if (t) sp.tire = t; }
   if (upOn('gun')) sp.gun = true;
   if (upOn('bomb')) sp.bomb = true;
   if (upOn('wing') && !base.fly && !base.plane) { sp.jet = true; sp.wing = true; }   // 🪽 로켓처럼 ⬆를 누르면 날기 (연료 걱정 없음), 하늘 자동차는 원래 남
@@ -4528,6 +4571,37 @@ function buyUp(k) {
   playCrash(10);
   return true;
 }
+function buyTune(part) {   // 🔧 지금 타는 차의 엔진·바디·타이어 한 단 올리기
+  const key = tuneCarKey(), u = TUNE[part];
+  if (!u || !VEHICLES[key]) return false;
+  const lv = tuneLv(key, part);
+  if (lv >= TUNE_MAX || save.money < TUNE_PRICE[lv]) return false;
+  save.money -= TUNE_PRICE[lv];
+  save.tune = Object.assign({}, save.tune || {}); save.tune[key] = Object.assign({}, save.tune[key] || {}, { [part]: lv + 1 });
+  saveNow(); applyUps();
+  if (shopOpen) renderShop();
+  $('shopMsg').textContent = '🎉 ' + VEHICLES[key].name + ' ' + u.icon + ' ' + u.name + ' ' + (lv + 1) + '단!' + (lv + 1 === TUNE_MAX ? ' 최고 단계예요' : '');
+  playCrash(10);
+  return true;
+}
+function tuneCard(key, part) {
+  const u = TUNE[part], lv = tuneLv(key, part), card = document.createElement('div'); card.className = 'card upCard tuneCard'; card.dataset.part = part;
+  card.innerHTML = '<div class="ic">' + u.icon + '</div><div class="nm">' + u.name + '</div><div class="ds">' + u.ds + '</div>' +
+    '<div class="st"><span class="pips">' + '●'.repeat(lv) + '○'.repeat(TUNE_MAX - lv) + '</span> 지금 <b>' + lv + '단</b> / 3단</div>';
+  const btn = document.createElement('button'); btn.className = 'buy';
+  if (lv >= TUNE_MAX) { btn.textContent = '최고 단계 ✓'; btn.disabled = true; btn.classList.add('on'); }
+  else if (save.money >= TUNE_PRICE[lv]) { btn.textContent = (lv + 1) + '단 올리기 · ' + won(TUNE_PRICE[lv]); btn.addEventListener('click', () => buyTune(part)); }
+  else { btn.textContent = (lv + 1) + '단: ' + won(TUNE_PRICE[lv] - Math.floor(save.money)) + ' 더 모으기'; btn.disabled = true; btn.classList.add('need'); }
+  card.appendChild(btn);
+  return card;
+}
+function renderTuneTab(list) {
+  const key = tuneCarKey(), v = VEHICLES[key];
+  const head = document.createElement('div'); head.className = 'shopSec';
+  head.textContent = '🔧 지금 타는 차: ' + (v ? v.icon + ' ' + v.name : '없음') + ' — 다른 차는 그 차를 타고 와서 올려요';
+  list.appendChild(head);
+  if (v) for (const part of TUNE_ORDER) list.appendChild(tuneCard(key, part));
+}
 function setUpOn(k, on) {
   if (!canUpgrade() || !hasUp(k)) return;
   save.upOff = (save.upOff || []).filter(x => x !== k); if (!on) save.upOff.push(k);
@@ -4550,9 +4624,10 @@ function upCard(k) {
   return card;
 }
 var shopTab = 'cars';
-function setShopTab(t) { shopTab = t; $('tabUps').textContent = canUpgrade() ? '🔐 비밀 업그레이드' : '🔒 비밀 업그레이드'; $('tabCars').classList.toggle('on', t === 'cars'); $('tabUps').classList.toggle('on', t === 'ups'); $('tabMods').classList.toggle('on', t === 'mods'); $('shopMsg').textContent = ''; renderShop(); if (t === 'mods') loadModShop(); }
+function setShopTab(t) { shopTab = t; $('tabUps').textContent = canUpgrade() ? '🔐 비밀 업그레이드' : '🔒 비밀 업그레이드'; $('tabCars').classList.toggle('on', t === 'cars'); $('tabTune').classList.toggle('on', t === 'tune'); $('tabUps').classList.toggle('on', t === 'ups'); $('tabMods').classList.toggle('on', t === 'mods'); $('shopMsg').textContent = ''; renderShop(); if (t === 'mods') loadModShop(); }
 $('tabCars').addEventListener('click', () => setShopTab('cars'));
 $('tabUps').addEventListener('click', () => setShopTab('ups'));
+$('tabTune').addEventListener('click', () => setShopTab('tune'));
 $('tabMods').addEventListener('click', () => setShopTab('mods'));
 function won(n) { return Math.floor(n).toLocaleString('ko-KR') + '원'; }
 function shopCard(key) {
@@ -4678,6 +4753,7 @@ function renderShop() {
     if (!canUpgrade()) { const d = document.createElement('div'); d.className = 'shopLock'; d.textContent = '🔒 비밀 업그레이드는 👑 운영자가 열어 줘야 해요. 운영자에게 별명을 알려 주세요!' + (account ? '' : ' (먼저 별명으로 들어가야 해요)'); list.appendChild(d); return; }
     for (const k of UP_ORDER) list.appendChild(upCard(k)); return;
   }   // ⚡ 업그레이드 칸
+  if (shopTab === 'tune') { renderTuneTab(list); return; }   // 🔧 그냥 업그레이드 칸
   if (shopTab === 'mods') { renderModsTab(list); return; }   // 🧩 모드 칸
   if (account && account.op) list.appendChild(opBox());
   for (let n = 1; n <= MAP_COUNT; n++) {
