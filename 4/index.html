@@ -170,6 +170,10 @@
   #opInviteList, #opSecretList, #opModList { flex-basis:100%; font-size:15px; color:#92400e; }
   .opModRow { margin:4px 0; } .opModRow button { font-size:14px !important; padding:3px 8px !important; margin-left:4px; }
   .card .modShare { margin-top:6px; color:#6b21a8; }
+  #modDelBox { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fae8ff; border:3px solid #a855f7; border-radius:16px; padding:8px 12px; font-weight:800; font-size:16px; color:#581c87; }
+  #modDelBox .q { flex-basis:100%; }
+  #modDelBox button { font-size:15px; font-weight:800; padding:6px 10px; border-radius:10px; border:3px solid #1f2937; background:#fff; color:#1f2937; }
+  #modDelBox button.yes { background:#e9d5ff; }
   .card .shareBtn { margin-top:4px; font-size:14px; font-weight:800; padding:5px 8px; border-radius:10px; border:3px solid #1f2937; background:#e9d5ff; color:#1f2937; }
   .mapb.play { background:#ede9fe; }
   .mapb.mod { background:#fce7f3; }
@@ -4758,10 +4762,34 @@ function closeShop() {
 // ---------- 🧩 모드 칸 (상점) + 모드 만들기 화면 ----------
 function modDotStyle(c) { return 'background:#' + c.toString(16).padStart(6, '0'); }
 let modDelAsk = null;   // 지우기는 두 번 눌러야 (실수로 안 지워지게)
+let modDelStore = null;   // 📦 창고에도 올린 모드를 지웠을 때: 창고에서도 내릴지 물어봄 {id, name, status, buys}
+function askStoreAfterDelete(kind, m) {   // 지운 모드가 창고에 올라가 있으면 물어볼 준비 (산 친구들 것은 그대로)
+  const st = account && !m.from && modMine[kind + ':' + m.id];
+  if (st && st.id) modDelStore = { id: st.id, name: m.name, status: st.status, buys: st.buys || 0 };   // 안 올린 모드를 지우면 앞의 물음은 그대로
+}
+async function storeRemoveMine(yes) {
+  const q = modDelStore; modDelStore = null; if (!q) return;
+  if (!yes) { $('shopMsg').textContent = '📦 창고에는 그대로 두었어요'; renderShop(); return; }
+  $('shopMsg').textContent = '📦 창고에서 내리는 중…'; renderShop();
+  const j = await api('/mods/remove?game=' + GAME, { method: 'POST', body: JSON.stringify({ id: q.id }) }).catch(() => ({}));
+  if (j.status === 401) { $('shopMsg').textContent = '👤 다시 들어와 주세요 (별명으로 저장하기)'; return; }
+  $('shopMsg').textContent = j.ok || j.status === 404 ? '🗑 「' + q.name + '」 창고에서도 내렸어요' : '😢 ' + (j.error || '인터넷이 안 돼서 못 내렸어요');
+  if (!j.ok && j.status !== 404) modDelStore = q;   // 못 내렸으면 다시 물어봄
+  loadModShop(true);
+}
 function renderModsTab(list) {
   const info = document.createElement('div'); info.className = 'shopLock open';
   info.textContent = '🧩 나만의 차와 맵을 만들어요! 차는 산 탈것 모양으로 색·크기·바퀴·총을 고르고(속도·튼튼함은 그 모양 그대로), 맵은 바닥·하늘·중력을 고르고 점프대·얼음을 놓아요';
   list.appendChild(info);
+  if (modDelStore) {   // 📦 지운 모드가 창고에 있으면: 창고에서도 내릴까?
+    const q = modDelStore, box = document.createElement('div'); box.id = 'modDelBox';
+    const t = document.createElement('div'); t.className = 'q';
+    t.textContent = '📦 지운 「' + q.name + '」은(는) ' + (q.status === 'ok' ? '모드 창고에 올라가 있어요' + (q.buys ? ' (산 친구 ' + q.buys + '명 — 친구들 것은 그대로 남아요)' : '') : q.status === 'wait' ? '모드 창고에 올려서 👑 확인을 기다리고 있어요' : '모드 창고에 올렸었어요 (👑가 안 된다고 한 것)') + '. 창고에서도 내릴까요?';
+    box.appendChild(t);
+    const y = document.createElement('button'); y.className = 'yes'; y.textContent = '🗑 창고에서도 내리기'; y.addEventListener('click', () => storeRemoveMine(true));
+    const n = document.createElement('button'); n.textContent = '창고엔 두기'; n.addEventListener('click', () => storeRemoveMine(false));
+    box.appendChild(y); box.appendChild(n); list.appendChild(box);
+  }
   if (account && account.op) {   // 👑 운영자: 올라온 모드 확인 (OK한 것만 창고에 보임)
     const ob = document.createElement('div'); ob.id = 'opBox';
     const t = document.createElement('b'); t.textContent = '👑 모드 확인'; ob.appendChild(t);
@@ -4783,7 +4811,7 @@ function renderModsTab(list) {
     const row = document.createElement('div'); row.className = 'modBtns';
     const ed = document.createElement('button'); ed.textContent = '✏️ 고치기'; ed.addEventListener('click', () => openModEdit(m)); row.appendChild(ed);
     const del = document.createElement('button'); del.textContent = modDelAsk === m.id ? '정말 지울까요?' : '🗑 지우기';
-    del.addEventListener('click', () => { if (modDelAsk !== m.id) { modDelAsk = m.id; renderShop(); return; } modDelAsk = null; deleteMod(m.id); });
+    del.addEventListener('click', () => { if (modDelAsk !== m.id) { modDelAsk = m.id; renderShop(); return; } modDelAsk = null; askStoreAfterDelete('car', m); deleteMod(m.id); });
     row.appendChild(del); card.appendChild(row);
     card.appendChild(modShareRow('car', m));
     list.appendChild(card);
@@ -4809,7 +4837,7 @@ function renderModsTab(list) {
     const row = document.createElement('div'); row.className = 'modBtns';
     const ed = document.createElement('button'); ed.textContent = '✏️ 고치기'; ed.addEventListener('click', () => openMapModEdit(m)); row.appendChild(ed);
     const del = document.createElement('button'); del.textContent = modDelAsk === m.id ? '정말 지울까요?' : '🗑 지우기';
-    del.addEventListener('click', () => { if (modDelAsk !== m.id) { modDelAsk = m.id; renderShop(); return; } modDelAsk = null; deleteMapMod(m.id); });
+    del.addEventListener('click', () => { if (modDelAsk !== m.id) { modDelAsk = m.id; renderShop(); return; } modDelAsk = null; askStoreAfterDelete('map', m); deleteMapMod(m.id); });
     row.appendChild(del); card.appendChild(row); card.appendChild(modShareRow('map', m)); list.appendChild(card);
   }
   const nm = document.createElement('div'); nm.className = 'card newMod';
