@@ -2683,6 +2683,7 @@ function disposeTree(o) {
 function removeCar(car) {
   scene.remove(car.group); scene.remove(car.blob);
   disposeTree(car.group);
+  if (car.lod) { scene.remove(car.lod); disposeTree(car.lod); car.lod = null; }   // 🐇 멀리서 보이는 상자도 같이
   const i = cars.indexOf(car); if (i >= 0) cars.splice(i, 1);
 }
 
@@ -3617,6 +3618,46 @@ function syncCar(car, dt) {
   car.blob.position.set(car.x, groundAt(car.x, car.z) + 0.04, car.z);
   car.blob.rotation.y = car.h;
   car.blob.material.opacity = 0.28 * Math.max(0.2, 1 - (car.y - groundAt(car.x, car.z)) / 8);
+}
+
+// ---------- 🐇 멀리 있는 차는 상자 하나로 (2026-12-10 랙: 차 한 대 = 조각 28개 = 그리기 28번, 맵 4는 한 장면 578번 중 523번이 차) ----------
+const LOD_NEAR = 70, LOD_GAP = 6;   // 이만큼(m)보다 멀면 상자 (돌아올 땐 70m, 나갈 땐 76m — 경계에서 깜빡이지 않게)
+function lodBox(car) {   // 차 모양을 감싸는 상자 2개(몸통·위칸)를 한 조각으로 — 그리기 1번
+  const g = car.group; g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(), box = new THREE.Box3(), bb = new THREE.Box3(), M = new THREE.Matrix4();
+  g.traverse(m => { if (!m.isMesh || !m.visible) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bb.copy(m.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, m.matrixWorld)); box.union(bb); });
+  if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -2), new THREE.Vector3(1, 1.5, 2));
+  const sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), hb = sz.y * 0.55;
+  const a = new THREE.BoxGeometry(sz.x, hb, sz.z).translate(c.x, box.min.y + hb / 2, c.z).toNonIndexed();
+  const t = new THREE.BoxGeometry(sz.x * 0.85, sz.y - hb, sz.z * 0.55).translate(c.x, box.min.y + hb + (sz.y - hb) / 2, c.z).toNonIndexed();
+  const geo = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal']) geo.setAttribute(k, new THREE.Float32BufferAttribute([...a.attributes[k].array, ...t.attributes[k].array], 3));
+  a.dispose(); t.dispose();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: car.color || 0x9ca3af }));
+  mesh.rotation.order = 'YXZ'; mesh.visible = false; scene.add(mesh);
+  return mesh;
+}
+function carLod(car) {   // 2 = 자세히 · 1 = 상자 · 0 = 안 그림(안개 너머). 내 차·갈려서 숨긴 차는 건드리지 않음
+  if (car.isPlayer || car.shredded) {
+    if (car.lod) car.lod.visible = false;
+    if (car.isPlayer && car.lodHid) { car.group.visible = true; car.blob.visible = true; }
+    car.lodHid = false; car.lodState = 2; return;
+  }
+  const d = Math.hypot(car.x - camera.position.x, car.z - camera.position.z), cur = car.lodState || 2;
+  const far = scene.fog ? scene.fog.far + 15 : 1e9;
+  const want = d > far ? 0 : d > LOD_NEAR + (cur === 2 ? LOD_GAP : 0) ? 1 : 2;
+  car.lodState = want;
+  if (want === 2) {
+    if (car.lodHid) { car.group.visible = true; car.blob.visible = true; car.lodHid = false; }
+    if (car.lod) car.lod.visible = false;
+    return;
+  }
+  if (!car.lodHid) { car.group.visible = false; car.blob.visible = false; car.lodHid = true; }
+  if (want === 0) { if (car.lod) car.lod.visible = false; return; }
+  if (!car.lod) car.lod = lodBox(car);
+  const L = car.lod, g = car.group;
+  L.visible = true; L.position.copy(g.position); L.rotation.copy(g.rotation); L.scale.copy(g.scale);
+  const col = car.wrecked ? 0x44403c : car.color || 0x9ca3af; if (L.userData.col !== col) { L.material.color.setHex(col); L.userData.col = col; }
 }
 
 // 부서진 차에서 연기·불
@@ -6735,6 +6776,7 @@ function frame(now) {
     if (c.remote) followRemote(c, dt);
     syncCar(c, dt);
     if (c.remote) { c.group.rotation.x = c.target.p; c.group.rotation.z = c.target.r; }
+    carLod(c);   // 🐇 멀면 상자
     carEffects(c, dt);
   }
   if (player.wrecked && playerWreckT > 0) {
@@ -6769,8 +6811,26 @@ function frame(now) {
   modLast = now;
 }
 let modLast = performance.now();
+// 🐇 처음 쓸 때 끊김 막기 (2026-12-10 랙: 첫 미사일 15~21ms·첫 핵폭탄 31ms·첫 총알은 그림 재료 2개를 그 자리에서 만듦)
+// 시작 화면(제목 글자판)에 가려 있는 동안 카메라 앞에 한 번씩 놓고 그린 뒤 숨겨 둠 — 재료를 버리면 준비해 둔 것도 같이 버려져서 안 버림
+let warmed = false;
+function warmUp() {
+  if (warmed || !player) return; warmed = true;
+  const d = new THREE.Vector3(); camera.getWorldDirection(d);
+  const x = camera.position.x + d.x * 8, y = camera.position.y + d.y * 8, z = camera.position.z + d.z * 8;
+  const s1 = addShot(x, y, z, 0, 0, true, 0), b1 = addBomb(x + 1, y, z, 0, 0, 0, true), m1 = addMissile(x - 1, y, z, 0, 0, 1, null, true), f1 = addFlare(x, y + 1, z, 0, 0, 0);
+  const nm = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshLambertMaterial({ color: 0xfdba74, emissive: 0x7c2d12, transparent: true, opacity: 0.95 }));
+  nm.position.set(x, y - 1, z); scene.add(nm);
+  emit(firePool, x, y, z, { color: 0xf97316, life: 1, s0: 1, s1: 1, a: 0.9 }); emit(smokePool, x, y, z, { color: 0x9ca3af, life: 1, s0: 1, s1: 1, a: 0.9 });
+  renderer.render(scene, camera);
+  const keep = new THREE.Group(); keep.visible = false; scene.add(keep);   // 숨겨 둔 보관함 (맵을 바꿔도 안 치움)
+  for (const [arr, o] of [[shots, s1], [bombs, b1], [missiles, m1], [flares, f1]]) { arr.splice(arr.indexOf(o), 1); o.mesh.parent.remove(o.mesh); keep.add(o.mesh); }
+  scene.remove(nm); keep.add(nm);
+  for (const P of [firePool, smokePool]) P.arr[(P.i - 1) % P.arr.length].visible = false;
+}
 updateCamera(0, true);
 requestAnimationFrame(frame);
+setTimeout(warmUp, 300);
 syncOnStart();   // 별명으로 들어와 있으면 서버 기록과 맞추기
 </script>
 </body>
