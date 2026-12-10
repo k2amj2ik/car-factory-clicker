@@ -1662,7 +1662,7 @@ function addCrater(x, z, r, h) {
   craters.push({ x, z, r, h });
   mapDraw.push({ t: 'ring', x, z, r, c: '#4b5563' });
 }
-function makeSpaceSky() {   // 별 + 지구 (카메라를 따라다녀서 언제나 멀리 보임)
+function makeSpaceSky(noEarth) {   // 별 + 지구 (카메라를 따라다녀서 언제나 멀리 보임) — 🧩 맵 모드 ⭐ 별은 지구 없이
   const g = new THREE.Group();
   const N = 900, arr = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
@@ -1672,6 +1672,7 @@ function makeSpaceSky() {   // 별 + 지구 (카메라를 따라다녀서 언제
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false }));
   stars.frustumCulled = false; g.add(stars);
+  if (noEarth) { g.userData.keep = true; world.add(g); weather = { update() { g.position.copy(camera.position); } }; return; }
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const e = c.getContext('2d');
   e.fillStyle = '#1d4ed8'; e.fillRect(0, 0, 256, 128);
@@ -1689,6 +1690,10 @@ function buildModMap(m) {
   for (const r of m.ramps) addRamp(r[0], r[1], r[2] * Math.PI / 4, 16, 9, 4.5);
   for (const q of m.ices) addIce(q[0], q[1], 15);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; addProp('cone', Math.cos(a) * 30, Math.sin(a) * 30, 0xf97316); }   // 가운데 고깔 동그라미
+  for (const q of m.hills || []) addHill(q[0], q[1], MAP_HILL_R, MAP_HILL_H);   // ⛰
+  (m.blds || []).forEach((q, i) => addBuilding(q[0], q[1], MAP_BLD_W, MAP_BLD_W, mapBldH(i), i));   // 🏢
+  for (const q of m.loops || []) addLoop(q[0], q[1], q[2] * Math.PI / 4, 7, 7);   // 🎢 (시속 약 95km 넘게 들어가야 한 바퀴)
+  if (m.wx === 1) makeSnowfall(); else if (m.wx === 2) makeSpaceSky(true);   // ❄ 눈 · ⭐ 별 (지구 없이)
 }
 function buildMoon() {
   makeSpaceSky();
@@ -1965,22 +1970,28 @@ function modWingOk() { return save.owned.includes('rocket') || (save.ups || []).
 function modBombOk() { return (save.ups || []).includes('bomb'); }
 function modTopMax() { let t = 0, k0 = 'car'; for (const k of modBases()) if (VEHICLES[k].top > t) { t = VEHICLES[k].top; k0 = k; } return { top: Math.round(t), key: k0 }; }   // 산 탈것 중 가장 빠른 차
 function modSpdMin(base) { return Math.max(5, Math.round(VEHICLES[base].top * 0.4)); }
+// 🛡🎯💨 (2026-12-10 아이가 고름) 튼튼함은 모양의 절반부터 산 탈것 중 가장 튼튼한 차까지 · 미사일·연막은 그 업그레이드를 산 사람만 (총·날개·폭탄과 같은 규칙)
+function modArmMax() { let a = 0; for (const k of modBases()) a = Math.max(a, VEHICLES[k].armor || 0); return Math.round(a * 10); }   // 튼튼함은 10배 정수로 저장 (트럭 2.2 → 22)
+function modArmMin(base) { return Math.max(1, Math.round(VEHICLES[base].armor * 5)); }
+function modMissileOk() { return (save.ups || []).includes('missile'); }
+function modFlareOk() { return (save.ups || []).includes('flare'); }
 function modAccelMax() { let a = 0; for (const k of modBases()) a = Math.max(a, VEHICLES[k].accel || 0); return a; }
 function modSpec(m) {
   const base = VEHICLES[m.base], s = MOD_SIZES[m.size][0], sp = Object.assign({}, base);
   const mul = a => Array.isArray(a) ? a.map(x => x * s) : a * s;
   for (const f of ['circles', 'r', 'height', 'seat', 'eye', 'look', 'cam', 'hood', 'blob']) if (base[f] != null) sp[f] = mul(base[f]);
   delete sp.map; delete sp.retired;
+  if (m.arm) sp.armor = m.arm / 10;   // 🛡 고른 튼튼함
   if (m.spd) { const r = m.spd / base.top; sp.top = m.spd; sp.accel = Math.min(base.accel * r, Math.max(base.accel, modAccelMax())); }   // ⚡ 고른 속도 (빨라지는 힘도 같이, 산 차 중 가장 센 힘까지)
   return Object.assign(sp, { name: m.name, icon: '🧩', price: 0, color: m.color, mod: m.id, modBase: m.base, modScale: s, modWheels: m.wheels, gun: !!(base.gun || m.gun),
-    modWing: !!m.wing && !base.fly && !base.plane, modBomb: !!m.bomb, modTune: m.tune ? Object.assign({}, m.tune) : null });
+    modWing: !!m.wing && !base.fly && !base.plane, modBomb: !!m.bomb, modMissile: !!m.missile, modFlare: !!m.flare, modTune: m.tune ? Object.assign({}, m.tune) : null });
 }
 // 💰 친구가 살 때 값 — 1,500원부터, 달수록 계속 더해짐(최고 없음, 2026-12-08 엄마 결정. 처음엔 1,500~3,000원이었음)
-const MOD_PRICE_BASE = 1500, MOD_PRICE_PART = { top: 40, armor: 500, gun: 1500, wing: 2500, bomb: 3000, big: 300, wheel: 100, tune: 300 };   // tune = 🔧 한 단마다
+const MOD_PRICE_BASE = 1500, MOD_PRICE_PART = { top: 40, armor: 500, gun: 1500, wing: 2500, bomb: 3000, big: 300, wheel: 100, tune: 300, missile: 4000, flare: 2500 };   // tune = 🔧 한 단마다
 const modTuneSum = m => m.tune ? TUNE_ORDER.reduce((a, p) => a + (m.tune[p] | 0), 0) : 0;   // 빠른 만큼(1m/초마다)·튼튼한 만큼·부품마다
 function modPrice(m) {
   const b = VEHICLES[m.base]; if (!b) return MOD_PRICE_BASE; const P = MOD_PRICE_PART;
-  const v = MOD_PRICE_BASE + Math.max(0, (m.spd || b.top) - 12) * P.top + Math.max(0, b.armor - 0.3) * P.armor + (m.gun && !b.gun ? P.gun : 0) + (m.wing ? P.wing : 0) + (m.bomb ? P.bomb : 0) + (m.size === 2 ? P.big : 0) + m.wheels * P.wheel + modTuneSum(m) * P.tune;
+  const v = MOD_PRICE_BASE + Math.max(0, (m.spd || b.top) - 12) * P.top + Math.max(0, (m.arm ? m.arm / 10 : b.armor) - 0.3) * P.armor + (m.gun && !b.gun ? P.gun : 0) + (m.wing ? P.wing : 0) + (m.bomb ? P.bomb : 0) + (m.missile ? P.missile : 0) + (m.flare ? P.flare : 0) + (m.size === 2 ? P.big : 0) + m.wheels * P.wheel + modTuneSum(m) * P.tune;
   return Math.round(v / 100) * 100;
 }
 const modFrom = m => (typeof m.from === 'string' && m.from ? { from: m.from.slice(0, 10) } : {});   // 📦 창고에서 산 모드: 만든 사람
@@ -1999,6 +2010,12 @@ function modExtras(m, loose) {   // ⚡ 속도·💥 총·🪽 날개·💣 폭�
   if (spd) o.spd = spd;
   if (m.wing && !b.fly && !b.plane && (loose || modWingOk())) o.wing = true;
   if (m.bomb && (loose || modBombOk())) o.bomb = true;
+  if (m.missile && (loose || modMissileOk())) o.missile = true;   // 🎯
+  if (m.flare && (loose || modFlareOk())) o.flare = true;         // 💨
+  if (Number.isInteger(m.arm)) {   // 🛡 (내 모드는 산 탈것 중 가장 튼튼한 차까지)
+    const b0 = Math.round(b.armor * 10), arm = Math.max(modArmMin(m.base), Math.min(loose ? 1000 : Math.max(b0, modArmMax()), m.arm));
+    if (arm !== b0) o.arm = arm;
+  }
   if (m.tune && typeof m.tune === 'object') {   // 🔧 엔진·바디·타이어 (내 모드는 올려 본 단계까지)
     const T = {};
     for (const p of TUNE_ORDER) { const v = m.tune[p]; if (Number.isInteger(v) && v >= 1 && v <= TUNE_MAX && (loose || v <= modTuneMax(p))) T[p] = v; }
@@ -2012,6 +2029,9 @@ function modNeed(m) {   // 📦 친구 모드를 사려면 먼저 있어야 하�
   if (m.gun && !b.gun && !modGunOk()) return '탱크를 사야 총 모드를 살 수 있어요';
   if (m.wing && !modWingOk()) return '로켓 자동차나 🪽 날개가 있어야 해요';
   if (m.bomb && !modBombOk()) return '💣 폭탄 업그레이드가 있어야 해요';
+  if (m.missile && !modMissileOk()) return '🎯 격추 미사일 업그레이드가 있어야 해요';
+  if (m.flare && !modFlareOk()) return '💨 반짝이 연막 업그레이드가 있어야 해요';
+  if (m.arm && m.arm > Math.max(Math.round(b.armor * 10), modArmMax())) return '더 튼튼한 차를 먼저 사기';
   if (m.spd && m.spd > Math.max(Math.round(b.top), modTopMax().top)) return Math.round(m.spd * 3.6) + 'km/h 차를 먼저 사기';
   for (const p of TUNE_ORDER) { const v = m.tune ? m.tune[p] | 0 : 0; if (v > modTuneMax(p)) return '🔧 ' + TUNE[p].name + ' ' + v + '단을 먼저 올려 봐야 해요'; }
   return '';
@@ -2032,6 +2052,11 @@ const MAP_GRINDER_DIR = [false, false, true, true, true];   // 방향이 있는 
 const MAP_CAR_MAX = 10, MAP_CARS = [['car'], ['truck'], ['bus'], ['tank'], ['dump']];
 const MAP_CAR_COLORS = [0xdc2626, 0x2563eb, 0x16a34a, 0xfacc15, 0x9333ea, 0xec4899, 0xf97316, 0x111827, 0x0891b2, 0x84cc16];
 const ROAM_R = 14, ROAM_SPEED = 9;   // 돌아다니는 차: 놓은 자리 둘레 동그라미(반지름 m) · 빠르기(m/초, 약 32km/h)
+// ⛰🏢🎢❄ (2026-12-10 아이가 고름) 언덕 4개·건물 8개·룹디룹 2개까지 + 날씨 hills:[[x,z]] blds:[[x,z]] loops:[[x,z,방향0~7]] wx 0 맑음·1 눈·2 별
+const MAP_HILL_MAX = 4, MAP_BLD_MAX = 8, MAP_LOOP_MAX = 2, MAP_WX = ['맑음', '❄ 눈', '⭐ 별'];
+const MAP_HILL_R = 22, MAP_HILL_H = 4.5, MAP_BLD_W = 14;
+function mapBigSpot(x, z, m) { return mapModSpot(x, z) && Math.hypot(x - MAP_SPAWN.x, z - MAP_SPAWN.z) > 40 && Math.hypot(x - MAP_CRUSHER[0], z - MAP_CRUSHER[1]) > 34 && Math.abs(x) <= MAP_EDGE - m && Math.abs(z) <= MAP_EDGE - m; }
+const mapBldH = i => 12 + (i * 7) % 22;   // 건물 높이는 차례마다 조금씩 다르게
 function mapGrinderSpot(x, z) { return mapModSpot(x, z) && Math.hypot(x - MAP_SPAWN.x, z - MAP_SPAWN.z) > 40 && Math.hypot(x - MAP_CRUSHER[0], z - MAP_CRUSHER[1]) > 28 && Math.abs(x) <= MAP_EDGE - 8 && Math.abs(z) <= MAP_EDGE - 8; }
 const MAP_GROUNDS = [[0x6dbb4a, '풀'], [0xc9a46c, '흙'], [0xf8fafc, '눈'], [0xe8d28a, '모래'], [0x9ca3af, '돌'], [0xa78bfa, '보라'], [0xf9a8d4, '분홍'], [0x60a5fa, '파랑'], [0x374151, '까만']];
 const MAP_SKIES = [[0x9fd3f5, '맑음'], [0xcfe0ef, '흐림'], [0xfdba74, '노을'], [0xf9a8d4, '분홍'], [0x6d28d9, '보라 밤'], [0x04050c, '우주']];
@@ -2052,10 +2077,14 @@ function cleanMapMod(m, roomCopy) {   // 저장된(또는 친구가 보낸) 맵 
     grinders: (Array.isArray(m.grinders) ? m.grinders : []).filter(p => Array.isArray(p) && p.length === 4 && p.every(v => Number.isInteger(v)) && p[0] >= 0 && p[0] < MAP_GRINDERS.length && mapGrinderSpot(p[1], p[2]))
       .slice(0, MAP_GRINDER_MAX).map(p => [p[0], p[1], p[2], ((p[3] % 8) + 8) % 8]),
     cars: (Array.isArray(m.cars) ? m.cars : []).filter(p => Array.isArray(p) && p.length === 4 && p.every(v => Number.isInteger(v)) && p[0] >= 0 && p[0] < MAP_CARS.length && (p[3] === 0 || p[3] === 1) && mapModSpot(p[1], p[2]))
-      .slice(0, MAP_CAR_MAX).map(p => p.slice()) };
+      .slice(0, MAP_CAR_MAX).map(p => p.slice()),
+    hills: (Array.isArray(m.hills) ? m.hills : []).filter(p => Array.isArray(p) && p.length === 2 && p.every(v => Number.isInteger(v)) && mapBigSpot(p[0], p[1], 20)).slice(0, MAP_HILL_MAX).map(p => p.slice()),
+    blds: (Array.isArray(m.blds) ? m.blds : []).filter(p => Array.isArray(p) && p.length === 2 && p.every(v => Number.isInteger(v)) && mapBigSpot(p[0], p[1], 10)).slice(0, MAP_BLD_MAX).map(p => p.slice()),
+    loops: (Array.isArray(m.loops) ? m.loops : []).filter(p => Array.isArray(p) && p.length === 3 && p.every(v => Number.isInteger(v)) && mapBigSpot(p[0], p[1], 18)).slice(0, MAP_LOOP_MAX).map(p => [p[0], p[1], ((p[2] % 8) + 8) % 8]),
+    wx: int(m.wx, 0, MAP_WX.length - 1, 0) };
 }
 function mapModSpec(m) {
-  const sky = MAP_SKIES[m.sky][0], dark = m.sky >= 4;
+  const night = m.wx === 2, sky = night ? 0x0b1026 : MAP_SKIES[m.sky][0], dark = m.sky >= 4 || night;   // ⭐ 별 = 밤하늘
   return { name: m.name, icon: '🧩', ground: MAP_GROUNDS[m.ground][0], mapBg: hex6(MAP_GROUNDS[m.ground][0]), sky, wall: 0xa855f7, seed: 71,
     light: dark ? [0.4, 0.85] : undefined, fog: dark ? [200, 600] : undefined, gravity: MAP_GRAVS[m.grav][0],
     spawn: MAP_SPAWN, crusher: MAP_CRUSHER, build: () => buildModMap(m), mod: m.id || 'room',
@@ -2063,14 +2092,14 @@ function mapModSpec(m) {
     cars: (m.cars || []).map(q => [MAP_CARS[q[0]][0], q[1], q[2], q[3]]) };
 }
 function mapModPrice(m) {   // 💰 친구가 살 때 1,500원부터 — 점프대 150·얼음 120·분쇄기 600·특별한 중력 500씩 더함 (최고 없음)
-  return Math.round((MOD_PRICE_BASE + m.ramps.length * 150 + m.ices.length * 120 + (m.grinders || []).length * 600 + (m.cars || []).length * 100 + (m.grav !== 1 ? 500 : 0)) / 100) * 100;   // 100원 단위 (서버도 100원 단위로 받음)
+  return Math.round((MOD_PRICE_BASE + m.ramps.length * 150 + m.ices.length * 120 + (m.grinders || []).length * 600 + (m.cars || []).length * 100 + (m.grav !== 1 ? 500 : 0) + (m.hills || []).length * 300 + (m.blds || []).length * 200 + (m.loops || []).length * 800 + (m.wx ? 200 : 0)) / 100) * 100;   // 100원 단위 (서버도 100원 단위로 받음)
 }
 function registerMapMods() {
   for (const k of Object.keys(MAPS)) if (+k >= MAP_MOD_N0 && +k !== ROOM_MOD_MAP) delete MAPS[k];
   for (const m of save.mapMods) MAPS[m.n] = mapModSpec(m);
 }
 function isModMap(n) { return n >= MAP_MOD_N0; }
-function roomMapMd(m) { return m ? { name: m.name, ground: m.ground, sky: m.sky, grav: m.grav, ramps: m.ramps, ices: m.ices, grinders: m.grinders || [], cars: m.cars || [] } : null; }
+function roomMapMd(m) { return m ? { name: m.name, ground: m.ground, sky: m.sky, grav: m.grav, ramps: m.ramps, ices: m.ices, grinders: m.grinders || [], cars: m.cars || [], hills: m.hills || [], blds: m.blds || [], loops: m.loops || [], wx: m.wx || 0 } : null; }
 // 🗑 지운 모드 이름표: 한 기기에서 지운 모드가 다른 기기 기록과 합칠 때 되살아나지 않게 기억 (최근 MOD_GONE_MAX개, 겹치면 하나만)
 const MOD_GONE_MAX = 100;
 function goneList(a) { const out = []; for (let i = a.length - 1; i >= 0 && out.length < MOD_GONE_MAX; i--) { const id = a[i]; if (typeof id === 'string' && /^[a-z0-9]{1,12}$/.test(id) && !out.includes(id)) out.push(id); } return out.reverse(); }   // 뒤(최근)부터 남김
@@ -4884,6 +4913,8 @@ function carSpec(type) {   // 내 차 = 탈것 + 켜 둔 업그레이드
   if (upOn('bomb')) sp.bomb = true;
   if (upOn('missile')) sp.missile = true;   // 🎯
   if (upOn('flare')) sp.flare = true;   // 💨
+  if (base.modMissile) sp.missile = true;   // 🧩 모드 차에 단 🎯
+  if (base.modFlare) sp.flare = true;       // 🧩 모드 차에 단 💨
   if (base.modBomb) sp.bomb = true;   // 🧩 모드 차에 단 💣
   if ((upOn('wing') || base.modWing) && !base.fly && !base.plane) { sp.jet = true; sp.wing = true; }   // 🪽 (🧩 모드 차에 단 날개도) 로켓처럼 ⬆를 누르면 날기 (연료 걱정 없음), 하늘 자동차는 원래 남
   return sp;
@@ -5288,8 +5319,8 @@ async function loadModShop(force) {
   if (shopOpen && shopTab === 'mods' && !$('shop').classList.contains('hidden')) renderShop();
 }
 function modWireData(kind, m) {   // 창고·같이 하기로 보내는 설정값만
-  return kind === 'car' ? { id: m.id, name: m.name, base: m.base, color: m.color, size: m.size, wheels: m.wheels, gun: !!m.gun, ...(m.spd ? { spd: m.spd } : {}), ...(m.wing ? { wing: true } : {}), ...(m.bomb ? { bomb: true } : {}), ...(m.tune ? { tune: Object.assign({}, m.tune) } : {}) }
-    : { id: m.id, name: m.name, ground: m.ground, sky: m.sky, grav: m.grav, ramps: m.ramps, ices: m.ices, grinders: m.grinders || [], cars: m.cars || [] };
+  return kind === 'car' ? { id: m.id, name: m.name, base: m.base, color: m.color, size: m.size, wheels: m.wheels, gun: !!m.gun, ...(m.spd ? { spd: m.spd } : {}), ...(m.wing ? { wing: true } : {}), ...(m.bomb ? { bomb: true } : {}), ...(m.missile ? { missile: true } : {}), ...(m.flare ? { flare: true } : {}), ...(m.arm ? { arm: m.arm } : {}), ...(m.tune ? { tune: Object.assign({}, m.tune) } : {}) }
+    : { id: m.id, name: m.name, ground: m.ground, sky: m.sky, grav: m.grav, ramps: m.ramps, ices: m.ices, grinders: m.grinders || [], cars: m.cars || [], hills: m.hills || [], blds: m.blds || [], loops: m.loops || [], wx: m.wx || 0 };
 }
 function modShareRow(kind, m) {
   const d = document.createElement('div'); d.className = 'st modShare';
@@ -5323,7 +5354,7 @@ function renderModStore(list) {
     if (!m) continue;
     const card = document.createElement('div'); card.className = 'card';
     const dot = car ? modDotStyle(m.color) : 'background:' + hex6(MAP_GROUNDS[m.ground][0]) + ';border-color:' + hex6(MAP_SKIES[m.sky][0]) + ';border-width:6px';
-    const sum = car ? (VEHICLES[m.base].icon + ' ' + VEHICLES[m.base].name + ' · ' + MOD_SIZES[m.size][1] + (m.spd ? ' · ⚡ ' + Math.round(m.spd * 3.6) + 'km/h' : '') + (m.gun ? ' · 💥 총' : '') + (m.wing ? ' · 🪽 날개' : '') + (m.bomb ? ' · 💣 폭탄' : '') + (modTuneSum(m) ? ' · 🔧 ' + TUNE_ORDER.filter(p => m.tune[p]).map(p => TUNE[p].icon + m.tune[p]).join(' ') : '')) : ('🗺 맵 · 🟧 ' + m.ramps.length + ' · 🧊 ' + m.ices.length + (m.grinders.length ? ' · 🌀 ' + m.grinders.length : '') + ((m.cars || []).length ? ' · 🚗 ' + m.cars.length : '') + ' · 중력 ' + MAP_GRAVS[m.grav][1]);
+    const sum = car ? (VEHICLES[m.base].icon + ' ' + VEHICLES[m.base].name + ' · ' + MOD_SIZES[m.size][1] + (m.spd ? ' · ⚡ ' + Math.round(m.spd * 3.6) + 'km/h' : '') + (m.gun ? ' · 💥 총' : '') + (m.wing ? ' · 🪽 날개' : '') + (m.bomb ? ' · 💣 폭탄' : '') + (m.arm ? ' · 🛡 ' + (m.arm / 10).toFixed(1) : '') + (m.missile ? ' · 🎯' : '') + (m.flare ? ' · 💨' : '') + (modTuneSum(m) ? ' · 🔧 ' + TUNE_ORDER.filter(p => m.tune[p]).map(p => TUNE[p].icon + m.tune[p]).join(' ') : '')) : ('🗺 맵 · 🟧 ' + m.ramps.length + ' · 🧊 ' + m.ices.length + (m.grinders.length ? ' · 🌀 ' + m.grinders.length : '') + ((m.cars || []).length ? ' · 🚗 ' + m.cars.length : '') + ((m.hills || []).length ? ' · ⛰ ' + m.hills.length : '') + ((m.blds || []).length ? ' · 🏢 ' + m.blds.length : '') + ((m.loops || []).length ? ' · 🎢 ' + m.loops.length : '') + (m.wx ? ' · ' + MAP_WX[m.wx] : '') + ' · 중력 ' + MAP_GRAVS[m.grav][1]);
     card.innerHTML = '<div class="ic"><span class="modDot" style="' + dot + '"></span></div><div class="nm"></div><div class="st by"></div><div class="st">' + sum + '</div>';
     card.querySelector('.nm').textContent = m.name;
     card.querySelector('.by').textContent = '👤 ' + x.owner + ' · 산 친구 ' + (x.buys || 0) + '명';
@@ -5472,12 +5503,35 @@ function modSpdRow(D) {   // ⚡ 속도 손잡이: 모양 속도의 40%부터 �
   row.appendChild(minus); row.appendChild(rg); row.appendChild(plus); r.appendChild(row); r.appendChild(note);
   show(); return r;
 }
+function modArmRow(D) {   // 🛡 튼튼함 손잡이: 모양의 절반부터 산 탈것 중 가장 튼튼한 차까지 (2026-12-10)
+  const b = VEHICLES[D.base], b0 = Math.round(b.armor * 10), lo = modArmMin(D.base), hi = modViewOnly ? Math.max(b0, D.arm || 0) : Math.max(b0, modArmMax());
+  const cur = () => D.arm || b0;
+  const r = document.createElement('div'); r.className = 'modRow';
+  const t = document.createElement('b'); r.appendChild(t);
+  const row = document.createElement('div'); row.className = 'modSpd';
+  const minus = document.createElement('button'); minus.className = 'modOpt'; minus.textContent = '🥚 −';
+  const plus = document.createElement('button'); plus.className = 'modOpt'; plus.textContent = '+ 🛡';
+  const rg = document.createElement('input'); rg.type = 'range'; rg.min = lo; rg.max = hi; rg.step = 1; rg.value = cur(); rg.setAttribute('aria-label', '튼튼함');
+  const note = document.createElement('div'); note.className = 'note';
+  const show = () => {
+    const v = cur(); t.innerHTML = '🛡 튼튼함 <span class="modSpdV">' + (v / 10).toFixed(1) + '</span>' + (D.arm ? '' : ' <span class="note">(모양 그대로)</span>');
+    rg.value = v; minus.disabled = v <= lo; plus.disabled = v >= hi;
+    note.textContent = hi > b0 ? '산 탈것 중 가장 튼튼한 차(' + (hi / 10).toFixed(1) + ')까지 올릴 수 있어요' : '더 튼튼한 탈것을 사면 더 튼튼하게 할 수 있어요';
+    const pr = document.getElementById('modPriceRow'); if (pr) pr.firstChild.nextSibling.textContent = won(modPrice(D));
+  };
+  const set = v => { v = Math.max(lo, Math.min(hi, Math.round(v))); D.arm = v === b0 ? 0 : v; show(); };
+  rg.addEventListener('input', () => set(+rg.value));
+  minus.addEventListener('click', () => set(cur() - 1)); plus.addEventListener('click', () => set(cur() + 1));
+  row.appendChild(minus); row.appendChild(rg); row.appendChild(plus); r.appendChild(row); r.appendChild(note);
+  show(); return r;
+}
 function renderModRight() {
   const R = $('modRight'), keepScroll = R.scrollTop; R.innerHTML = '';
   const D = modDraft;
-  R.appendChild(modOptRow('🚗 모양', (modViewOnly && !modBases().includes(D.base) ? [D.base].concat(modBases()) : modBases()).map(k => modOpt(VEHICLES[k].icon + ' ' + VEHICLES[k].name, D.base === k, () => { D.base = k; D.spd = 0; if (VEHICLES[k].gun) D.gun = false; })),
-    '튼튼함은 고른 모양 그대로예요. 상점에서 산 탈것만 고를 수 있어요'));
+  R.appendChild(modOptRow('🚗 모양', (modViewOnly && !modBases().includes(D.base) ? [D.base].concat(modBases()) : modBases()).map(k => modOpt(VEHICLES[k].icon + ' ' + VEHICLES[k].name, D.base === k, () => { D.base = k; D.spd = 0; D.arm = 0; if (VEHICLES[k].gun) D.gun = false; })),
+    '상점에서 산 탈것만 고를 수 있어요'));
   R.appendChild(modSpdRow(D));
+  R.appendChild(modArmRow(D));
   R.appendChild(modOptRow('🎨 색', MOD_COLORS.map(c => {
     const s = document.createElement('button'); s.className = 'modSw' + (D.color === c ? ' on' : ''); s.style.cssText = modDotStyle(c);
     s.setAttribute('aria-label', '색'); s.addEventListener('click', () => { D.color = c; modBuildPreview(); renderModRight(); }); return s;
@@ -5495,6 +5549,10 @@ function renderModRight() {
   else { D.wing = false; R.appendChild(modOptRow('🪽 날개', [], '🔒 로켓 자동차를 사거나 🪽 날개 업그레이드가 있으면 달 수 있어요')); }
   if (modViewOnly || modBombOk()) R.appendChild(modOptRow('💣 폭탄', [modOpt('없음', !D.bomb, () => { D.bomb = false; }), modOpt('💣 달기', !!D.bomb, () => { D.bomb = true; })], '날 땐 아래로, 땅에선 뒤로 💣 폭탄을 떨어뜨려요'));
   else { D.bomb = false; R.appendChild(modOptRow('💣 폭탄', [], '🔒 💣 폭탄 업그레이드가 있으면 달 수 있어요')); }
+  if (modViewOnly || modMissileOk()) R.appendChild(modOptRow('🎯 격추 미사일', [modOpt('없음', !D.missile, () => { D.missile = false; }), modOpt('🎯 달기', !!D.missile, () => { D.missile = true; })], '🎯 미사일(X)이 가장 가까운 차를 알아서 쫓아가요'));
+  else { D.missile = false; R.appendChild(modOptRow('🎯 격추 미사일', [], '🔒 🔐 비밀 업그레이드에서 🎯 격추 미사일을 사면 달 수 있어요')); }
+  if (modViewOnly || modFlareOk()) R.appendChild(modOptRow('💨 반짝이 연막', [modOpt('없음', !D.flare, () => { D.flare = false; }), modOpt('💨 달기', !!D.flare, () => { D.flare = true; })], '친구 미사일이 쫓아오면 저절로 터져서 따돌려요'));
+  else { D.flare = false; R.appendChild(modOptRow('💨 반짝이 연막', [], '🔒 🔐 비밀 업그레이드에서 💨 반짝이 연막을 사면 달 수 있어요')); }
   TUNE_ORDER.forEach((p, i) => {   // 🔧 (2026-12-08 엄마 부탁) 올려 본 단계까지만, 잠긴 단계는 🔒
     const mx = modViewOnly ? TUNE_MAX : modTuneMax(p), cur = D.tune ? D.tune[p] | 0 : 0;
     const opts = [0, 1, 2, 3].map(v => { const b = modOpt(v + '단', cur === v, () => { D.tune = Object.assign({}, D.tune || {}); if (v) D.tune[p] = v; else delete D.tune[p]; if (!Object.keys(D.tune).length) delete D.tune; }); if (v > mx) { b.disabled = true; b.textContent = '🔒' + v + '단'; } return b; });
@@ -5553,7 +5611,7 @@ let modCarMove = 0;   // 🚗 놓을 차: 0 서 있는 차 · 1 돌아다니는 
 function openMapModEdit(m, view) {
   setModView(view);
   modKind = 'map'; modEditId = m ? m.id : null; modTool = 'ramp';
-  modDraft = m ? Object.assign({ grinders: [], cars: [] }, JSON.parse(JSON.stringify(m))) : { name: '내 맵 ' + (save.mapMods.length + 1), ground: 0, sky: 0, grav: 1, ramps: [[0, -120, 0]], ices: [], grinders: [], cars: [] };
+  modDraft = m ? Object.assign({ grinders: [], cars: [], hills: [], blds: [], loops: [], wx: 0 }, JSON.parse(JSON.stringify(m))) : { name: '내 맵 ' + (save.mapMods.length + 1), ground: 0, sky: 0, grav: 1, ramps: [[0, -120, 0]], ices: [], grinders: [], cars: [], hills: [], blds: [], loops: [], wx: 0 };
   $('modTitle').textContent = view ? '👀 맵 보기' : '🗺 맵 모드 만들기';
   $('modName').value = modDraft.name;
   $('modCanvas').classList.add('hidden'); $('modMap').classList.remove('hidden');
@@ -5590,6 +5648,13 @@ function drawModMap() {
     g.fillStyle = 'rgba(31,41,55,.78)'; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.fill();
     if (MAP_GRINDER_DIR[q[0]]) { g.save(); g.translate(cx, cy); g.rotate(q[3] * Math.PI / 4); g.fillStyle = '#facc15'; g.beginPath(); g.moveTo(0, -rr - 9); g.lineTo(-7, -rr + 1); g.lineTo(7, -rr + 1); g.fill(); g.restore(); }
   }
+  for (const q of D.hills || []) { g.fillStyle = 'rgba(78,154,53,.85)'; g.strokeStyle = '#2f6b1f'; g.lineWidth = 2; g.beginPath(); g.arc(X(q[0]), Y(q[1]), MAP_HILL_R * B.k, 0, 7); g.fill(); g.stroke(); }   // ⛰
+  for (const q of D.blds || []) { const w = MAP_BLD_W * B.k; g.fillStyle = '#9ca3af'; g.fillRect(X(q[0]) - w / 2, Y(q[1]) - w / 2, w, w); g.strokeStyle = '#374151'; g.lineWidth = 1.5; g.strokeRect(X(q[0]) - w / 2, Y(q[1]) - w / 2, w, w); }   // 🏢
+  for (const q of D.loops || []) {   // 🎢 빨간 동그라미 + 들어가는 쪽 화살표
+    g.save(); g.translate(X(q[0]), Y(q[1])); g.rotate(q[2] * Math.PI / 4); const rr = 9 * B.k;
+    g.strokeStyle = '#f43f5e'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, rr, 0, 7); g.stroke();
+    g.fillStyle = '#f43f5e'; g.beginPath(); g.moveTo(0, -rr - 9); g.lineTo(-7, -rr + 1); g.lineTo(7, -rr + 1); g.fill(); g.restore();
+  }
   for (const o of MOD_MAP_CARS) { g.fillStyle = o[1] != null ? hex6(o[1]) : '#f59e0b'; g.fillRect(X(o[2]) - 3, Y(o[3]) - 3, 6, 6); }
   for (const q of D.cars || []) {   // 🚗 놓은 차: 하얀 동그라미 + 그림, 돌아다니는 차는 점선 동그라미(다니는 길)
     if (q[3]) { g.save(); g.setLineDash([5, 4]); g.strokeStyle = '#1f2937'; g.lineWidth = 2; g.beginPath(); g.arc(X(q[1]), Y(q[2]), ROAM_R * B.k, 0, 7); g.stroke(); g.restore(); }
@@ -5600,6 +5665,8 @@ function drawModMap() {
   g.fillText('🔨', X(MAP_CRUSHER[0]), Y(MAP_CRUSHER[1]));
   g.fillText('🚗', X(MAP_SPAWN.x), Y(MAP_SPAWN.z) - 4);
   for (const q of D.grinders) g.fillText(MAP_GRINDERS[q[0]][1], X(q[1]), Y(q[2]));
+  for (const q of D.hills || []) g.fillText('⛰', X(q[0]), Y(q[1]));
+  for (const q of D.blds || []) g.fillText('🏢', X(q[0]), Y(q[1]));
   g.font = Math.round(fs * 0.8) + 'px sans-serif';
   for (const q of D.cars || []) g.fillText(VEHICLES[MAP_CARS[q[0]][0]].icon, X(q[1]), Y(q[2]));
 }
@@ -5612,9 +5679,31 @@ function modMapTap(e) {
   let msg = '';
   const gPts = D.grinders.map(q => [q[1], q[2]]);
   D.cars = D.cars || []; const cPts = D.cars.map(q => [q[1], q[2]]);
+  D.hills = D.hills || []; D.blds = D.blds || []; D.loops = D.loops || [];
+  const bad = '🚗 출발 자리나 🔨 기계 근처, 벽 가까이엔 못 놓아요';
   if (modTool === 'erase') {
     const ci = near(cPts, 12), gi = ci < 0 ? near(gPts, 14) : -1, ri = ci < 0 && gi < 0 ? near(D.ramps, 14) : -1, ii = ci < 0 && gi < 0 && ri < 0 ? near(D.ices, 17) : -1;
-    if (ci >= 0) D.cars.splice(ci, 1); else if (gi >= 0) D.grinders.splice(gi, 1); else if (ri >= 0) D.ramps.splice(ri, 1); else if (ii >= 0) D.ices.splice(ii, 1); else msg = '지울 것이 없어요. 점프대·얼음·분쇄기·차 위를 눌러요';
+    const li = near(D.loops, 14), bi = near(D.blds, 10), hi = near(D.hills, MAP_HILL_R);
+    if (ci >= 0) D.cars.splice(ci, 1); else if (gi >= 0) D.grinders.splice(gi, 1); else if (ri >= 0) D.ramps.splice(ri, 1);
+    else if (li >= 0) D.loops.splice(li, 1); else if (bi >= 0) D.blds.splice(bi, 1); else if (ii >= 0) D.ices.splice(ii, 1); else if (hi >= 0) D.hills.splice(hi, 1);
+    else msg = '지울 것이 없어요. 점프대·얼음·분쇄기·차·언덕·건물·룹디룹 위를 눌러요';
+  } else if (modTool === 'hill') {   // ⛰
+    if (!mapBigSpot(x, z, 20)) msg = bad;
+    else if (D.hills.length >= MAP_HILL_MAX) msg = '언덕은 ' + MAP_HILL_MAX + '개까지예요';
+    else if (near(D.hills, 36) >= 0) msg = '다른 언덕과 너무 가까워요';
+    else D.hills.push([x, z]);
+  } else if (modTool === 'bld') {   // 🏢
+    if (!mapBigSpot(x, z, 10)) msg = bad;
+    else if (D.blds.length >= MAP_BLD_MAX) msg = '건물은 ' + MAP_BLD_MAX + '개까지예요';
+    else if (near(D.blds, 17) >= 0) msg = '다른 건물과 너무 가까워요';
+    else D.blds.push([x, z]);
+  } else if (modTool === 'loop') {   // 🎢 (놓인 룹디룹을 누르면 방향이 돌아감)
+    const li = near(D.loops, 12);
+    if (li >= 0) D.loops[li][2] = (D.loops[li][2] + 1) % 8;
+    else if (!mapBigSpot(x, z, 18)) msg = bad;
+    else if (D.loops.length >= MAP_LOOP_MAX) msg = '룹디룹은 ' + MAP_LOOP_MAX + '개까지예요';
+    else if (near(D.loops, 40) >= 0) msg = '다른 룹디룹과 너무 가까워요';
+    else D.loops.push([x, z, 0]);
   } else if (modTool.startsWith('c')) {   // 🚗 차 놓기 (이미 놓은 차를 누르면 서 있음 ↔ 돌아다님)
     const ci = near(cPts, 10);
     if (ci >= 0) D.cars[ci][3] = D.cars[ci][3] ? 0 : 1;
@@ -5656,8 +5745,11 @@ function renderMapRight(msg) {
   R.appendChild(modOptRow('🛠 지도에 놓기', [
     mapOpt('🟧 점프대 ' + D.ramps.length + '/' + MAP_RAMP_MAX, modTool === 'ramp', () => { modTool = 'ramp'; }),
     mapOpt('🧊 얼음 ' + D.ices.length + '/' + MAP_ICE_MAX, modTool === 'ice', () => { modTool = 'ice'; }),
+    mapOpt('⛰ 언덕 ' + (D.hills || []).length + '/' + MAP_HILL_MAX, modTool === 'hill', () => { modTool = 'hill'; }),
+    mapOpt('🏢 건물 ' + (D.blds || []).length + '/' + MAP_BLD_MAX, modTool === 'bld', () => { modTool = 'bld'; }),
+    mapOpt('🎢 룹디룹 ' + (D.loops || []).length + '/' + MAP_LOOP_MAX, modTool === 'loop', () => { modTool = 'loop'; }),
     mapOpt('🧽 지우기', modTool === 'erase', () => { modTool = 'erase'; })],
-    msg && !modTool.startsWith('g') && !modTool.startsWith('c') ? msg : modTool === 'ramp' ? '지도를 누르면 점프대가 놓여요. 점프대를 한 번 더 누르면 방향이 돌아가요 (화살표 쪽으로 날아가요)' : modTool === 'ice' ? '지도를 누르면 미끄러운 얼음이 놓여요' : modTool === 'erase' ? '지울 점프대·얼음·분쇄기·차를 눌러요' : ''));
+    msg && !modTool.startsWith('g') && !modTool.startsWith('c') ? msg : modTool === 'ramp' ? '지도를 누르면 점프대가 놓여요. 점프대를 한 번 더 누르면 방향이 돌아가요 (화살표 쪽으로 날아가요)' : modTool === 'ice' ? '지도를 누르면 미끄러운 얼음이 놓여요' : modTool === 'hill' ? '지도를 누르면 언덕이 놓여요. 빨리 달리면 꼭대기에서 붕 떠요' : modTool === 'bld' ? '지도를 누르면 건물이 놓여요 (☢ 핵폭탄으로 없앨 수 있어요)' : modTool === 'loop' ? '지도를 누르면 룹디룹이 놓여요. 한 번 더 누르면 들어가는 쪽(빨간 화살표)이 돌아가요. 시속 95km 넘게 들어가야 한 바퀴!' : modTool === 'erase' ? '지울 것을 눌러요' : ''));
   R.appendChild(modOptRow('🌀 분쇄기 ' + D.grinders.length + '/' + MAP_GRINDER_MAX, MAP_GRINDERS.map((q, i) => mapOpt(q[1] + ' ' + q[2], modTool === 'g' + i, () => { modTool = 'g' + i; })),
     msg && modTool.startsWith('g') ? msg : modTool.startsWith('g') ? '지도를 누르면 ' + MAP_GRINDERS[+modTool.slice(1)][2] + '가 놓여요' + (MAP_GRINDER_DIR[+modTool.slice(1)] ? '. 한 번 더 누르면 방향(노란 화살표)이 돌아가요' : '') : '골라서 지도를 누르면 놓여요 (모두 합쳐 ' + MAP_GRINDER_MAX + '개까지)'));
   { const cn = (D.cars || []).length, carOpt = (text, on, pick) => mapOpt(text, on, pick);
@@ -5667,9 +5759,10 @@ function renderMapRight(msg) {
   R.appendChild(modOptRow('🟩 바닥 색', MAP_GROUNDS.map((g, i) => mapSwatch(g[0], D.ground === i, () => { D.ground = i; }))));
   R.appendChild(modOptRow('🌤 하늘 색', MAP_SKIES.map((g, i) => mapSwatch(g[0], D.sky === i, () => { D.sky = i; }))));
   R.appendChild(modOptRow('🪐 중력', MAP_GRAVS.map((g, i) => mapOpt(g[1], D.grav === i, () => { D.grav = i; })), '가볍게 하면 점프대에서 달처럼 붕 떠요'));
-  R.appendChild(modOptRow('🗑 다 지우기', [mapOpt('점프대·얼음·분쇄기·차 다 지우기', false, () => { D.ramps = []; D.ices = []; D.grinders = []; D.cars = []; })]));
+  R.appendChild(modOptRow('🌦 날씨', MAP_WX.map((w, i) => mapOpt(w, (D.wx || 0) === i, () => { D.wx = i; })), '⭐ 별을 고르면 밤하늘이 돼요'));
+  R.appendChild(modOptRow('🗑 다 지우기', [mapOpt('지도에 놓은 것 다 지우기', false, () => { D.ramps = []; D.ices = []; D.grinders = []; D.cars = []; D.hills = []; D.blds = []; D.loops = []; })]));
   const pr = document.createElement('div'); pr.className = 'modRow';
-  pr.innerHTML = '<b>💰 친구가 사면</b>' + won(mapModPrice(D)) + ' <span class="note">(점프대·얼음·분쇄기·차가 많을수록 비싸요)</span>';
+  pr.innerHTML = '<b>💰 친구가 사면</b>' + won(mapModPrice(D)) + ' <span class="note">(지도에 놓은 것이 많을수록 비싸요)</span>';
   R.appendChild(pr);
   R.scrollTop = keep;
 }
